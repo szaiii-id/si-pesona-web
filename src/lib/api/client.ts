@@ -2,17 +2,14 @@ import type { ApiResponse } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || '';
 
-// 1. Buat tipe baru yang mewarisi RequestInit dan menambahkan customFetch
 export interface ApiClientOptions extends RequestInit {
     customFetch?: typeof fetch;
 }
 
 async function fetchClient<T>(endpoint: string, options: ApiClientOptions = {}): Promise<T> {
-    // 2. Pisahkan customFetch dari opsi lainnya
     const { customFetch, ...fetchOptions } = options;
     
-    // 3. Gunakan fetch dari SvelteKit jika ada, jika tidak gunakan bawaan browser
-    const fetcher = customFetch || window.fetch;
+    const fetcher = customFetch || (typeof window !== 'undefined' ? window.fetch : fetch);
 
     const headers = new Headers(fetchOptions.headers);
     if (!headers.has('Content-Type')) {
@@ -33,9 +30,13 @@ async function fetchClient<T>(endpoint: string, options: ApiClientOptions = {}):
     };
 
     try {
-        // 4. Gunakan fetcher dinamis di sini
         const response = await fetcher(`${BASE_URL}${endpoint}`, config);
         
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('text/html')) {
+            throw new Error(`Server merespon dengan HTML (Status ${response.status}). Endpoint API mungkin tidak aktif atau salah URL.`);
+        }
+
         const result: ApiResponse<T> = await response.json();
 
         if (!response.ok) {
@@ -45,7 +46,9 @@ async function fetchClient<T>(endpoint: string, options: ApiClientOptions = {}):
         return result.data as T;
         
     } catch (error: any) {
-        console.error(`[API Error] ${options.method || 'GET'} ${endpoint}:`, error.message);
+        if (typeof window !== 'undefined') {
+            console.error(`[API Error] ${options.method || 'GET'} ${endpoint}:`, error.message);
+        }
         throw error;
     }
 }
