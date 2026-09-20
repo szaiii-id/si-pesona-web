@@ -35,24 +35,19 @@ test.describe('E2E: Master Satuan Kerja', () => {
     // 2. HAPPY PATH (Level Alur Pengguna: Tambah Data)
     // ---------------------------------------------------------
     test('User bisa menambah Satuan Kerja baru (Happy Path)', async ({ page }) => {
-        // 1. Klik Tambah
+        const uniqueName = `Bidang E2E ${Date.now()}`;
+
         await page.getByRole('button', { name: /Tambah Satker/i }).click();
+        await page.getByPlaceholder('Contoh: Bidang Pengelolaan Sampah').fill(uniqueName);
         
-        // 2. Isi Form
-        await page.getByPlaceholder('Contoh: Bidang Pengelolaan Sampah').fill('Bidang E2E Testing');
-        
-        // 3. Pastikan tombol sekarang bisa diklik (Enable)
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
         await expect(btnSimpan).toBeEnabled();
-        
-        // 4. Klik Simpan (Data akan diproses oleh Mock Server +server.ts)
         await btnSimpan.click();
 
-        // 5. Pastikan modal tertutup (teks judul hilang dari layar)
         await expect(page.getByRole('heading', { name: 'Tambah Satuan Kerja' })).toBeHidden();
         
-        // 6. Pastikan data baru muncul di tabel UI
-        await expect(page.getByRole('cell', { name: 'Bidang E2E Testing' })).toBeVisible();
+        // Gunakan .first() atau pastikan mencari berdasarkan teks unik
+        await expect(page.getByRole('cell', { name: uniqueName }).first()).toBeVisible();
     });
 
     // ---------------------------------------------------------
