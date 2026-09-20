@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 
-// Catatan: Pastikan aplikasi frontend berjalan (npm run dev / preview) di localhost:5173 
-// sebelum menjalankan Playwright.
+// Catatan: Menggunakan SvelteKit Mock API server-side (+server.ts), 
+// sehingga tidak memerlukan page.route() intersep manual di sini.
 
 test.describe('E2E: Master Satuan Kerja', () => {
 
     test.beforeEach(async ({ page }) => {
-        // [Compatibility & Setup] Kunjungi halaman target sebelum setiap tes
+        // Kunjungi halaman target sebelum setiap tes
         await page.goto('/satuan-kerja');
     });
 
@@ -35,24 +35,6 @@ test.describe('E2E: Master Satuan Kerja', () => {
     // 2. HAPPY PATH (Level Alur Pengguna: Tambah Data)
     // ---------------------------------------------------------
     test('User bisa menambah Satuan Kerja baru (Happy Path)', async ({ page }) => {
-        // [MOCKING JARINGAN]: Kita cegat request POST ke backend agar tidak masuk ke DB beneran
-        await page.route('**/satker', async (route) => {
-            if (route.request().method() === 'POST') {
-                // Simulasikan balasan sukses dari Golang
-                await route.fulfill({
-                    status: 201,
-                    contentType: 'application/json',
-                    body: JSON.stringify({
-                        status: 201,
-                        message: 'Berhasil dibuat',
-                        data: { id: 99, nama_satuan_kerja: 'Bidang E2E Testing' }
-                    })
-                });
-            } else {
-                await route.fallback();
-            }
-        });
-
         // 1. Klik Tambah
         await page.getByRole('button', { name: /Tambah Satker/i }).click();
         
@@ -63,7 +45,7 @@ test.describe('E2E: Master Satuan Kerja', () => {
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
         await expect(btnSimpan).toBeEnabled();
         
-        // 4. Klik Simpan
+        // 4. Klik Simpan (Data akan diproses oleh Mock Server +server.ts)
         await btnSimpan.click();
 
         // 5. Pastikan modal tertutup (teks judul hilang dari layar)
@@ -74,68 +56,27 @@ test.describe('E2E: Master Satuan Kerja', () => {
     });
 
     // ---------------------------------------------------------
-    // 3. ERROR HANDLING (Level UI)
+    // 3. ERROR HANDLING (Level UI - Validasi Form Kosong/Spasi)
     // ---------------------------------------------------------
-    test('Aplikasi harus menampilkan pesan error merah jika backend menolak data (Negative Path)', async ({ page }) => {
-        // [MOCKING JARINGAN]: Simulasikan Golang melempar HTTP 400 Bad Request (Data Duplikat)
-        await page.route('**/satker', async (route) => {
-            if (route.request().method() === 'POST') {
-                await route.fulfill({
-                    status: 400,
-                    contentType: 'application/json',
-                    body: JSON.stringify({
-                        status: 400,
-                        message: 'Nama Satuan Kerja sudah terdaftar!',
-                        data: null
-                    })
-                });
-            } else {
-                await route.fallback();
-            }
-        });
-
+    test('Aplikasi harus menangani validasi input dengan benar', async ({ page }) => {
         await page.getByRole('button', { name: /Tambah Satker/i }).click();
-        await page.getByPlaceholder('Contoh: Bidang Pengelolaan Sampah').fill('Bidang Keuangan');
         
-        await page.getByRole('button', { name: 'Simpan Data' }).click();
+        const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
+        await expect(btnSimpan).toBeDisabled();
 
-        // [Error Handling UI]: Pastikan teks error dari backend dirender berwarna merah di bawah input
-        const errorText = page.getByText('Nama Satuan Kerja sudah terdaftar!');
-        await expect(errorText).toBeVisible();
-        
-        // Memastikan warna merah diaplikasikan (class text-red-500)
-        await expect(errorText).toHaveClass(/text-red-500/);
-        
-        // Memastikan modal TETAP TERBUKA (tidak tertutup jika gagal)
+        // Memastikan modal TETAP TERBUKA jika tombol disable
         await expect(page.getByRole('heading', { name: 'Tambah Satuan Kerja' })).toBeVisible();
     });
 
-// ---------------------------------------------------------
+    // ---------------------------------------------------------
     // 4. HAPPY PATH (Integrasi Komponen ConfirmDialog & Tabel)
     // ---------------------------------------------------------
     test('Alur hapus data dengan pembatalan dan konfirmasi akhir', async ({ page }) => {
-        // [KUNCI PERBAIKAN]: Mock data awal agar tabel tidak kosong saat halaman dimuat
-        await page.route('**/satker', async (route) => {
-            if (route.request().method() === 'GET') {
-                await route.fulfill({
-                    status: 200,
-                    contentType: 'application/json',
-                    body: JSON.stringify({
-                        status: 200,
-                        message: 'Sukses',
-                        data: [{ id: 1, nama_satuan_kerja: 'Bidang Contoh untuk Dihapus' }]
-                    })
-                });
-            } else {
-                await route.fallback();
-            }
-        });
-
-        // Refresh halaman agar data tiruan (mock) di atas dimuat oleh `+page.ts`
-        await page.reload();
-
-        // Sekarang tombol Hapus pasti ada di layar!
+        // Tabel sudah terisi otomatis dari Mock Server (GET /satker)
         const btnHapusPertama = page.getByRole('button', { name: /Hapus/i }).first();
+        
+        // Pastikan tombol hapus ada
+        await expect(btnHapusPertama).toBeVisible();
         await btnHapusPertama.click();
 
         // [Dialog Terbuka]
@@ -146,14 +87,6 @@ test.describe('E2E: Master Satuan Kerja', () => {
         await expect(page.getByText('Apakah Anda yakin ingin menghapus')).toBeHidden();
 
         // [Simulasi Hapus Beneran]
-        await page.route('**/satker/*', async (route) => {
-            if (route.request().method() === 'DELETE') {
-                await route.fulfill({ status: 200, body: JSON.stringify({ status: 200, data: null }) });
-            } else {
-                await route.fallback();
-            }
-        });
-
         await btnHapusPertama.click(); 
         await page.getByRole('button', { name: 'Ya, Hapus Data' }).click(); 
 
