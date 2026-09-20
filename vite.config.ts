@@ -5,11 +5,12 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
+    envDir: '../',
+
     plugins: [
         tailwindcss(),
         sveltekit({
             compilerOptions: {
-                // Force runes mode for the project, except for libraries. Can be removed in svelte 6.
                 runes: ({ filename }) =>
                     filename.split(/[/\\]/).includes('node_modules') ? undefined : true
             },
@@ -35,10 +36,24 @@ export default defineConfig({
             {
                 extends: './vite.config.ts',
                 test: {
-                    name: 'server',
+                    name: 'logic',
                     environment: 'node',
-                    include: ['src/**/*.{test,spec}.{js,ts}'],
-                    exclude: ['src/**/*.svelte.{test,spec}.{js,ts}', 'src/**/*.e2e.{js,ts,svelte}']
+                    include: [
+                        'src/lib/api/**/*.test.ts',
+                        'src/lib/services/**/*.test.ts',
+                        'src/lib/stores/**/*.test.ts'
+                    ]
+                }
+            },
+            {
+                extends: './vite.config.ts',
+                test: {
+                    name: 'ui',
+                    environment: 'jsdom',
+                    include: ['src/lib/components/**/*.test.ts', 'src/routes/**/*.test.ts']
+                },
+                resolve: {
+                    conditions: ['mode=test', 'browser']
                 }
             }
         ]
