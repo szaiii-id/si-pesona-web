@@ -14,7 +14,8 @@ export default defineConfig({
     webServer: [
         // 1. Backend Go — API di :8080
         {
-            command: 'cd ../backend && go run cmd/server/main.go',
+            command: 'go run cmd/api/main.go',
+            cwd: '../backend', // PENTING: Jalankan command langsung dari dalam folder backend
             port: 8080,
             reuseExistingServer: !isCI,
             timeout: 120_000,
@@ -22,6 +23,7 @@ export default defineConfig({
         // 2. Frontend SvelteKit — UI di :5173
         {
             command: 'bun run dev',
+            // cwd: '.', // Defaultnya sudah di folder frontend
             port: 5173,
             reuseExistingServer: !isCI,
             timeout: 120_000,
@@ -36,7 +38,6 @@ export default defineConfig({
 
     // ⚡ RETRY — handle flaky test
     retries: isCI ? 2 : 1,
-
 
     projects: isCI
         ? [
