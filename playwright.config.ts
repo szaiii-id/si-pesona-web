@@ -3,11 +3,18 @@ import { defineConfig, devices } from '@playwright/test';
 const isCI = !!process.env.CI;
 
 export default defineConfig({
+    // 1. Tambahkan konfigurasi baseURL agar page.goto('/') mengarah ke port dev
+    use: {
+        baseURL: 'http://localhost:5173',
+    },
+
     webServer: {
-        command: 'bun run build && bun run preview',
-        port: 4173,
+        // 2. Ubah command dari build & preview menjadi mode development
+        command: 'bun run dev',
+        port: 5173,
         reuseExistingServer: !isCI,
     },
+    
     testDir: 'e2e',
     testMatch: /(.+\.)?(test|spec)\.[jt]s/,
     

@@ -8,6 +8,7 @@ test.describe('E2E: Master Satuan Kerja', () => {
     test.beforeEach(async ({ page }) => {
         // Kunjungi halaman target sebelum setiap tes
         await page.goto('/satuan-kerja');
+        await page.waitForLoadState('networkidle');
     });
 
     // ---------------------------------------------------------
