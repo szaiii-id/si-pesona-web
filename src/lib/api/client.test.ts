@@ -1,73 +1,130 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { apiClient } from './client'; 
+import { apiClient } from './client';
 
 // ==========================================
-// MOCKING GLOBAL OBJECTS (Behavioral Testing)
+// MOCKING GLOBAL OBJECTS
 // ==========================================
 const mockFetch = vi.fn();
 const mockLocalStorage = {
     getItem: vi.fn(),
 };
 
+// Helper: Response JSON standar
+function jsonResponse<T>(data: T, status = 200, contentType = 'application/json') {
+    return {
+        ok: status >= 200 && status < 300,
+        status,
+        headers: {
+            get: (key: string) =>
+                key.toLowerCase() === 'content-type' ? contentType : null,
+        },
+        json: async () => ({ message: 'Sukses', data }),
+    };
+}
+
 describe('API Client Unit Tests', () => {
-    
     beforeEach(() => {
         vi.clearAllMocks();
-        
-        // Memalsukan fungsi bawaan browser
         vi.stubGlobal('fetch', mockFetch);
         vi.stubGlobal('localStorage', mockLocalStorage);
-        
-        // Memalsukan objek window beserta properti fetch di dalamnya
-        vi.stubGlobal('window', {
-            fetch: mockFetch
-        });
+        // Tidak perlu stub window — fetch global cukup
     });
 
     afterEach(() => {
         vi.unstubAllGlobals();
     });
 
-    // ---------------------------------------------------------
-    // 1. HAPPY PATH & BEHAVIORAL TESTING (Header & URL)
-    // ---------------------------------------------------------
-    it('harus melakukan GET request dengan header default yang benar (Happy Path)', async () => {
-        const mockResponse = {
-            ok: true,
-            status: 200,
-            headers: {
-                get: (key: string) => (key.toLowerCase() === 'content-type' ? 'application/json' : null)
-            },
-            json: async () => ({ message: 'Sukses', data: { id: 1, nama: 'Test' } })
-        };
-        mockFetch.mockResolvedValueOnce(mockResponse);
+    // =========================================
+    // 1. HAPPY PATH — GET
+    // =========================================
+    it('GET: harus request dengan header default yang benar', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1, nama: 'Test' }));
         mockLocalStorage.getItem.mockReturnValue(null);
 
         const result = await apiClient.get('/satker');
 
         expect(mockFetch).toHaveBeenCalledTimes(1);
-        
+
         const [url, config] = mockFetch.mock.calls[0];
         expect(url).toContain('/satker');
         expect(config.method).toBe('GET');
-        
-        expect(config.headers.get('Content-Type')).toBe('application/json');
+        expect(config.headers.get('Accept')).toBe('application/json');
         expect(result).toEqual({ id: 1, nama: 'Test' });
     });
 
-    // ---------------------------------------------------------
-    // 2. INTERACTION TESTING (Authorization Token)
-    // ---------------------------------------------------------
+    // =========================================
+    // 2. HAPPY PATH — POST
+    // =========================================
+    it('POST: harus mengirim body JSON dan method POST', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1 }));
+
+        await apiClient.post('/satker', { nama: 'Test' });
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.method).toBe('POST');
+        expect(config.body).toBe(JSON.stringify({ nama: 'Test' }));
+    });
+
+    // =========================================
+    // 3. HAPPY PATH — PUT
+    // =========================================
+    it('PUT: harus mengirim body JSON dan method PUT', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1 }));
+
+        await apiClient.put('/satker/1', { nama: 'Updated' });
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.method).toBe('PUT');
+        expect(config.body).toBe(JSON.stringify({ nama: 'Updated' }));
+    });
+
+    // =========================================
+    // 4. HAPPY PATH — DELETE
+    // =========================================
+    it('DELETE: harus request dengan method DELETE', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse(null));
+
+        await apiClient.delete('/satker/1');
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.method).toBe('DELETE');
+    });
+
+    // =========================================
+    // 5. BEHAVIORAL — Content-Type kondisional
+    // =========================================
+    it('GET: harus TIDAK set Content-Type (cegah CORS preflight)', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1 }));
+
+        await apiClient.get('/satker');
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.headers.has('Content-Type')).toBe(false);
+    });
+
+    it('POST: harus set Content-Type karena ada body', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1 }));
+
+        await apiClient.post('/satker', { nama: 'Test' });
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.headers.get('Content-Type')).toBe('application/json');
+    });
+
+    it('DELETE: harus TIDAK set Content-Type (cegah CORS preflight)', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse(null));
+
+        await apiClient.delete('/satker/1');
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.headers.has('Content-Type')).toBe(false);
+    });
+
+    // =========================================
+    // 6. INTERACTION — Authorization Token
+    // =========================================
     it('harus menyisipkan Bearer token jika token tersedia di localStorage', async () => {
-        mockFetch.mockResolvedValueOnce({
-            ok: true,
-            status: 200,
-            headers: {
-                get: () => 'application/json'
-            },
-            json: async () => ({ data: [] })
-        });
-        
+        mockFetch.mockResolvedValueOnce(jsonResponse([]));
         mockLocalStorage.getItem.mockReturnValue('super-secret-token');
 
         await apiClient.get('/secure-data');
@@ -78,18 +135,21 @@ describe('API Client Unit Tests', () => {
         expect(config.headers.get('Authorization')).toBe('Bearer super-secret-token');
     });
 
-    // ---------------------------------------------------------
-    // 3. INTERACTION TESTING (customFetch Injection)
-    // ---------------------------------------------------------
+    it('harus TIDAK set Authorization jika token tidak ada', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse([]));
+        mockLocalStorage.getItem.mockReturnValue(null);
+
+        await apiClient.get('/public-data');
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.headers.has('Authorization')).toBe(false);
+    });
+
+    // =========================================
+    // 7. INTERACTION — customFetch Injection
+    // =========================================
     it('harus menggunakan customFetch bawaan SvelteKit jika disisipkan', async () => {
-        const svelteKitFetch = vi.fn().mockResolvedValue({
-            ok: true,
-            status: 200,
-            headers: {
-                get: () => 'application/json'
-            },
-            json: async () => ({ data: 'ok' })
-        });
+        const svelteKitFetch = vi.fn().mockResolvedValue(jsonResponse('ok'));
 
         await apiClient.get('/test', { customFetch: svelteKitFetch });
 
@@ -97,28 +157,187 @@ describe('API Client Unit Tests', () => {
         expect(svelteKitFetch).toHaveBeenCalledTimes(1);
     });
 
-    // ---------------------------------------------------------
-    // 4. NEGATIVE PATH (Backend Error 400/500)
-    // ---------------------------------------------------------
-    it('harus melempar error (Exception) jika response backend tidak ok (!response.ok)', async () => {
+    // =========================================
+    // 8. NEGATIVE PATH — Backend Error 400
+    // =========================================
+    it('harus melempar error jika response !ok (400)', async () => {
         mockFetch.mockResolvedValueOnce({
             ok: false,
             status: 400,
-            headers: {
-                get: () => 'application/json'
-            },
-            json: async () => ({ message: 'Data tidak valid', data: null })
+            headers: { get: () => 'application/json' },
+            json: async () => ({ message: 'Data tidak valid', data: null }),
         });
 
         await expect(apiClient.post('/satker', { nama: '' })).rejects.toThrow('Data tidak valid');
     });
 
-    // ---------------------------------------------------------
-    // 5. EDGE CASE (Network Failure)
-    // ---------------------------------------------------------
-    it('harus melempar error jika terjadi kegagalan jaringan (Network Error)', async () => {
+    // =========================================
+    // 9. NEGATIVE PATH — Backend Error 500
+    // =========================================
+    it('harus melempar error jika response !ok (500)', async () => {
+        mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status: 500,
+            headers: { get: () => 'application/json' },
+            json: async () => ({ message: 'Internal Server Error', data: null }),
+        });
+
+        await expect(apiClient.get('/satker')).rejects.toThrow('Internal Server Error');
+    });
+
+    // =========================================
+    // 10. NEGATIVE PATH — Error message fallback
+    // =========================================
+    it('harus pakai pesan fallback jika backend tidak kirim message', async () => {
+        mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status: 500,
+            headers: { get: () => 'application/json' },
+            json: async () => ({ data: null }), // tidak ada message
+        });
+
+        await expect(apiClient.get('/satker')).rejects.toThrow(/HTTP Error: 500/);
+    });
+
+    // =========================================
+    // 11. EDGE CASE — Network Failure
+    // =========================================
+    it('harus melempar error jika terjadi kegagalan jaringan', async () => {
         mockFetch.mockRejectedValueOnce(new Error('Network Error'));
 
         await expect(apiClient.get('/satker')).rejects.toThrow('Network Error');
+    });
+
+    // =========================================
+    // 12. EDGE CASE — HTML Response (SSR Fallback)
+    // =========================================
+    it('harus melempar error jika server merespon HTML (bukan JSON)', async () => {
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            headers: { get: () => 'text/html; charset=utf-8' },
+            json: async () => {
+                throw new Error('Unexpected token < in JSON');
+            },
+        });
+
+        await expect(apiClient.get('/satker')).rejects.toThrow(/Server merespon dengan HTML/);
+    });
+
+    // =========================================
+    // 13. EDGE CASE — content-type header hilang (SSR SvelteKit)
+    // =========================================
+    it('harus tetap bekerja jika content-type header tidak ada (SSR)', async () => {
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            headers: { get: () => null },
+            json: async () => ({ message: 'Sukses', data: { id: 1 } }),
+        });
+
+        const result = await apiClient.get('/satker');
+        expect(result).toEqual({ id: 1 });
+    });
+
+    // =========================================
+    // 14. EDGE CASE — 204 No Content (DELETE sukses)
+    // =========================================
+    it('harus return undefined untuk response 204 No Content', async () => {
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            status: 204,
+            headers: { get: () => null },
+            json: async () => {
+                throw new Error('No body');
+            },
+        });
+
+        const result = await apiClient.delete('/satker/1');
+        expect(result).toBeUndefined();
+    });
+
+    // =========================================
+    // 15. EDGE CASE — Response non-JSON (502 Bad Gateway)
+    // =========================================
+    it('harus melempar error dengan pesan jelas jika response bukan JSON', async () => {
+        mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status: 502,
+            headers: { get: () => 'text/html' },
+            json: async () => {
+                throw new Error('Unexpected token <');
+            },
+        });
+
+        await expect(apiClient.get('/satker')).rejects.toThrow(/Server merespon dengan HTML/);
+    });
+
+    // =========================================
+    // 16. EDGE CASE — Response non-JSON tanpa content-type HTML
+    // =========================================
+    it('harus melempar error jika response.json() gagal (bukan HTML)', async () => {
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            headers: { get: () => 'application/json' },
+            json: async () => {
+                throw new Error('Unexpected end of JSON input');
+            },
+        });
+
+        await expect(apiClient.get('/satker')).rejects.toThrow(/Response bukan JSON yang valid/);
+    });
+
+    // =========================================
+    // 17. EDGE CASE — BASE_URL normalisasi (double slash)
+    // =========================================
+    it('harus normalize BASE_URL untuk cegah double slash', async () => {
+        // VITE_API_URL di-set dengan trailing slash
+        vi.stubEnv('VITE_API_URL', 'http://localhost:8080/');
+        
+        // Reset module untuk baca env baru
+        vi.resetModules();
+        const { apiClient: freshApiClient } = await import('./client');
+
+        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1 }));
+
+        await freshApiClient.get('/satker');
+
+        const [url] = mockFetch.mock.calls[0];
+        expect(url).toBe('http://localhost:8080/satker');
+        expect(url).not.toContain('//satker');
+    });
+
+    // =========================================
+    // 18. EDGE CASE — localStorage error
+    // =========================================
+    it('harus tetap bekerja jika localStorage.getItem melempar error', async () => {
+        mockLocalStorage.getItem.mockImplementation(() => {
+            throw new Error('SecurityError: localStorage blocked');
+        });
+
+        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1 }));
+
+        // Tidak boleh throw
+        const result = await apiClient.get('/satker');
+        expect(result).toEqual({ id: 1 });
+    });
+
+    // =========================================
+    // 19. BEHAVIORAL — log error di console (browser)
+    // =========================================
+    it('harus log error ke console.error saat request gagal (di browser)', async () => {
+        const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        mockFetch.mockRejectedValueOnce(new Error('Network Error'));
+
+        await expect(apiClient.get('/satker')).rejects.toThrow();
+
+        expect(consoleSpy).toHaveBeenCalledWith(
+            expect.stringContaining('[API Error] GET /satker'),
+            'Network Error'
+        );
+
+        consoleSpy.mockRestore();
     });
 });

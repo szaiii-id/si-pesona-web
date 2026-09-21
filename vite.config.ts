@@ -15,7 +15,7 @@ export default defineConfig({
                     filename.split(/[/\\]/).includes('node_modules') ? undefined : true
             },
             adapter: adapter({
-                fallback: 'index.html', 
+                fallback: 'index.html',
                 strict: true
             })
         })
@@ -28,7 +28,7 @@ export default defineConfig({
             exclude: [
                 'src/**/*.test.{js,ts,svelte}',
                 'src/**/*.spec.{js,ts,svelte}',
-                'src/**/*.e2e.{js,ts,svelte}', 
+                'src/**/*.e2e.{js,ts,svelte}',
                 'e2e/**'
             ]
         },
@@ -37,7 +37,7 @@ export default defineConfig({
                 extends: './vite.config.ts',
                 test: {
                     name: 'logic',
-                    environment: 'node',
+                    environment: 'jsdom', // ← DIUBAH dari 'node' ke 'jsdom'
                     include: [
                         'src/lib/api/**/*.test.ts',
                         'src/lib/services/**/*.test.ts',
@@ -50,6 +50,7 @@ export default defineConfig({
                 test: {
                     name: 'ui',
                     environment: 'jsdom',
+                    setupFiles: ['./src/vitest-setup.ts'],
                     include: ['src/lib/components/**/*.test.ts', 'src/routes/**/*.test.ts']
                 },
                 resolve: {

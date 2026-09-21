@@ -7,7 +7,7 @@ export const PUT: RequestHandler = async ({ params, request }) => {
     return json({
         status: 200,
         message: 'Berhasil diupdate (Mock Server)',
-        data: { id: Number(id), nama_satuan_kerja: body.nama_satuan_kerja }
+        data: { id: Number(id), nama_eselon: body.nama_eselon }
     });
 };
 

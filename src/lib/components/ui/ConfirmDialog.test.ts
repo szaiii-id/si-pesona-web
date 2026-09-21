@@ -1,4 +1,3 @@
-// 1. Tambahkan cleanup pada import ini
 import { render, screen, fireEvent, cleanup } from '@testing-library/svelte';
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
 import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
@@ -21,105 +20,131 @@ describe('ConfirmDialog UI Component', () => {
         vi.restoreAllMocks();
     });
 
-    // 2. [KUNCI PERBAIKAN]: Bersihkan DOM setelah tiap tes selesai
     afterEach(() => {
         cleanup();
     });
 
-    // ---------------------------------------------------------
-    // 1. CONDITIONAL RENDERING (Apakah tersembunyi dengan benar)
-    // ---------------------------------------------------------
+    // =========================================
+    // 1. CONDITIONAL RENDERING
+    // =========================================
     it('TIDAK boleh merender apapun jika confirmDialog.isOpen bernilai false', () => {
-        confirmDialog.isOpen = false; // State awal tertutup
-        
-        const { container } = render(ConfirmDialog);
-        
-        // Memastikan tidak ada elemen HTML yang digambar ke DOM
-        expect(container.innerHTML).toBe('<!---->'); 
-    });
-
-    // ---------------------------------------------------------
-    // 2. HAPPY PATH RENDERING (Apakah teks muncul dengan benar)
-    // ---------------------------------------------------------
-    it('harus merender judul, pesan, dan tombol saat isOpen bernilai true', () => {
-        // Simulasikan state store sedang terbuka
-        confirmDialog.title = 'Hapus Pegawai';
-        confirmDialog.message = 'Yakin ingin menghapus Budi?';
-        confirmDialog.isOpen = true; 
+        confirmDialog.isOpen = false;
 
         render(ConfirmDialog);
 
-        // Memastikan UI menampilkan teks yang sesuai dari Store
+        // Gunakan queryByRole (lebih semantic, tidak terikat ke Svelte comment placeholder)
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // =========================================
+    // 2. HAPPY PATH RENDERING
+    // =========================================
+    it('harus merender judul, pesan, dan tombol saat isOpen bernilai true', () => {
+        confirmDialog.title = 'Hapus Pegawai';
+        confirmDialog.message = 'Yakin ingin menghapus Budi?';
+        confirmDialog.isOpen = true;
+
+        render(ConfirmDialog);
+
         expect(screen.getByText('Hapus Pegawai')).toBeTruthy();
         expect(screen.getByText('Yakin ingin menghapus Budi?')).toBeTruthy();
-        
-        // Memastikan tombol render dengan benar
         expect(screen.getByRole('button', { name: 'Batal' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Ya, Hapus Data' })).toBeTruthy();
     });
 
-    // ---------------------------------------------------------
-    // 3. INTERACTION TESTING (Klik Tombol Konfirmasi)
-    // ---------------------------------------------------------
+    // =========================================
+    // 3. INTERACTION — Klik Tombol Konfirmasi
+    // =========================================
     it('harus memicu confirmDialog.confirm() saat tombol "Ya, Hapus Data" diklik', async () => {
         confirmDialog.isOpen = true;
-        
-        // Mata-matai fungsi confirm() di dalam store
         const confirmSpy = vi.spyOn(confirmDialog, 'confirm');
 
         render(ConfirmDialog);
-        
-        // Simulasikan user melakukan klik pada tombol merah
+
         const btnDelete = screen.getByRole('button', { name: 'Ya, Hapus Data' });
         await fireEvent.click(btnDelete);
 
-        // Memastikan klik UI benar-benar memicu fungsi di Store
         expect(confirmSpy).toHaveBeenCalledTimes(1);
     });
 
-    // ---------------------------------------------------------
-    // 4. INTERACTION TESTING (Klik Tombol Batal)
-    // ---------------------------------------------------------
+    // =========================================
+    // 4. INTERACTION — Klik Tombol Batal
+    // =========================================
     it('harus memicu confirmDialog.cancel() saat tombol "Batal" diklik', async () => {
         confirmDialog.isOpen = true;
         const cancelSpy = vi.spyOn(confirmDialog, 'cancel');
 
         render(ConfirmDialog);
-        
+
         const btnCancel = screen.getByRole('button', { name: 'Batal' });
         await fireEvent.click(btnCancel);
 
         expect(cancelSpy).toHaveBeenCalledTimes(1);
     });
 
-    // ---------------------------------------------------------
-    // 5. ACCESSIBILITY & UX (Tekan tombol Escape)
-    // ---------------------------------------------------------
+    // =========================================
+    // 5. ACCESSIBILITY — Tekan Escape
+    // =========================================
     it('harus menutup modal (memanggil cancel) saat tombol Escape ditekan', async () => {
         confirmDialog.isOpen = true;
         const cancelSpy = vi.spyOn(confirmDialog, 'cancel');
 
         render(ConfirmDialog);
-        
-        // Simulasikan user menekan tombol Escape di keyboard
+
         await fireEvent.keyDown(window, { key: 'Escape' });
+
+        expect(cancelSpy).toHaveBeenCalledTimes(1);
+        expect(confirmDialog.isOpen).toBe(false); // verifikasi state store
+    });
+
+    it('TIDAK boleh memicu cancel saat Escape ditekan dan modal tertutup', async () => {
+        confirmDialog.isOpen = false;
+        const cancelSpy = vi.spyOn(confirmDialog, 'cancel');
+
+        render(ConfirmDialog);
+
+        await fireEvent.keyDown(window, { key: 'Escape' });
+
+        expect(cancelSpy).not.toHaveBeenCalled();
+    });
+
+    // =========================================
+    // 6. ACCESSIBILITY — Klik Backdrop
+    // =========================================
+    it('harus memicu cancel() saat user mengklik backdrop', async () => {
+        confirmDialog.isOpen = true;
+        const cancelSpy = vi.spyOn(confirmDialog, 'cancel');
+
+        render(ConfirmDialog);
+
+        const backdrop = screen.getByTestId('confirm-backdrop');
+        await fireEvent.click(backdrop);
 
         expect(cancelSpy).toHaveBeenCalledTimes(1);
     });
 
-    // ---------------------------------------------------------
-    // 6. ACCESSIBILITY & UX (Klik area luar modal / Backdrop)
-    // ---------------------------------------------------------
-    it('harus memicu cancel() saat user mengklik area gelap di luar modal (backdrop)', async () => {
+    it('TIDAK boleh memicu cancel() saat user klik di dalam modal', async () => {
         confirmDialog.isOpen = true;
         const cancelSpy = vi.spyOn(confirmDialog, 'cancel');
 
-        const { container } = render(ConfirmDialog);
-        
-        // Ambil elemen div pembungkus paling luar (yang memiliki background gelap)
-        const backdrop = container.querySelector('.fixed.inset-0');
-        if (backdrop) await fireEvent.click(backdrop);
+        render(ConfirmDialog);
 
-        expect(cancelSpy).toHaveBeenCalledTimes(1);
+        const dialog = screen.getByRole('dialog');
+        await fireEvent.click(dialog);
+
+        expect(cancelSpy).not.toHaveBeenCalled();
+    });
+
+    // =========================================
+    // 7. ACCESSIBILITY — ARIA Attributes
+    // =========================================
+    it('harus punya role="dialog" dan aria-modal="true" saat terbuka', () => {
+        confirmDialog.isOpen = true;
+
+        render(ConfirmDialog);
+
+        const dialog = screen.getByRole('dialog');
+        expect(dialog).toBeTruthy();
+        expect(dialog.getAttribute('aria-modal')).toBe('true');
     });
 });

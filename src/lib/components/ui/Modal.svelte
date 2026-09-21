@@ -2,7 +2,6 @@
     import { fade, scale } from 'svelte/transition';
     import type { Snippet } from 'svelte';
 
-    // 1. Mendefinisikan kontrak Props (Data yang diterima dari luar)
     let {
         isOpen = false,
         title = '',
@@ -12,46 +11,50 @@
         isOpen: boolean;
         title: string;
         onClose: () => void;
-        children: Snippet; // Tipe khusus Svelte 5 untuk {@render children()}
+        children: Snippet;
     } = $props();
 
-    // 2. Fungsi untuk menutup modal jika user menekan tombol ESC
+    // ID unik per instance untuk aksesibilitas
+    const titleId = $props.id();
+
     function handleKeydown(event: KeyboardEvent) {
         if (event.key === 'Escape' && isOpen) {
+            event.preventDefault();
+            event.stopPropagation();
             onClose();
         }
     }
 </script>
 
-<!-- Mendengarkan ketikan keyboard secara global -->
 <svelte:window onkeydown={handleKeydown} />
 
 {#if isOpen}
-    <!-- Latar Belakang Gelap (Backdrop) -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div 
+    <div
         class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 backdrop-blur-sm"
         transition:fade={{ duration: 200 }}
-        onclick={onClose} 
+        onclick={(e) => {
+            // Hanya tutup kalau klik di backdrop (bukan di dalam modal)
+            if (e.target === e.currentTarget) onClose();
+        }}
+        data-testid="modal-backdrop"
     >
-        <!-- Kotak Modal Utama -->
-        <div 
+        <div
             class="relative w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden mx-4"
             transition:scale={{ duration: 200, start: 0.95 }}
-            onclick={(e) => e.stopPropagation()} 
-            role="dialog" 
-            aria-modal="true" 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
             tabindex="-1"
         >
-            <!-- Bagian Header -->
+            <!-- Header -->
             <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
-                <h3 class="text-lg font-semibold text-gray-800">
+                <h3 id={titleId} class="text-lg font-semibold text-gray-800">
                     {title}
                 </h3>
-                
-                <!-- Tombol Tutup (X) -->
-                <button 
+
+                <button
                     type="button"
                     onclick={onClose}
                     class="text-gray-400 hover:text-gray-600 hover:bg-gray-200 p-1.5 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-gray-300"
@@ -63,9 +66,8 @@
                 </button>
             </div>
 
-            <!-- Bagian Body / Konten Dinamis -->
+            <!-- Body -->
             <div class="p-6">
-                <!-- Apapun form yang Anda buat di halaman, akan disuntikkan ke sini -->
                 {@render children()}
             </div>
         </div>

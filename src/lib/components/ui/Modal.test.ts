@@ -1,11 +1,10 @@
 import { render, screen, fireEvent, cleanup } from '@testing-library/svelte';
-import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import Modal from './Modal.svelte';
 import type { Snippet } from 'svelte';
 
 describe('Modal UI Component', () => {
 
-    // 1. Memalsukan Web Animations API agar jsdom tidak crash oleh transition Svelte 5
     beforeAll(() => {
         Element.prototype.animate = vi.fn().mockReturnValue({
             onfinish: vi.fn(),
@@ -15,19 +14,23 @@ describe('Modal UI Component', () => {
     });
 
     afterEach(() => {
-        // Membersihkan DOM setelah setiap tes agar elemen tidak menumpuk
         cleanup();
         vi.restoreAllMocks();
     });
 
-    // Dummy function untuk memalsukan Snippet Svelte 5
+    // Snippet dummy yang benar-benar render sesuatu
+    const createSnippet = (content: string): Snippet => {
+        return (() => content) as unknown as Snippet;
+    };
+    // Catatan: ini masih dummy — untuk verifikasi render anak, gunakan wrapper component.
+
     const dummySnippet = (() => {}) as unknown as Snippet;
 
-    // ---------------------------------------------------------
-    // 1. CONDITIONAL RENDERING (Apakah tersembunyi saat isOpen = false)
-    // ---------------------------------------------------------
+    // =========================================
+    // 1. CONDITIONAL RENDERING
+    // =========================================
     it('TIDAK boleh merender apapun jika isOpen bernilai false', () => {
-        const { container } = render(Modal, {
+        render(Modal, {
             props: {
                 isOpen: false,
                 title: 'Tes Modal',
@@ -35,13 +38,14 @@ describe('Modal UI Component', () => {
                 children: dummySnippet
             }
         });
-        
-        expect(container.innerHTML).toBe('<!---->'); 
+
+        // Gunakan queryByRole — lebih semantic dari container.innerHTML
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    // ---------------------------------------------------------
-    // 2. HAPPY PATH (Merender judul dengan benar)
-    // ---------------------------------------------------------
+    // =========================================
+    // 2. HAPPY PATH
+    // =========================================
     it('harus merender judul modal jika isOpen bernilai true', () => {
         render(Modal, {
             props: {
@@ -52,18 +56,31 @@ describe('Modal UI Component', () => {
             }
         });
 
-        // Memastikan judul dicetak ke layar
         expect(screen.getByText('Form Tambah Satker')).toBeTruthy();
-        // Memastikan tombol silang (X) dirender
         expect(screen.getByRole('button', { name: 'Tutup modal' })).toBeTruthy();
     });
 
-    // ---------------------------------------------------------
-    // 3. INTERACTION (Tombol Close/X diklik)
-    // ---------------------------------------------------------
+    it('harus punya role="dialog" dan aria-modal="true"', () => {
+        render(Modal, {
+            props: {
+                isOpen: true,
+                title: 'Test',
+                onClose: vi.fn(),
+                children: dummySnippet
+            }
+        });
+
+        const dialog = screen.getByRole('dialog');
+        expect(dialog.getAttribute('aria-modal')).toBe('true');
+        expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
+    });
+
+    // =========================================
+    // 3. INTERACTION — Tombol Close
+    // =========================================
     it('harus memanggil onClose saat tombol silang (X) diklik', async () => {
         const onCloseMock = vi.fn();
-        
+
         render(Modal, {
             props: {
                 isOpen: true,
@@ -79,46 +96,57 @@ describe('Modal UI Component', () => {
         expect(onCloseMock).toHaveBeenCalledTimes(1);
     });
 
-    // ---------------------------------------------------------
-    // 4. INTERACTION (Backdrop / Area Gelap diklik)
-    // ---------------------------------------------------------
+    // =========================================
+    // 4. INTERACTION — Backdrop
+    // =========================================
     it('harus memanggil onClose saat area latar gelap (backdrop) diklik', async () => {
         const onCloseMock = vi.fn();
-        
-        const { container } = render(Modal, {
-            props: { isOpen: true, title: 'Test', onClose: onCloseMock, children: dummySnippet }
-        });
 
-        const backdrop = container.querySelector('.fixed.inset-0');
-        if (backdrop) await fireEvent.click(backdrop);
-
-        expect(onCloseMock).toHaveBeenCalledTimes(1);
-    });
-
-    // ---------------------------------------------------------
-    // 5. EDGE CASE (Memastikan stopPropagation berfungsi)
-    // ---------------------------------------------------------
-    it('TIDAK boleh memanggil onClose saat user mengklik area putih di dalam Modal', async () => {
-        const onCloseMock = vi.fn();
-        
         render(Modal, {
             props: { isOpen: true, title: 'Test', onClose: onCloseMock, children: dummySnippet }
         });
 
-        // Ambil elemen div modal utama (area putih)
-        const modalBox = screen.getByRole('dialog');
-        await fireEvent.click(modalBox);
+        const backdrop = screen.getByTestId('modal-backdrop');
+        await fireEvent.click(backdrop);
 
-        // Fungsi stopPropagation() harus bekerja sehingga onClose TIDAK terpanggil
+        expect(onCloseMock).toHaveBeenCalledTimes(1);
+    });
+
+    // =========================================
+    // 5. EDGE CASE — stopPropagation
+    // =========================================
+    it('TIDAK boleh memanggil onClose saat user mengklik area putih di dalam Modal', async () => {
+        const onCloseMock = vi.fn();
+
+        render(Modal, {
+            props: { isOpen: true, title: 'Test', onClose: onCloseMock, children: dummySnippet }
+        });
+
+        const dialog = screen.getByRole('dialog');
+        await fireEvent.click(dialog);
+
         expect(onCloseMock).not.toHaveBeenCalled();
     });
 
-    // ---------------------------------------------------------
-    // 6. ACCESSIBILITY / UX (Tombol Escape ditekan)
-    // ---------------------------------------------------------
+    it('TIDAK memanggil onClose saat user klik di header modal', async () => {
+        const onCloseMock = vi.fn();
+
+        render(Modal, {
+            props: { isOpen: true, title: 'Test', onClose: onCloseMock, children: dummySnippet }
+        });
+
+        const header = screen.getByText('Test');
+        await fireEvent.click(header);
+
+        expect(onCloseMock).not.toHaveBeenCalled();
+    });
+
+    // =========================================
+    // 6. ACCESSIBILITY — Escape
+    // =========================================
     it('harus memanggil onClose saat user menekan tombol Escape di keyboard', async () => {
         const onCloseMock = vi.fn();
-        
+
         render(Modal, {
             props: { isOpen: true, title: 'Test', onClose: onCloseMock, children: dummySnippet }
         });
@@ -126,5 +154,17 @@ describe('Modal UI Component', () => {
         await fireEvent.keyDown(window, { key: 'Escape' });
 
         expect(onCloseMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('TIDAK memanggil onClose saat Escape ditekan dan modal tertutup', async () => {
+        const onCloseMock = vi.fn();
+
+        render(Modal, {
+            props: { isOpen: false, title: 'Test', onClose: onCloseMock, children: dummySnippet }
+        });
+
+        await fireEvent.keyDown(window, { key: 'Escape' });
+
+        expect(onCloseMock).not.toHaveBeenCalled();
     });
 });

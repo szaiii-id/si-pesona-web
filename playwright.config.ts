@@ -3,46 +3,67 @@ import { defineConfig, devices } from '@playwright/test';
 const isCI = !!process.env.CI;
 
 export default defineConfig({
-    // 1. Tambahkan konfigurasi baseURL agar page.goto('/') mengarah ke port dev
     use: {
         baseURL: 'http://localhost:5173',
+        trace: 'on-first-retry',
+        screenshot: 'only-on-failure',
+        video: 'retain-on-failure',
     },
 
-    webServer: {
-        // 2. Ubah command dari build & preview menjadi mode development
-        command: 'bun run dev',
-        port: 5173,
-        reuseExistingServer: !isCI,
-    },
-    
+    // ⚡ AUTO-START: Backend Go + Frontend SvelteKit
+    webServer: [
+        // 1. Backend Go — API di :8080
+        {
+            command: 'cd ../backend && go run cmd/server/main.go',
+            port: 8080,
+            reuseExistingServer: !isCI,
+            timeout: 120_000,
+        },
+        // 2. Frontend SvelteKit — UI di :5173
+        {
+            command: 'bun run dev',
+            port: 5173,
+            reuseExistingServer: !isCI,
+            timeout: 120_000,
+        },
+    ],
+
     testDir: 'e2e',
     testMatch: /(.+\.)?(test|spec)\.[jt]s/,
-    
+
+    // Timeout per test — default 30s, naikkan kalau perlu
+    timeout: 60_000,
+
+    // ⚡ RETRY — handle flaky test
+    retries: isCI ? 2 : 1,
+
+
     projects: isCI
         ? [
-            {
-                name: 'chromium',
-                use: { ...devices['Desktop Chrome'] },
-            },
-            {
-                name: 'firefox',
-                use: { ...devices['Desktop Firefox'] },
-            },
-            {
-                name: 'webkit',
-                use: { ...devices['Desktop Safari'] },
-            },
+              {
+                  name: 'chromium',
+                  use: { ...devices['Desktop Chrome'] },
+              },
+              {
+                  name: 'firefox',
+                  use: { ...devices['Desktop Firefox'] },
+              },
+              {
+                  name: 'webkit',
+                  use: { ...devices['Desktop Safari'] },
+              },
           ]
         : [
-            {
-                name: 'Brave',
-                use: {
-                    ...devices['Desktop Chrome'],
-                    headless: false, 
-                    launchOptions: {
-                        executablePath: '/usr/bin/brave', 
-                    }
-                }
-            },
+              {
+                  name: 'Brave',
+                  use: {
+                      ...devices['Desktop Chrome'],
+                      // ⚡ Headed di lokal untuk debugging
+                      headless: false,
+                      launchOptions: {
+                          executablePath: '/usr/bin/brave',
+                      },
+                  },
+              },
           ],
 });

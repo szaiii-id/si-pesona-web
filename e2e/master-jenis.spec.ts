@@ -1,92 +1,299 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-// Catatan: Menggunakan SvelteKit Mock API server-side (+server.ts), 
-// sehingga tidak memerlukan page.route() intersep manual di sini.
+// ==========================================
+// KONSTANTA
+// ==========================================
+const INPUT_NAMA_PLACEHOLDER = 'Contoh: Struktural';
+const TIMEOUT_HYDRATION = 15_000;
+const TIMEOUT_MEDIUM = 10_000;
+const TIMEOUT_SHORT = 5_000;
 
+// ==========================================
+// HELPER — TUNGGU HALAMAN INTERAKTIF
+// ==========================================
+async function waitForInteractivePage(page: Page) {
+    // Tunggu heading utama
+    await expect(
+        page.getByRole('heading', { name: /Master Jenis/i })
+    ).toBeVisible({ timeout: TIMEOUT_HYDRATION });
+
+    // Tunggu tombol "Tambah Jenis" visible
+    const btnTambah = page.getByRole('button', { name: /Tambah Jenis/i });
+    await expect(btnTambah).toBeVisible({ timeout: TIMEOUT_HYDRATION });
+
+    // Force hydration: klik body
+    await page
+        .locator('body')
+        .click({ position: { x: 5, y: 5 }, force: true })
+        .catch(() => {});
+
+    // Tunggu halaman stabil
+    await page.waitForTimeout(500);
+}
+
+// ==========================================
+// HELPER — BUKA MODAL TAMBAH (POLLING + RETRY)
+// ==========================================
+async function openTambahModal(page: Page) {
+    const MAX_ATTEMPTS = 5;
+    const btnTambah = page.getByRole('button', { name: /Tambah Jenis/i });
+    const headingModal = page.getByRole('heading', {
+        name: 'Tambah Jenis',
+    });
+
+    await expect(btnTambah).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        // Cek apakah modal sudah terbuka
+        if (await headingModal.isVisible().catch(() => false)) {
+            return;
+        }
+
+        // Coba klik
+        await btnTambah.click({ force: true }).catch(() => {});
+
+        // Tunggu modal render
+        await page.waitForTimeout(500);
+
+        // Cek lagi
+        if (await headingModal.isVisible().catch(() => false)) {
+            return;
+        }
+
+        // Tunggu sebelum retry
+        await page.waitForTimeout(1000);
+    }
+
+    throw new Error(
+        `Modal "Tambah Jenis" tidak terbuka setelah ${MAX_ATTEMPTS} percobaan.`
+    );
+}
+
+// ==========================================
+// HELPER — CLEANUP DATA [E2E]
+// ==========================================
+async function cleanupE2EData(page: Page) {
+    try {
+        // Loop hapus baris dengan prefix [E2E]
+        for (let i = 0; i < 20; i++) {
+            const firstRow = page
+                .getByRole('row', { name: /\[E2E\]/i })
+                .first();
+
+            if (!(await firstRow.isVisible().catch(() => false))) break;
+
+            const btnHapus = firstRow.getByRole('button', { name: /Hapus/i });
+            await btnHapus.click({ force: true }).catch(() => {});
+
+            await page.waitForTimeout(300);
+
+            const btnKonfirmasi = page.getByRole('button', {
+                name: 'Ya, Hapus Data',
+            });
+            if (await btnKonfirmasi.isVisible().catch(() => false)) {
+                await btnKonfirmasi.click({ force: true }).catch(() => {});
+            }
+
+            await page.waitForTimeout(500);
+        }
+    } catch {
+        // Abaikan — jangan gagalkan test
+    }
+}
+
+// ==========================================
+// TEST SUITE
+// ==========================================
 test.describe('E2E: Master Jenis', () => {
 
     test.beforeEach(async ({ page }) => {
-        // Kunjungi halaman target sebelum setiap tes
-        // Catatan: Menggunakan route /master-jenis sesuai dengan struktur folder UI kita
-        await page.goto('/master-jenis');
-        await page.waitForLoadState('networkidle');
+        await page.goto('/master-jenis', { waitUntil: 'domcontentloaded' });
+        await waitForInteractivePage(page);
     });
 
-    // ---------------------------------------------------------
-    // 1. USABILITY & ACCESSIBILITY (a11y)
-    // ---------------------------------------------------------
+    test.afterEach(async ({ page }) => {
+        await cleanupE2EData(page);
+    });
+
+    // =========================================
+    // 1. USABILITY
+    // =========================================
     test('Tombol simpan harus disable jika form kosong (Usability)', async ({ page }) => {
-        // Buka modal
-        await page.getByRole('button', { name: /Tambah Jenis/i }).click();
-        
-        // Pastikan modal terbuka dengan mengecek judul
-        await expect(page.getByRole('heading', { name: 'Tambah Jenis' })).toBeVisible();
+        await openTambahModal(page);
 
-        // Cari tombol simpan
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
-
-        // [Negative Path UI] Karena input masih kosong, tombol harusnya disable
         await expect(btnSimpan).toBeDisabled();
 
-        // Ketik sesuatu yang hanya spasi (menguji validasi .trim())
-        await page.getByPlaceholder('Contoh: Struktural').fill('   ');
+        await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill('   ');
         await expect(btnSimpan).toBeDisabled();
     });
 
-    // ---------------------------------------------------------
-    // 2. HAPPY PATH (Level Alur Pengguna: Tambah Data)
-    // ---------------------------------------------------------
+    // =========================================
+    // 2. HAPPY PATH — Tambah
+    // =========================================
     test('User bisa menambah Jenis baru (Happy Path)', async ({ page }) => {
-        const uniqueName = `Jenis E2E ${Date.now()}`;
+        const uniqueName = `[E2E] Jenis ${Date.now()}`;
 
-        await page.getByRole('button', { name: /Tambah Jenis/i }).click();
-        await page.getByPlaceholder('Contoh: Struktural').fill(uniqueName);
-        
+        await openTambahModal(page);
+        await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(uniqueName);
+
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
         await expect(btnSimpan).toBeEnabled();
         await btnSimpan.click();
 
-        await expect(page.getByRole('heading', { name: 'Tambah Jenis' })).toBeHidden();
-        
-        // Gunakan .first() atau pastikan mencari berdasarkan teks unik
-        await expect(page.getByRole('cell', { name: uniqueName }).first()).toBeVisible();
+        // Pastikan modal hilang sebelum lanjut
+        await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+
+        await expect(
+            page.getByRole('heading', { name: 'Tambah Jenis' })
+        ).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+
+        await expect(
+            page.getByRole('cell', { name: uniqueName }).first()
+        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
     });
 
-    // ---------------------------------------------------------
-    // 3. ERROR HANDLING (Level UI - Validasi Form Kosong/Spasi)
-    // ---------------------------------------------------------
+    // =========================================
+    // 3. ERROR HANDLING — Validasi
+    // =========================================
     test('Aplikasi harus menangani validasi input dengan benar', async ({ page }) => {
-        await page.getByRole('button', { name: /Tambah Jenis/i }).click();
-        
+        await openTambahModal(page);
+
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
         await expect(btnSimpan).toBeDisabled();
-
-        // Memastikan modal TETAP TERBUKA jika tombol disable
-        await expect(page.getByRole('heading', { name: 'Tambah Jenis' })).toBeVisible();
+        await expect(
+            page.getByRole('heading', { name: 'Tambah Jenis' })
+        ).toBeVisible();
     });
 
-    // ---------------------------------------------------------
-    // 4. HAPPY PATH (Integrasi Komponen ConfirmDialog & Tabel)
-    // ---------------------------------------------------------
+    // =========================================
+    // 4. ERROR HANDLING — Error duplikat backend
+    // =========================================
+    test('UI harus menampilkan error duplikat dari backend (Error Handling)', async ({
+        page,
+    }) => {
+        const duplicateName = `[E2E] Duplikat ${Date.now()}`;
+
+        // 1. Buat data pertama
+        await openTambahModal(page);
+        await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(duplicateName);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
+
+        await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+
+        await expect(
+            page.getByRole('heading', { name: 'Tambah Jenis' })
+        ).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+
+        await expect(
+            page.getByRole('cell', { name: duplicateName }).first()
+        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+        // 2. Coba buat lagi dengan nama sama
+        await openTambahModal(page);
+        await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(duplicateName);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
+
+        // 3. Error muncul (Teks merah di bawah input form)
+        const errorLocator = page.locator(
+            'p.text-red-500, [data-testid="form-error-message"], .text-red-500'
+        );
+        await expect(errorLocator.first()).toBeVisible({
+            timeout: TIMEOUT_MEDIUM,
+        });
+    });
+
+    // =========================================
+    // 5. HAPPY PATH — Hapus
+    // =========================================
     test('Alur hapus data dengan pembatalan dan konfirmasi akhir', async ({ page }) => {
-        // Tabel sudah terisi otomatis dari Mock Server (GET /jenis)
-        const btnHapusPertama = page.getByRole('button', { name: /Hapus/i }).first();
-        
-        // Pastikan tombol hapus ada
-        await expect(btnHapusPertama).toBeVisible();
-        await btnHapusPertama.click();
+        const testName = `[E2E] Hapus ${Date.now()}`;
 
-        // [Dialog Terbuka]
-        await expect(page.getByText('Hapus Jenis')).toBeVisible();
+        // Buat data
+        await openTambahModal(page);
+        await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(testName);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
 
-        // [Simulasi Batal]: User klik batal
+        // Pastikan modal tertutup dan overlay animasi hilang
+        await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+
+        await expect(
+            page.getByRole('cell', { name: testName }).first()
+        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+        // Cari tombol Hapus menggunakan locator tr dan filter hasText
+        const row = page.locator('tr').filter({ hasText: testName });
+        const btnHapus = row.getByRole('button', { name: /Hapus/i });
+        await expect(btnHapus).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+        // Batal
+        await btnHapus.click();
+        await expect(page.getByText('Hapus Jenis')).toBeVisible({
+            timeout: TIMEOUT_MEDIUM,
+        });
         await page.getByRole('button', { name: 'Batal' }).click();
         await expect(page.getByText('Apakah Anda yakin ingin menghapus')).toBeHidden();
 
-        // [Simulasi Hapus Beneran]
-        await btnHapusPertama.click(); 
-        await page.getByRole('button', { name: 'Ya, Hapus Data' }).click(); 
-
+        // Konfirmasi
+        await btnHapus.click();
+        await page.getByRole('button', { name: 'Ya, Hapus Data' }).click();
         await expect(page.getByText('Apakah Anda yakin ingin menghapus')).toBeHidden();
+
+        // Verifikasi hilang
+        await expect(
+            page.getByRole('cell', { name: testName })
+        ).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+    });
+
+    // =========================================
+    // 6. HAPPY PATH — Edit
+    // =========================================
+    test('User bisa mengedit Jenis (Happy Path)', async ({ page }) => {
+        const uniqueName = `[E2E] Edit ${Date.now()}`;
+
+        await openTambahModal(page);
+        await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(uniqueName);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
+
+        // Pastikan modal tertutup dan overlay animasi hilang
+        await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+
+        await expect(
+            page.getByRole('cell', { name: uniqueName }).first()
+        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+        // Cari tombol Edit menggunakan locator tr dan filter hasText
+        const row = page.locator('tr').filter({ hasText: uniqueName });
+        const btnEdit = row.getByRole('button', { name: 'Edit' });
+        await btnEdit.click();
+
+        await expect(
+            page.getByRole('heading', { name: 'Edit Jenis' })
+        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+        await page
+            .getByPlaceholder(INPUT_NAMA_PLACEHOLDER)
+            .fill(uniqueName + ' Updated');
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
+
+        // Pastikan modal tertutup kembali
+        await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+
+        await expect(
+            page.getByRole('cell', { name: uniqueName + ' Updated' })
+        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+    });
+
+    // =========================================
+    // 7. ACCESSIBILITY — Escape
+    // =========================================
+    test('Modal bisa ditutup dengan Escape (a11y)', async ({ page }) => {
+        await openTambahModal(page);
+
+        await page.keyboard.press('Escape');
+
+        await expect(
+            page.getByRole('heading', { name: 'Tambah Jenis' })
+        ).toBeHidden({ timeout: TIMEOUT_SHORT });
     });
 });

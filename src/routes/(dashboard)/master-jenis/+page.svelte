@@ -7,17 +7,15 @@
     import Modal from '$lib/components/ui/Modal.svelte';
     import { confirmDialog } from '$lib/stores/confirm.svelte';
 
-    // --- 1. STATE INISIALISASI (Svelte 5 Best Practice Sync) ---
+    // --- 1. STATE INISIALISASI ---
     let { data }: { data: PageData } = $props();
 
-    let listJenis = $state<Jenis[]>([]);
-    let errorMessage = $state<string | null>(null);
-
-    // Sinkronisasi reaktif data dari server ke local state menggunakan $effect
-    $effect(() => {
-        listJenis = data.listJenis;
-        errorMessage = data.error;
-    });
+    // Inisialisasi SEKALI dari data server.
+    // Setelah ini, listJenis adalah milik komponen ini.
+    // Tidak ada $effect yang menimpa, sehingga perubahan lokal (create/update/delete)
+    // tidak akan hilang saat data dari server re-emit.
+    let listJenis = $state<Jenis[]>(data.listJenis ?? []);
+    let errorMessage = $state<string | null>(data.error ?? null);
 
     // --- 2. STATE MODAL & FORM ---
     let isModalOpen = $state(false);
@@ -80,7 +78,7 @@
             }
             closeModal();
         } catch (error: any) {
-            // Tangkap error dari Golang, tampilkan di bawah field input
+            // Tangkap error dari backend, tampilkan di bawah field input
             formError = error.message || 'Terjadi kesalahan saat menyimpan data.';
         } finally {
             isSubmitting = false; 
