@@ -32,7 +32,7 @@ export default defineConfig({
     // ----------------------------------------
     // 3. EKSEKUSI
     // ----------------------------------------
-    fullyParallel: true,
+    fullyParallel: isCI,
     forbidOnly: isCI,
     retries: isCI ? 2 : 1,
     workers: WORKERS,
