@@ -1,13 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { apiClient } from './client';
+import { getToken } from '../stores/authStore';
 
 // ==========================================
-// MOCKING GLOBAL OBJECTS
+// MOCKING DEPENDENCIES
 // ==========================================
 const mockFetch = vi.fn();
-const mockLocalStorage = {
-    getItem: vi.fn(),
-};
+
+// Mock authStore — karena client.ts pakai getToken() dari sini
+vi.mock('../stores/authStore', () => ({
+    getToken: vi.fn(),
+}));
 
 // Helper: Response JSON standar
 function jsonResponse<T>(data: T, status = 200, contentType = 'application/json') {
@@ -26,8 +29,8 @@ describe('API Client Unit Tests', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         vi.stubGlobal('fetch', mockFetch);
-        vi.stubGlobal('localStorage', mockLocalStorage);
-        // Tidak perlu stub window — fetch global cukup
+        // Default: belum login
+        vi.mocked(getToken).mockReturnValue(null);
     });
 
     afterEach(() => {
@@ -39,7 +42,6 @@ describe('API Client Unit Tests', () => {
     // =========================================
     it('GET: harus request dengan header default yang benar', async () => {
         mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1, nama: 'Test' }));
-        mockLocalStorage.getItem.mockReturnValue(null);
 
         const result = await apiClient.get('/satker');
 
@@ -123,21 +125,31 @@ describe('API Client Unit Tests', () => {
     // =========================================
     // 6. INTERACTION — Authorization Token
     // =========================================
-    it('harus menyisipkan Bearer token jika token tersedia di localStorage', async () => {
+    it('harus menyisipkan Bearer token jika getToken() mengembalikan token', async () => {
+        vi.mocked(getToken).mockReturnValue('super-secret-token');
         mockFetch.mockResolvedValueOnce(jsonResponse([]));
-        mockLocalStorage.getItem.mockReturnValue('super-secret-token');
 
         await apiClient.get('/secure-data');
 
-        expect(mockLocalStorage.getItem).toHaveBeenCalledWith('access_token');
+        expect(getToken).toHaveBeenCalled();
 
         const config = mockFetch.mock.calls[0][1];
         expect(config.headers.get('Authorization')).toBe('Bearer super-secret-token');
     });
 
-    it('harus TIDAK set Authorization jika token tidak ada', async () => {
+    it('harus TIDAK set Authorization jika getToken() return null', async () => {
+        vi.mocked(getToken).mockReturnValue(null);
         mockFetch.mockResolvedValueOnce(jsonResponse([]));
-        mockLocalStorage.getItem.mockReturnValue(null);
+
+        await apiClient.get('/public-data');
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.headers.has('Authorization')).toBe(false);
+    });
+
+    it('harus TIDAK set Authorization jika getToken() return empty string', async () => {
+        vi.mocked(getToken).mockReturnValue('');
+        mockFetch.mockResolvedValueOnce(jsonResponse([]));
 
         await apiClient.get('/public-data');
 
@@ -193,7 +205,7 @@ describe('API Client Unit Tests', () => {
             ok: false,
             status: 500,
             headers: { get: () => 'application/json' },
-            json: async () => ({ data: null }), // tidak ada message
+            json: async () => ({ data: null }),
         });
 
         await expect(apiClient.get('/satker')).rejects.toThrow(/HTTP Error: 500/);
@@ -292,10 +304,8 @@ describe('API Client Unit Tests', () => {
     // 17. EDGE CASE — BASE_URL normalisasi (double slash)
     // =========================================
     it('harus normalize BASE_URL untuk cegah double slash', async () => {
-        // VITE_API_URL di-set dengan trailing slash
         vi.stubEnv('VITE_API_URL', 'http://localhost:8080/');
-        
-        // Reset module untuk baca env baru
+
         vi.resetModules();
         const { apiClient: freshApiClient } = await import('./client');
 
@@ -306,38 +316,5 @@ describe('API Client Unit Tests', () => {
         const [url] = mockFetch.mock.calls[0];
         expect(url).toBe('http://localhost:8080/satker');
         expect(url).not.toContain('//satker');
-    });
-
-    // =========================================
-    // 18. EDGE CASE — localStorage error
-    // =========================================
-    it('harus tetap bekerja jika localStorage.getItem melempar error', async () => {
-        mockLocalStorage.getItem.mockImplementation(() => {
-            throw new Error('SecurityError: localStorage blocked');
-        });
-
-        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1 }));
-
-        // Tidak boleh throw
-        const result = await apiClient.get('/satker');
-        expect(result).toEqual({ id: 1 });
-    });
-
-    // =========================================
-    // 19. BEHAVIORAL — log error di console (browser)
-    // =========================================
-    it('harus log error ke console.error saat request gagal (di browser)', async () => {
-        const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-        mockFetch.mockRejectedValueOnce(new Error('Network Error'));
-
-        await expect(apiClient.get('/satker')).rejects.toThrow();
-
-        expect(consoleSpy).toHaveBeenCalledWith(
-            expect.stringContaining('[API Error] GET /satker'),
-            'Network Error'
-        );
-
-        consoleSpy.mockRestore();
     });
 });

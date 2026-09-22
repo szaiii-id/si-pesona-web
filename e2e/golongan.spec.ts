@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { ensureE2EAdmin, loginAsAdmin, clearSession } from './helpers';
 
 // ==========================================
 // KONSTANTA
@@ -119,7 +120,16 @@ async function cleanupE2EData(page: Page) {
 // ==========================================
 test.describe('E2E: Master Golongan', () => {
 
+    test.beforeAll(async ({ browser }) => {
+        const ctx = await browser.newContext();
+        const page = await ctx.newPage();
+        await ensureE2EAdmin(page);
+        await ctx.close();
+    });
+
     test.beforeEach(async ({ page }) => {
+        await clearSession(page);
+        await loginAsAdmin(page);
         await page.goto('/master-golongan', { waitUntil: 'domcontentloaded' });
         await waitForInteractivePage(page);
     });
