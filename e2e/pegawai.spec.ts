@@ -37,7 +37,7 @@ async function openTambahModal(page: Page) {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         if (await headingModal.isVisible().catch(() => false)) return;
 
-        await btnTambah.click({ force: true }).catch(() => {});
+        await btnTambah.click().catch(() => {});
         await page.waitForTimeout(500);
 
         if (await headingModal.isVisible().catch(() => false)) return;
@@ -59,10 +59,8 @@ async function selectOptionIfAvailable(
 ) {
     const select = page.locator('select').nth(dropdownIndex);
 
-    // ✅ FIX: Tunggu dropdown muncul dulu
     await expect(select).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-    // ✅ FIX: Tunggu opsi ter-load (maks 5 detik), kalau tetap kosong skip
     try {
         await expect(select.locator('option')).not.toHaveCount(0, {
             timeout: 5_000,
@@ -99,11 +97,15 @@ async function fillFormPegawai(
 
     // --- Section 2: Bikin Akun (opsional) ---
     if (options?.bikinAkun) {
-        // ✅ FIX: Ganti check() → click() + verifikasi state
-        // check() gagal di Firefox/WebKit untuk checkbox sr-only
-        const checkbox = page.locator('input[type="checkbox"]').first();
-        await checkbox.click({ force: true });
-        await expect(checkbox).toBeChecked({ timeout: 5_000 });
+        // ✅ FIX: Klik teks label yang terlihat, bukan input sr-only yang tersembunyi.
+        // Ini memastikan Playwright melakukan scroll-into-view dengan benar di semua browser.
+        // Alasan: input sr-only 1x1px di-clip penuh, Firefox/WebKit tidak bisa scroll ke elemen ini,
+        // sehingga click({ force: true }) jatuh di koordinat kosong dan checkbox tidak ter-toggle.
+        await page.getByText('Bikin Akun Login', { exact: true }).click();
+
+        // Verifikasi state dari label (asosiasi implisit <label> membungkus <input>)
+        const toggle = page.getByLabel(/Bikin Akun Login/i);
+        await expect(toggle).toBeChecked({ timeout: 5_000 });
         await page.waitForTimeout(300);
 
         await page.getByPlaceholder('199001012020011001').fill(options.nip ?? '');
@@ -138,7 +140,8 @@ async function checkFormError(page: Page): Promise<string | null> {
     const modal = page.getByRole('dialog');
     if (!(await modal.isVisible().catch(() => false))) return null;
 
-    const errorLocator = modal.locator('p.text-red-700, p.text-red-500');
+    // ✅ FIX: Mempersempit locator hanya pada div alert error
+    const errorLocator = modal.locator('div.bg-red-50 p.text-red-700');
     const count = await errorLocator.count();
     if (count === 0) return null;
 
@@ -159,13 +162,13 @@ async function cleanupE2EData(page: Page) {
             if (!(await firstRow.isVisible().catch(() => false))) break;
 
             await firstRow.getByRole('button', { name: /Hapus/i })
-                .click({ force: true })
+                .click()
                 .catch(() => {});
             await page.waitForTimeout(300);
 
             const btnKonfirmasi = page.getByRole('button', { name: 'Ya, Hapus Data' });
             if (await btnKonfirmasi.isVisible().catch(() => false)) {
-                await btnKonfirmasi.click({ force: true }).catch(() => {});
+                await btnKonfirmasi.click().catch(() => {});
             }
             await page.waitForTimeout(500);
         }
@@ -177,8 +180,6 @@ async function cleanupE2EData(page: Page) {
 // ==========================================
 // HELPER — GENERATE ID UNIK (untuk CI paralel)
 // ==========================================
-// ✅ FIX: Date.now() saja bisa sama di 2 worker paralel
-// Tambah random suffix untuk jaminan unik
 function generateUniqueId(): { timestamp: number; random: number; suffix: string } {
     const timestamp = Date.now();
     const random = Math.floor(Math.random() * 10_000);
@@ -239,7 +240,6 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
 
         await page.getByPlaceholder('Nama lengkap').fill('[E2E] Partial');
 
-        // ✅ FIX: Tunggu select punya opsi sebelum selectOption
         const firstSelect = page.locator('select').first();
         await expect(firstSelect.locator('option')).not.toHaveCount(0, {
             timeout: TIMEOUT_MEDIUM,
@@ -262,8 +262,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
 
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
         await expect(btnSimpan).toBeEnabled({ timeout: TIMEOUT_MEDIUM });
-        await btnSimpan.click({ force: true });
-        await page.waitForTimeout(2000);
+        await btnSimpan.click();
 
         const formError = await checkFormError(page);
         if (formError) throw new Error(`Backend rejected: ${formError}`);
@@ -277,7 +276,6 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     });
 
     test('User bisa menambah Pegawai + Bikin Akun Login (Happy Path)', async ({ page }) => {
-        // ✅ FIX: Tambah random suffix untuk hindari NIP duplikat antar worker
         const { suffix } = generateUniqueId();
         const uniqueName = `[E2E] Pegawai Akun ${suffix}`;
         const uniqueNIP = `E2E${suffix}`.slice(0, 20);
@@ -291,8 +289,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
 
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
         await expect(btnSimpan).toBeEnabled({ timeout: TIMEOUT_MEDIUM });
-        await btnSimpan.click({ force: true });
-        await page.waitForTimeout(2000);
+        await btnSimpan.click();
 
         const formError = await checkFormError(page);
         if (formError) throw new Error(`Backend rejected: ${formError}`);
@@ -307,7 +304,6 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     // 4. ERROR HANDLING — Duplikat
     // =========================================
     test('UI menampilkan error duplikat dari backend (Error Handling)', async ({ page }) => {
-        // ✅ FIX: Tambah random suffix untuk hindari NIP duplikat antar worker
         const { suffix } = generateUniqueId();
         const uniqueName = `[E2E] Duplikat ${suffix}`;
         const uniqueNIP = `DUP${suffix}`.slice(0, 20);
@@ -319,8 +315,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
             nip: uniqueNIP,
             password: 'rahasia123',
         });
-        await page.getByRole('button', { name: 'Simpan Data' }).click({ force: true });
-        await page.waitForTimeout(2000);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
         // 2. Coba buat lagi dengan NIP sama
@@ -330,13 +325,12 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
             nip: uniqueNIP,
             password: 'rahasia123',
         });
-        await page.getByRole('button', { name: 'Simpan Data' }).click({ force: true });
-        await page.waitForTimeout(2000);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
 
         // 3. Error muncul
-        await expect(
-            page.locator('p.text-red-500, .text-red-500, .text-red-700').first()
-        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+        // ✅ FIX: Pastikan yang di-expect adalah div kotak error, bukan sembarang class
+        const errorBox = page.locator('div.bg-red-50 p.text-red-700');
+        await expect(errorBox).toBeVisible({ timeout: TIMEOUT_MEDIUM });
     });
 
     // =========================================
@@ -348,8 +342,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName);
-        await page.getByRole('button', { name: 'Simpan Data' }).click({ force: true });
-        await page.waitForTimeout(2000);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
         const row = page.locator('tr').filter({ hasText: uniqueName });
@@ -363,8 +356,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
 
         const updatedName = `${uniqueName} Updated`;
         await page.getByPlaceholder('Nama lengkap').fill(updatedName);
-        await page.getByRole('button', { name: 'Simpan Data' }).click({ force: true });
-        await page.waitForTimeout(2000);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
 
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
         await expect(
@@ -383,8 +375,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName);
-        await page.getByRole('button', { name: 'Simpan Data' }).click({ force: true });
-        await page.waitForTimeout(2000);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
         const row = page.locator('tr').filter({ hasText: uniqueName });
@@ -416,8 +407,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName);
-        await page.getByRole('button', { name: 'Simpan Data' }).click({ force: true });
-        await page.waitForTimeout(2000);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
         const searchInput = page.getByPlaceholder(/Cari nama atau NIP/i);
@@ -450,8 +440,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName);
-        await page.getByRole('button', { name: 'Simpan Data' }).click({ force: true });
-        await page.waitForTimeout(2000);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
         const row = page.locator('tr').filter({ hasText: uniqueName });
@@ -471,8 +460,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName);
-        await page.getByRole('button', { name: 'Simpan Data' }).click({ force: true });
-        await page.waitForTimeout(2000);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
         const row = page.locator('tr').filter({ hasText: uniqueName });
