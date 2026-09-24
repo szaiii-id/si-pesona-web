@@ -1,3 +1,6 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
+
+/* Scan SEMUA file Svelte & TS di project */
+@source "../**/*.{svelte,html,js,ts}";

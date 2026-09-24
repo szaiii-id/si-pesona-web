@@ -5,9 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
 // ==========================================
 const isCI = !!process.env.CI;
 
-// Batasi worker agar tidak membuka banyak jendela di lokal
-// dan tidak overload di CI (GitHub runner = 2 core)
-const WORKERS = 2;
+// ⚠️ Set 1 worker — test jalan sequential, hindari race condition
+const WORKERS = 1;
 
 // ==========================================
 // KONFIGURASI UTAMA
@@ -62,26 +61,22 @@ export default defineConfig({
     use: {
         baseURL: 'http://localhost:5173',
 
-        // Tracing & artifact
         trace: 'on-first-retry',
         screenshot: 'only-on-failure',
         video: 'retain-on-failure',
 
-        // Timeout per aksi
         actionTimeout: 10_000,
         navigationTimeout: 15_000,
 
-        // Lokalisasi & konteks
         locale: 'id-ID',
         timezoneId: 'Asia/Jakarta',
         ignoreHTTPSErrors: true,
     },
 
     // ----------------------------------------
-    // 7. AUTO-START SERVER (Backend Go + Frontend SvelteKit)
+    // 7. AUTO-START SERVER
     // ----------------------------------------
     webServer: [
-        // Backend Go — API di :8080
         {
             command: 'go run cmd/api/main.go',
             cwd: '../backend',
@@ -91,7 +86,6 @@ export default defineConfig({
             stdout: 'pipe',
             stderr: 'pipe',
         },
-        // Frontend SvelteKit — UI di :5173
         {
             command: 'bun run dev',
             port: 5173,
@@ -125,7 +119,6 @@ export default defineConfig({
                   name: 'Brave',
                   use: {
                       ...devices['Desktop Chrome'],
-                      // ⚡ Tetap headed di lokal untuk debugging
                       headless: false,
                       launchOptions: {
                           executablePath: '/usr/bin/brave',

@@ -92,22 +92,19 @@ describe('Sidebar Component', () => {
     });
 
     // =========================================
-    // 4. DISABLED MENU ITEMS
+    // 4. MENU PEGAWAI (SEKARANG ENABLED)
     // =========================================
-    it('harus render 4 badge "Soon" untuk menu disabled', () => {
+    it('menu "Pegawai" harus jadi link ke /pegawai (enabled)', () => {
         render(Sidebar);
 
-        const soonBadges = screen.getAllByText('Soon');
-        expect(soonBadges.length).toBe(4);
+        const link = screen.getByRole('link', { name: /^Pegawai$/i });
+        expect(link).toBeInTheDocument();
+        expect(link).toHaveAttribute('href', '/pegawai');
     });
 
-    it('menu "Pegawai" disabled — TIDAK boleh jadi link', () => {
-        render(Sidebar);
-
-        const pegawaiLink = screen.queryByRole('link', { name: /^Pegawai$/i });
-        expect(pegawaiLink).not.toBeInTheDocument();
-    });
-
+    // =========================================
+    // 5. DISABLED MENU ITEMS
+    // =========================================
     it('menu "Pengguna" disabled — TIDAK boleh jadi link', () => {
         render(Sidebar);
 
@@ -115,17 +112,36 @@ describe('Sidebar Component', () => {
         expect(penggunaLink).not.toBeInTheDocument();
     });
 
-    it('teks menu disabled tetap terlihat (Pegawai, Riwayat Golongan, Riwayat Jabatan, Pengguna)', () => {
+    it('teks menu disabled tetap terlihat ("Pengguna")', () => {
         render(Sidebar);
 
-        expect(screen.getByText('Pegawai')).toBeInTheDocument();
-        expect(screen.getByText('Riwayat Golongan')).toBeInTheDocument();
-        expect(screen.getByText('Riwayat Jabatan')).toBeInTheDocument();
         expect(screen.getByText('Pengguna')).toBeInTheDocument();
     });
 
+    it('hanya ada 1 badge "Soon" (untuk menu "Pengguna")', () => {
+        render(Sidebar);
+
+        const soonBadges = screen.getAllByText('Soon');
+        expect(soonBadges.length).toBe(1);
+    });
+
     // =========================================
-    // 5. ACTIVE STATE
+    // 6. MENU RIWAYAT SUDAH TIDAK ADA DI SIDEBAR
+    // =========================================
+    it('menu "Riwayat Golongan" TIDAK ada di sidebar (akses via tabel pegawai)', () => {
+        render(Sidebar);
+
+        expect(screen.queryByText('Riwayat Golongan')).not.toBeInTheDocument();
+    });
+
+    it('menu "Riwayat Jabatan" TIDAK ada di sidebar (akses via tabel pegawai)', () => {
+        render(Sidebar);
+
+        expect(screen.queryByText('Riwayat Jabatan')).not.toBeInTheDocument();
+    });
+
+    // =========================================
+    // 7. ACTIVE STATE
     // =========================================
     it('harus tandai menu "Satuan Kerja" aktif saat pathname cocok', () => {
         mockPathname = '/satuan-kerja';
@@ -136,11 +152,27 @@ describe('Sidebar Component', () => {
         expect(activeLink.className).toContain('bg-gradient-to-r');
     });
 
+    it('harus tandai menu "Pegawai" aktif saat pathname /pegawai', () => {
+        mockPathname = '/pegawai';
+        render(Sidebar);
+
+        const activeLink = screen.getByRole('link', { name: /^Pegawai$/i });
+        expect(activeLink.className).toContain('text-blue-700');
+    });
+
     it('harus tandai menu aktif untuk sub-path (startsWith)', () => {
         mockPathname = '/master-golongan/123';
         render(Sidebar);
 
         const activeLink = screen.getByRole('link', { name: /^Golongan$/i });
+        expect(activeLink.className).toContain('text-blue-700');
+    });
+
+    it('harus tandai menu "Pegawai" aktif untuk sub-path /pegawai/5/riwayat-golongan', () => {
+        mockPathname = '/pegawai/5/riwayat-golongan';
+        render(Sidebar);
+
+        const activeLink = screen.getByRole('link', { name: /^Pegawai$/i });
         expect(activeLink.className).toContain('text-blue-700');
     });
 
@@ -153,7 +185,7 @@ describe('Sidebar Component', () => {
     });
 
     // =========================================
-    // 6. FOOTER
+    // 8. FOOTER
     // =========================================
     it('harus render status "Online" di footer', () => {
         render(Sidebar);
@@ -168,13 +200,13 @@ describe('Sidebar Component', () => {
     });
 
     // =========================================
-    // 7. ICON SVG
+    // 9. ICON SVG
     // =========================================
     it('harus render icon SVG untuk setiap menu + logo', () => {
         const { container } = render(Sidebar);
 
         const svgs = container.querySelectorAll('svg');
-        // Minimal: 1 logo + 10 menu icon
-        expect(svgs.length).toBeGreaterThanOrEqual(10);
+        // Minimal: 1 logo + 8 menu icon (1 disabled + 7 enabled)
+        expect(svgs.length).toBeGreaterThanOrEqual(8);
     });
 });

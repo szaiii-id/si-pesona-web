@@ -13,22 +13,18 @@ const TIMEOUT_SHORT = 5_000;
 // HELPER — TUNGGU HALAMAN INTERAKTIF
 // ==========================================
 async function waitForInteractivePage(page: Page) {
-    // Tunggu heading utama
     await expect(
         page.getByRole('heading', { name: /Master Jabatan/i })
     ).toBeVisible({ timeout: TIMEOUT_HYDRATION });
 
-    // Tunggu tombol "Tambah Jabatan" visible
     const btnTambah = page.getByRole('button', { name: /Tambah Jabatan/i });
     await expect(btnTambah).toBeVisible({ timeout: TIMEOUT_HYDRATION });
 
-    // Force hydration: klik body
     await page
         .locator('body')
         .click({ position: { x: 5, y: 5 }, force: true })
         .catch(() => {});
 
-    // Tunggu halaman stabil
     await page.waitForTimeout(500);
 }
 
@@ -68,17 +64,14 @@ async function fillFormJabatan(
     opsiJenisIndex = 1,
     opsiEselonIndex = 1
 ) {
-    // 1. Isi input nama jabatan
     await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(nama);
 
-    // 2. Pilih dropdown Jenis (opsi ke-N selain placeholder)
     const selectJenis = page.locator('select').first();
     const optionsJenis = await selectJenis.locator('option').all();
     if (optionsJenis.length > opsiJenisIndex) {
         await selectJenis.selectOption({ index: opsiJenisIndex });
     }
 
-    // 3. Pilih dropdown Eselon (opsi ke-N selain placeholder)
     const selectEselon = page.locator('select').nth(1);
     const optionsEselon = await selectEselon.locator('option').all();
     if (optionsEselon.length > opsiEselonIndex) {
@@ -113,7 +106,7 @@ async function cleanupE2EData(page: Page) {
             await page.waitForTimeout(500);
         }
     } catch {
-        // Abaikan — jangan gagalkan test
+        // Abaikan
     }
 }
 
@@ -149,7 +142,6 @@ test.describe('E2E: Master Jabatan', () => {
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
         await expect(btnSimpan).toBeDisabled();
 
-        // Isi nama saja, tapi dropdown Jenis/Eselon belum dipilih → tetap disable
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill('   ');
         await expect(btnSimpan).toBeDisabled();
     });
@@ -159,16 +151,13 @@ test.describe('E2E: Master Jabatan', () => {
 
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
 
-        // Isi nama saja
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill('[E2E] Cek Validasi');
         await expect(btnSimpan).toBeDisabled();
 
-        // Isi jenis saja (eselon belum)
         const selectJenis = page.locator('select').first();
         await selectJenis.selectOption({ index: 1 });
         await expect(btnSimpan).toBeDisabled();
 
-        // Isi eselon juga → baru enable
         const selectEselon = page.locator('select').nth(1);
         await selectEselon.selectOption({ index: 1 });
         await expect(btnSimpan).toBeEnabled();
@@ -187,9 +176,7 @@ test.describe('E2E: Master Jabatan', () => {
         await expect(btnSimpan).toBeEnabled();
         await btnSimpan.click();
 
-        // Pastikan modal hilang sebelum lanjut
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
-
         await expect(
             page.getByRole('heading', { name: 'Tambah Jabatan' })
         ).toBeHidden({ timeout: TIMEOUT_MEDIUM });
@@ -213,20 +200,18 @@ test.describe('E2E: Master Jabatan', () => {
     });
 
     // =========================================
-    // 4. ERROR HANDLING — Error duplikat backend (UNIQUE constraint)
+    // 4. ERROR HANDLING — Duplikat
     // =========================================
     test('UI harus menampilkan error duplikat dari backend (Error Handling)', async ({
         page,
     }) => {
         const duplicateName = `[E2E] Duplikat ${Date.now()}`;
 
-        // 1. Buat data pertama (kombinasi nama+jenis+eselon tertentu)
         await openTambahModal(page);
         await fillFormJabatan(page, duplicateName, 1, 1);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
-
         await expect(
             page.getByRole('heading', { name: 'Tambah Jabatan' })
         ).toBeHidden({ timeout: TIMEOUT_MEDIUM });
@@ -235,12 +220,10 @@ test.describe('E2E: Master Jabatan', () => {
             page.getByRole('cell', { name: duplicateName }).first()
         ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-        // 2. Coba buat lagi dengan kombinasi sama (nama + jenis + eselon)
         await openTambahModal(page);
         await fillFormJabatan(page, duplicateName, 1, 1);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
-        // 3. Error muncul di bawah input form
         const errorLocator = page.locator(
             'p.text-red-500, [data-testid="form-error-message"], .text-red-500'
         );
@@ -255,24 +238,19 @@ test.describe('E2E: Master Jabatan', () => {
     test('Alur hapus data dengan pembatalan dan konfirmasi akhir', async ({ page }) => {
         const testName = `[E2E] Hapus ${Date.now()}`;
 
-        // Buat data
         await openTambahModal(page);
         await fillFormJabatan(page, testName);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
-        // Pastikan modal tertutup dan overlay animasi hilang
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
-
         await expect(
             page.getByRole('cell', { name: testName }).first()
         ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-        // Cari tombol Hapus
         const row = page.locator('tr').filter({ hasText: testName });
         const btnHapus = row.getByRole('button', { name: /Hapus/i });
         await expect(btnHapus).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-        // Batal
         await btnHapus.click();
         await expect(page.getByText('Hapus Jabatan')).toBeVisible({
             timeout: TIMEOUT_MEDIUM,
@@ -280,12 +258,10 @@ test.describe('E2E: Master Jabatan', () => {
         await page.getByRole('button', { name: 'Batal' }).click();
         await expect(page.getByText('Apakah Anda yakin ingin menghapus')).toBeHidden();
 
-        // Konfirmasi
         await btnHapus.click();
         await page.getByRole('button', { name: 'Ya, Hapus Data' }).click();
         await expect(page.getByText('Apakah Anda yakin ingin menghapus')).toBeHidden();
 
-        // Verifikasi hilang
         await expect(
             page.getByRole('cell', { name: testName })
         ).toBeHidden({ timeout: TIMEOUT_MEDIUM });
@@ -301,14 +277,11 @@ test.describe('E2E: Master Jabatan', () => {
         await fillFormJabatan(page, uniqueName);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
-        // Pastikan modal tertutup
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
-
         await expect(
             page.getByRole('cell', { name: uniqueName }).first()
         ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-        // Klik Edit
         const row = page.locator('tr').filter({ hasText: uniqueName });
         const btnEdit = row.getByRole('button', { name: 'Edit' });
         await btnEdit.click();
@@ -317,27 +290,40 @@ test.describe('E2E: Master Jabatan', () => {
             page.getByRole('heading', { name: 'Edit Jabatan' })
         ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-        // Ubah hanya nama (jenis & eselon tetap dari data awal)
         await page
             .getByPlaceholder(INPUT_NAMA_PLACEHOLDER)
             .fill(uniqueName + ' Updated');
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
-
         await expect(
             page.getByRole('cell', { name: uniqueName + ' Updated' })
         ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
     });
 
     // =========================================
-    // 7. ACCESSIBILITY — Escape
+    // 7. ACCESSIBILITY — Escape (PERILAKU BARU)
     // =========================================
-    test('Modal bisa ditutup dengan Escape (a11y)', async ({ page }) => {
+    // ⚠️ Modal sekarang default `canCloseByBackdrop=false`:
+    //    - Escape & klik backdrop TIDAK menutup modal
+    //    - Tombol X & Batal tetap menutup modal
+    test('Escape TIDAK menutup modal — tombol X tetap bisa (a11y)', async ({ page }) => {
         await openTambahModal(page);
 
+        // 1. Tekan Escape → modal TETAP TERBUKA (perilaku baru)
         await page.keyboard.press('Escape');
+        await expect(
+            page.getByRole('heading', { name: 'Tambah Jabatan' })
+        ).toBeVisible({ timeout: TIMEOUT_SHORT });
 
+        // 2. Klik backdrop → modal juga TETAP TERBUKA
+        await page.mouse.click(10, 10);
+        await expect(
+            page.getByRole('heading', { name: 'Tambah Jabatan' })
+        ).toBeVisible();
+
+        // 3. Klik tombol X → baru tutup
+        await page.getByRole('button', { name: 'Tutup modal' }).click();
         await expect(
             page.getByRole('heading', { name: 'Tambah Jabatan' })
         ).toBeHidden({ timeout: TIMEOUT_SHORT });

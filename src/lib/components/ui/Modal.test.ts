@@ -6,6 +6,7 @@ import type { Snippet } from 'svelte';
 describe('Modal UI Component', () => {
 
     beforeAll(() => {
+        // Mock Web Animations API (Svelte transitions pakai animate())
         Element.prototype.animate = vi.fn().mockReturnValue({
             onfinish: vi.fn(),
             cancel: vi.fn(),
@@ -18,12 +19,7 @@ describe('Modal UI Component', () => {
         vi.restoreAllMocks();
     });
 
-    // Snippet dummy yang benar-benar render sesuatu
-    const createSnippet = (content: string): Snippet => {
-        return (() => content) as unknown as Snippet;
-    };
-    // Catatan: ini masih dummy — untuk verifikasi render anak, gunakan wrapper component.
-
+    // Snippet dummy — tidak render apa-apa
     const dummySnippet = (() => {}) as unknown as Snippet;
 
     // =========================================
@@ -39,7 +35,6 @@ describe('Modal UI Component', () => {
             }
         });
 
-        // Gunakan queryByRole — lebih semantic dari container.innerHTML
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
@@ -76,7 +71,7 @@ describe('Modal UI Component', () => {
     });
 
     // =========================================
-    // 3. INTERACTION — Tombol Close
+    // 3. INTERACTION — Tombol Close (X)
     // =========================================
     it('harus memanggil onClose saat tombol silang (X) diklik', async () => {
         const onCloseMock = vi.fn();
@@ -97,13 +92,39 @@ describe('Modal UI Component', () => {
     });
 
     // =========================================
-    // 4. INTERACTION — Backdrop
+    // 4. INTERACTION — BACKDROP (DEFAULT FALSE)
     // =========================================
-    it('harus memanggil onClose saat area latar gelap (backdrop) diklik', async () => {
+    // ⚠️ PERILAKU BARU: default canCloseByBackdrop=false → klik backdrop TIDAK close
+    it('(default) TIDAK memanggil onClose saat backdrop diklik (canCloseByBackdrop=false)', async () => {
         const onCloseMock = vi.fn();
 
         render(Modal, {
-            props: { isOpen: true, title: 'Test', onClose: onCloseMock, children: dummySnippet }
+            props: {
+                isOpen: true,
+                title: 'Test',
+                onClose: onCloseMock,
+                // canCloseByBackdrop default false
+                children: dummySnippet
+            }
+        });
+
+        const backdrop = screen.getByTestId('modal-backdrop');
+        await fireEvent.click(backdrop);
+
+        expect(onCloseMock).not.toHaveBeenCalled();
+    });
+
+    it('(opsional) MEMANGGIL onClose saat backdrop diklik jika canCloseByBackdrop=true', async () => {
+        const onCloseMock = vi.fn();
+
+        render(Modal, {
+            props: {
+                isOpen: true,
+                title: 'Test',
+                onClose: onCloseMock,
+                canCloseByBackdrop: true,
+                children: dummySnippet
+            }
         });
 
         const backdrop = screen.getByTestId('modal-backdrop');
@@ -113,7 +134,7 @@ describe('Modal UI Component', () => {
     });
 
     // =========================================
-    // 5. EDGE CASE — stopPropagation
+    // 5. EDGE CASE — klik di dalam modal
     // =========================================
     it('TIDAK boleh memanggil onClose saat user mengklik area putih di dalam Modal', async () => {
         const onCloseMock = vi.fn();
@@ -142,13 +163,38 @@ describe('Modal UI Component', () => {
     });
 
     // =========================================
-    // 6. ACCESSIBILITY — Escape
+    // 6. ACCESSIBILITY — Escape (DEFAULT FALSE)
     // =========================================
-    it('harus memanggil onClose saat user menekan tombol Escape di keyboard', async () => {
+    // ⚠️ PERILAKU BARU: default canCloseByBackdrop=false → Escape TIDAK close
+    it('(default) TIDAK memanggil onClose saat Escape ditekan (canCloseByBackdrop=false)', async () => {
         const onCloseMock = vi.fn();
 
         render(Modal, {
-            props: { isOpen: true, title: 'Test', onClose: onCloseMock, children: dummySnippet }
+            props: {
+                isOpen: true,
+                title: 'Test',
+                onClose: onCloseMock,
+                // canCloseByBackdrop default false
+                children: dummySnippet
+            }
+        });
+
+        await fireEvent.keyDown(window, { key: 'Escape' });
+
+        expect(onCloseMock).not.toHaveBeenCalled();
+    });
+
+    it('(opsional) MEMANGGIL onClose saat Escape ditekan jika canCloseByBackdrop=true', async () => {
+        const onCloseMock = vi.fn();
+
+        render(Modal, {
+            props: {
+                isOpen: true,
+                title: 'Test',
+                onClose: onCloseMock,
+                canCloseByBackdrop: true,
+                children: dummySnippet
+            }
         });
 
         await fireEvent.keyDown(window, { key: 'Escape' });
@@ -160,11 +206,50 @@ describe('Modal UI Component', () => {
         const onCloseMock = vi.fn();
 
         render(Modal, {
-            props: { isOpen: false, title: 'Test', onClose: onCloseMock, children: dummySnippet }
+            props: {
+                isOpen: false,
+                title: 'Test',
+                onClose: onCloseMock,
+                canCloseByBackdrop: true, // sengaja true, tapi isOpen=false
+                children: dummySnippet
+            }
         });
 
         await fireEvent.keyDown(window, { key: 'Escape' });
 
         expect(onCloseMock).not.toHaveBeenCalled();
+    });
+
+    // =========================================
+    // 7. CUSTOM maxWidth
+    // =========================================
+    it('harus pakai max-w-lg sebagai default', () => {
+        const { container } = render(Modal, {
+            props: {
+                isOpen: true,
+                title: 'Test',
+                onClose: vi.fn(),
+                children: dummySnippet
+            }
+        });
+
+        const dialog = container.querySelector('[role="dialog"]');
+        expect(dialog?.className).toContain('max-w-lg');
+    });
+
+    it('harus bisa custom maxWidth (mis. max-w-5xl)', () => {
+        const { container } = render(Modal, {
+            props: {
+                isOpen: true,
+                title: 'Test',
+                onClose: vi.fn(),
+                maxWidth: 'max-w-5xl',
+                children: dummySnippet
+            }
+        });
+
+        const dialog = container.querySelector('[role="dialog"]');
+        expect(dialog?.className).toContain('max-w-5xl');
+        expect(dialog?.className).not.toContain('max-w-lg');
     });
 });

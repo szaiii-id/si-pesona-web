@@ -6,23 +6,31 @@
         isOpen = false,
         title = '',
         onClose,
+        canCloseByBackdrop = false,
+        maxWidth = 'max-w-lg',   // ← BARU: default 512px
         children
     }: {
         isOpen: boolean;
         title: string;
         onClose: () => void;
+        canCloseByBackdrop?: boolean;
+        maxWidth?: string;        // ← BARU
         children: Snippet;
     } = $props();
 
-    // ID unik per instance untuk aksesibilitas
     const titleId = $props.id();
 
     function handleKeydown(event: KeyboardEvent) {
         if (event.key === 'Escape' && isOpen) {
             event.preventDefault();
             event.stopPropagation();
-            onClose();
+            if (canCloseByBackdrop) onClose();
         }
+    }
+
+    function handleBackdropClick(e: MouseEvent) {
+        if (e.target !== e.currentTarget) return;
+        if (canCloseByBackdrop) onClose();
     }
 </script>
 
@@ -34,14 +42,12 @@
     <div
         class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 backdrop-blur-sm"
         transition:fade={{ duration: 200 }}
-        onclick={(e) => {
-            // Hanya tutup kalau klik di backdrop (bukan di dalam modal)
-            if (e.target === e.currentTarget) onClose();
-        }}
+        onclick={handleBackdropClick}
         data-testid="modal-backdrop"
     >
+        <!-- ← maxWidth dipakai di sini -->
         <div
-            class="relative w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden mx-4"
+            class="relative w-full {maxWidth} bg-white rounded-xl shadow-2xl overflow-hidden mx-4"
             transition:scale={{ duration: 200, start: 0.95 }}
             role="dialog"
             aria-modal="true"

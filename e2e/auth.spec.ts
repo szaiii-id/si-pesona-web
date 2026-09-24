@@ -35,20 +35,23 @@ async function waitForLoginPage(page: Page) {
     ).toBeVisible({ timeout: TIMEOUT_HYDRATION });
 
     await expect(
-        page.getByPlaceholder(/NIP|Masukkan NIP/i)
+        page
+            .locator('input#nip, input[name="nip"], input[autocomplete="username"]')
+            .first()
     ).toBeVisible({ timeout: TIMEOUT_HYDRATION });
 
     await page.waitForTimeout(300);
 }
 
 // ==========================================
-// HELPER — LOGIN (lokal untuk test ini)
+// HELPER — LOGIN DENGAN RESPONSE WAIT
+// ⚠️ FIX: naikkan timeout ke HYDRATION (15s) untuk kondisi backend sibuk
 // ==========================================
 async function login(
     page: Page,
     nip: string = E2E_NIP,
     password: string = E2E_PASSWORD
-) {
+): Promise<{ status: number }> {
     const nipInput = page
         .locator('input#nip, input[name="nip"], input[autocomplete="username"]')
         .first();
@@ -59,7 +62,20 @@ async function login(
     await nipInput.fill(nip);
     await passwordInput.fill(password);
 
-    await page.getByRole('button', { name: /^Masuk$/i }).click({ force: true });
+    // ⚠️ FIX: naikkan timeout — backend bisa sibuk saat paralel
+    const responsePromise = page.waitForResponse(
+        (res) =>
+            res.url().includes('/auth/login') &&
+            res.request().method() === 'POST',
+        { timeout: TIMEOUT_HYDRATION }
+    );
+
+    const btnMasuk = page.getByRole('button', { name: /^Masuk$/i });
+    await expect(btnMasuk).toBeEnabled({ timeout: TIMEOUT_HYDRATION });
+    await btnMasuk.click();
+
+    const response = await responsePromise;
+    return { status: response.status() };
 }
 
 // ==========================================
@@ -68,7 +84,6 @@ async function login(
 test.describe('E2E: Authentication', () => {
 
     test.beforeAll(async ({ browser }) => {
-        // Setup admin E2E via API (sekali per test suite)
         const ctx = await browser.newContext();
         const page = await ctx.newPage();
         await ensureE2EAdmin(page);
@@ -76,7 +91,6 @@ test.describe('E2E: Authentication', () => {
     });
 
     test.beforeEach(async ({ page }) => {
-        // Bersihkan session sebelum tiap test
         await clearSession(page);
     });
 
@@ -87,33 +101,31 @@ test.describe('E2E: Authentication', () => {
         await page.goto('/', { waitUntil: 'domcontentloaded' });
         await waitForLandingPage(page);
 
-        // Cek heading SI-PESONA
         await expect(
             page.getByRole('heading', { name: 'SI-PESONA' })
         ).toBeVisible();
 
-        // Cek tombol "Masuk ke Aplikasi"
         const btnMasuk = page.getByRole('link', { name: /Masuk ke Aplikasi|Login/i });
         await expect(btnMasuk).toBeVisible();
 
-        // Klik → harus ke /login
         await btnMasuk.click();
-        await expect(page).toHaveURL(/\/login/, { timeout: TIMEOUT_MEDIUM });
+        await expect(page).toHaveURL(/\/login/, { timeout: TIMEOUT_HYDRATION });
     });
 
     // =========================================
-    // 2. AUTH GUARD — Redirect ke /login
+    // 2. AUTH GUARD
+    // ⚠️ FIX: pakai waitForURL (bukan toHaveURL) — tunggu redirect selesai
     // =========================================
     test('Guard: /dashboard tanpa login harus redirect ke /login', async ({ page }) => {
         await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-
-        await expect(page).toHaveURL(/\/login/, { timeout: TIMEOUT_MEDIUM });
+        // ⚠️ FIX: waitForURL — tunggu hingga URL berubah
+        await page.waitForURL(/\/login/, { timeout: TIMEOUT_HYDRATION });
     });
 
     test('Guard: /master-golongan tanpa login harus redirect ke /login', async ({ page }) => {
         await page.goto('/master-golongan', { waitUntil: 'domcontentloaded' });
-
-        await expect(page).toHaveURL(/\/login/, { timeout: TIMEOUT_MEDIUM });
+        // ⚠️ FIX: waitForURL — tunggu hingga URL berubah
+        await page.waitForURL(/\/login/, { timeout: TIMEOUT_HYDRATION });
     });
 
     // =========================================
@@ -140,7 +152,6 @@ test.describe('E2E: Authentication', () => {
         const btnMasuk = page.getByRole('button', { name: /^Masuk$/i });
         await expect(btnMasuk).toBeDisabled();
 
-        // Cek hint "minimal 8 karakter"
         await expect(page.getByText(/minimal 8 karakter/i)).toBeVisible();
     });
 
@@ -155,7 +166,7 @@ test.describe('E2E: Authentication', () => {
         await passwordInput.fill(E2E_PASSWORD);
 
         const btnMasuk = page.getByRole('button', { name: /^Masuk$/i });
-        await expect(btnMasuk).toBeEnabled();
+        await expect(btnMasuk).toBeEnabled({ timeout: TIMEOUT_HYDRATION });
     });
 
     // =========================================
@@ -165,12 +176,13 @@ test.describe('E2E: Authentication', () => {
         await page.goto('/login', { waitUntil: 'domcontentloaded' });
         await waitForLoginPage(page);
 
-        await login(page, E2E_NIP, 'password-salah-sekali');
+        const { status } = await login(page, E2E_NIP, 'password-salah-sekali');
+        expect(status).toBe(401);
 
         const errorLocator = page
             .locator('.bg-red-50 p, p.text-red-700, .text-red-700')
             .first();
-        await expect(errorLocator).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+        await expect(errorLocator).toBeVisible({ timeout: TIMEOUT_HYDRATION });
 
         await expect(page).toHaveURL(/\/login/);
     });
@@ -179,12 +191,13 @@ test.describe('E2E: Authentication', () => {
         await page.goto('/login', { waitUntil: 'domcontentloaded' });
         await waitForLoginPage(page);
 
-        await login(page, '999999999999999999', 'password-apapun');
+        const { status } = await login(page, '999999999999999999', 'password-apapun');
+        expect(status).toBe(401);
 
         const errorLocator = page
             .locator('.bg-red-50 p, p.text-red-700, .text-red-700')
             .first();
-        await expect(errorLocator).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+        await expect(errorLocator).toBeVisible({ timeout: TIMEOUT_HYDRATION });
 
         await expect(page).toHaveURL(/\/login/);
     });
@@ -196,9 +209,10 @@ test.describe('E2E: Authentication', () => {
         await page.goto('/login', { waitUntil: 'domcontentloaded' });
         await waitForLoginPage(page);
 
-        await login(page);
+        const { status } = await login(page);
+        expect(status).toBe(200);
 
-        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_MEDIUM });
+        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_HYDRATION });
 
         const token = await page.evaluate(() => localStorage.getItem('si_pesona_token'));
         expect(token).toBeTruthy();
@@ -218,32 +232,31 @@ test.describe('E2E: Authentication', () => {
 
         await login(page);
 
-        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_MEDIUM });
+        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_HYDRATION });
         await page.waitForTimeout(500);
 
         await expect(page.getByText(E2E_NIP).first()).toBeVisible({
-            timeout: TIMEOUT_MEDIUM
+            timeout: TIMEOUT_HYDRATION
         });
 
-        await expect(page.getByRole('button', { name: /Keluar/i })).toBeVisible();
+        await expect(page.getByRole('button', { name: /Keluar/i })).toBeVisible({ timeout: TIMEOUT_HYDRATION });
     });
 
     // =========================================
-    // 6. AKSES HALAMAN TERPROTEKSI SETELAH LOGIN
+    // 6. AKSES HALAMAN TERPROTEKSI
     // =========================================
     test('Setelah login, akses /master-golongan berhasil', async ({ page }) => {
         await page.goto('/login', { waitUntil: 'domcontentloaded' });
         await waitForLoginPage(page);
         await login(page);
-        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_MEDIUM });
+        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_HYDRATION });
 
         await page.goto('/master-golongan', { waitUntil: 'domcontentloaded' });
 
-        await expect(page).toHaveURL(/\/master-golongan/, { timeout: TIMEOUT_MEDIUM });
-
+        await expect(page).toHaveURL(/\/master-golongan/, { timeout: TIMEOUT_HYDRATION });
         await expect(
             page.getByRole('heading', { name: /Master Golongan/i })
-        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+        ).toBeVisible({ timeout: TIMEOUT_HYDRATION });
     });
 
     // =========================================
@@ -253,22 +266,22 @@ test.describe('E2E: Authentication', () => {
         await page.goto('/login', { waitUntil: 'domcontentloaded' });
         await waitForLoginPage(page);
         await login(page);
-        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_MEDIUM });
+        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_HYDRATION });
         await page.waitForTimeout(500);
 
-        await page.getByRole('button', { name: /Keluar/i }).click();
+        await page.getByRole('button', { name: /Keluar/i }).click({ timeout: TIMEOUT_HYDRATION });
 
         await expect(
             page.getByText('Keluar dari Aplikasi')
-        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+        ).toBeVisible({ timeout: TIMEOUT_HYDRATION });
 
         const btnKonfirmasi = page.getByRole('button', {
             name: /^(Ya|OK|Lanjut|Konfirmasi)/i
         });
-        await expect(btnKonfirmasi).toBeVisible();
+        await expect(btnKonfirmasi).toBeVisible({ timeout: TIMEOUT_HYDRATION });
         await btnKonfirmasi.click();
 
-        await expect(page).toHaveURL(/\/login/, { timeout: TIMEOUT_MEDIUM });
+        await expect(page).toHaveURL(/\/login/, { timeout: TIMEOUT_HYDRATION });
 
         const token = await page.evaluate(() => localStorage.getItem('si_pesona_token'));
         expect(token).toBeNull();
@@ -278,20 +291,20 @@ test.describe('E2E: Authentication', () => {
         await page.goto('/login', { waitUntil: 'domcontentloaded' });
         await waitForLoginPage(page);
         await login(page);
-        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_MEDIUM });
+        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_HYDRATION });
         await page.waitForTimeout(500);
 
-        await page.getByRole('button', { name: /Keluar/i }).click();
+        await page.getByRole('button', { name: /Keluar/i }).click({ timeout: TIMEOUT_HYDRATION });
 
         await expect(page.getByText('Keluar dari Aplikasi')).toBeVisible({
-            timeout: TIMEOUT_MEDIUM
+            timeout: TIMEOUT_HYDRATION
         });
 
         const btnBatal = page.getByRole('button', { name: /^Batal$/i });
-        await expect(btnBatal).toBeVisible();
+        await expect(btnBatal).toBeVisible({ timeout: TIMEOUT_HYDRATION });
         await btnBatal.click();
 
-        await expect(page).toHaveURL(/\/dashboard/);
+        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_HYDRATION });
 
         const token = await page.evaluate(() => localStorage.getItem('si_pesona_token'));
         expect(token).toBeTruthy();
@@ -304,11 +317,11 @@ test.describe('E2E: Authentication', () => {
         await page.goto('/login', { waitUntil: 'domcontentloaded' });
         await waitForLoginPage(page);
         await login(page);
-        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_MEDIUM });
+        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_HYDRATION });
 
         await page.reload({ waitUntil: 'domcontentloaded' });
 
-        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_MEDIUM });
+        await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_HYDRATION });
 
         const token = await page.evaluate(() => localStorage.getItem('si_pesona_token'));
         expect(token).toBeTruthy();

@@ -22,9 +22,7 @@
         {
             title: 'Kepegawaian',
             items: [
-                { label: 'Pegawai',          href: '/pegawai',          icon: 'users',   enabled: false },
-                { label: 'Riwayat Golongan', href: '/riwayat-golongan', icon: 'history', enabled: false },
-                { label: 'Riwayat Jabatan',  href: '/riwayat-jabatan',  icon: 'history', enabled: false }
+                { label: 'Pegawai', href: '/pegawai', icon: 'users', enabled: true }
             ]
         },
         {
