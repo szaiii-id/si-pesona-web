@@ -8,46 +8,48 @@ const isCI = !!process.env.CI;
 // ==========================================
 // WORKERS
 // ==========================================
-// CI  : 4 worker (paralel), tapi tetap fullyParallel=false
-// Lokal: 1 worker (sequential, hindari race condition)
-const WORKERS = isCI ? 4 : 1;
+// FASE 1: 1 worker di CI (sudah ada globalSetup seed).
+// Alasan: backend pakai DB bersama, 4 worker menyebabkan
+// race condition (409 duplikat, dropdown kosong).
+// Setelah isolasi DB per worker selesai, naikkan ke 4.
+const WORKERS = 1;
+
+// ==========================================
+// TIMEOUT (CI lebih lambat, beri ruang lebih)
+// ==========================================
+const TEST_TIMEOUT   = isCI ? 90_000 : 60_000;
+const ACTION_TIMEOUT = isCI ? 20_000 : 10_000;
+const NAV_TIMEOUT    = isCI ? 30_000 : 15_000;
+const EXPECT_TIMEOUT = isCI ? 20_000 : 10_000;
 
 // ==========================================
 // KONFIGURASI UTAMA
 // ==========================================
 export default defineConfig({
 
-    // ----------------------------------------
     // 1. DIREKTORI & POLA TEST
-    // ----------------------------------------
     testDir: 'e2e',
     testMatch: /(.+\.)?(test|spec)\.[jt]s/,
     testIgnore: ['**/node_modules/**', '**/dist/**', '**/build/**'],
 
-    // ----------------------------------------
+    // ✅ GLOBAL SETUP — seed master data sebelum test
+    globalSetup: './e2e/global-setup.ts',
+
     // 2. TIMEOUT
-    // ----------------------------------------
-    timeout: 60_000,               // per test
-    globalTimeout: 30 * 60_000,    // total max 30 menit
-    expect: {
-        timeout: 10_000,           // per assertion
-    },
+    timeout: TEST_TIMEOUT,
+    globalTimeout: 45 * 60_000,
+    expect: { timeout: EXPECT_TIMEOUT },
 
-    // ----------------------------------------
     // 3. EKSEKUSI
-    // ----------------------------------------
-    // fullyParallel = false → urutan test dalam 1 file tetap
-    // sesuai urutan penulisan. Test antar-file tetap bisa
-    // paralel kalau workers > 1.
     fullyParallel: false,
-
     forbidOnly: isCI,
-    retries: isCI ? 2 : 0,          // lokal: 0 retry (langsung ketahuan kalau flaky)
+    retries: isCI ? 1 : 0,
     workers: WORKERS,
 
-    // ----------------------------------------
-    // 4. REPORTER
-    // ----------------------------------------
+    // 4. FAIL FAST
+    maxFailures: isCI ? 3 : 0,
+
+    // 5. REPORTER
     reporter: isCI
         ? [
               ['github'],
@@ -59,37 +61,27 @@ export default defineConfig({
               ['list'],
           ],
 
-    // ----------------------------------------
-    // 5. OUTPUT ARTIFACT
-    // ----------------------------------------
+    // 6. OUTPUT ARTIFACT
     outputDir: 'test-results/',
 
-    // ----------------------------------------
-    // 6. PENGATURAN GLOBAL UNTUK SETIAP TEST
-    // ----------------------------------------
+    // 7. PENGATURAN GLOBAL
     use: {
-        // Pakai env var supaya fleksibel (bisa override saat CI/staging)
         baseURL: process.env.BASE_URL ?? 'http://localhost:5173',
-
         trace: 'on-first-retry',
         screenshot: 'only-on-failure',
         video: 'retain-on-failure',
 
-        actionTimeout: 10_000,
-        navigationTimeout: 15_000,
+        actionTimeout: ACTION_TIMEOUT,
+        navigationTimeout: NAV_TIMEOUT,
 
         locale: 'id-ID',
         timezoneId: 'Asia/Jakarta',
         ignoreHTTPSErrors: true,
     },
 
-    // ----------------------------------------
-    // 7. AUTO-START SERVER
-    // ----------------------------------------
+    // 8. AUTO-START SERVER
     webServer: [
         {
-            // CI  : build binary sekali, jalankan (cepat)
-            // Lokal: go run (praktis)
             command: isCI
                 ? 'go build -o /tmp/si-pesona-api ./cmd/api && /tmp/si-pesona-api'
                 : 'go run cmd/api/main.go',
@@ -110,23 +102,12 @@ export default defineConfig({
         },
     ],
 
-    // ----------------------------------------
-    // 8. PROJECTS
-    // ----------------------------------------
+    // 9. PROJECTS
     projects: isCI
         ? [
-              {
-                  name: 'chromium',
-                  use: { ...devices['Desktop Chrome'] },
-              },
-              {
-                  name: 'firefox',
-                  use: { ...devices['Desktop Firefox'] },
-              },
-              {
-                  name: 'webkit',
-                  use: { ...devices['Desktop Safari'] },
-              },
+              { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+              { name: 'firefox',  use: { ...devices['Desktop Firefox'] } },
+              { name: 'webkit',   use: { ...devices['Desktop Safari'] } },
           ]
         : [
               {

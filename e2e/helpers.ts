@@ -13,35 +13,40 @@ const BACKEND_URL = 'http://localhost:8080';
 // KONSTANTA TIMEOUT
 // ==========================================
 const TIMEOUT_SHORT = 15_000;
-const TIMEOUT_LONG = 30_000;   // ⚠️ untuk backend sibuk saat full suite
+const TIMEOUT_LONG = 30_000;   // untuk backend sibuk saat full suite
 
 // ==========================================
 // HELPER: REGISTER ADMIN E2E (IDEMPOTENT)
+// ✅ FIX: Explicit timeout + re-throw kalau gagal
 // ==========================================
 export async function ensureE2EAdmin(page: Page): Promise<void> {
     try {
-        const response = await page.request.post(`${BACKEND_URL}/api/v1/auth/register`, {
-            data: { nip: E2E_NIP, password: E2E_PASSWORD, role: E2E_ROLE }
-        });
+        const response = await page.request.post(
+            `${BACKEND_URL}/api/v1/auth/register`,
+            {
+                data: { nip: E2E_NIP, password: E2E_PASSWORD, role: E2E_ROLE },
+                timeout: 30_000,
+            }
+        );
 
         if (response.status() === 201) {
             console.log(`[E2E] Admin ${E2E_NIP} berhasil dibuat.`);
         } else if (response.status() === 409) {
             console.log(`[E2E] Admin ${E2E_NIP} sudah ada, lanjut.`);
         } else {
-            console.warn(
-                `[E2E] Register admin return status ${response.status()}:`,
-                await response.text()
+            const body = await response.text();
+            throw new Error(
+                `[E2E] Register admin return status ${response.status()}: ${body}`
             );
         }
     } catch (err) {
         console.error('[E2E] Gagal register admin:', err);
+        throw err;
     }
 }
 
 // ==========================================
 // HELPER: LOGIN SEBAGAI ADMIN E2E
-// ⚠️ FIX: Timeout 30s untuk kondisi backend sibuk saat full suite
 // ==========================================
 export async function loginAsAdmin(page: Page): Promise<void> {
     await page.goto('/login', { waitUntil: 'domcontentloaded' });
@@ -65,8 +70,7 @@ export async function loginAsAdmin(page: Page): Promise<void> {
     // Trigger blur supaya form validasi jalan
     await passwordInput.blur();
 
-    // ⚠️ FIX: Tunggu tombol enable dengan timeout 30s
-    // Backend bisa sibuk saat full suite — butuh waktu > 15s kadang
+    // Tunggu tombol enable dengan timeout 30s
     const btnMasuk = page.getByRole('button', { name: /^Masuk$/i });
     await expect(btnMasuk).toBeEnabled({ timeout: TIMEOUT_LONG });
     await btnMasuk.click();
@@ -99,15 +103,23 @@ export async function logout(page: Page): Promise<void> {
 
 // ==========================================
 // HELPER: CLEAR SESSION
+// ✅ FIX: Navigasi ke origin valid dulu, bukan about:blank
+// about:blank tidak punya origin → localStorage tidak bisa diakses di WebKit
 // ==========================================
 export async function clearSession(page: Page): Promise<void> {
-    await page.goto('about:blank');
-    await page.evaluate(() => {
-        try {
-            localStorage.clear();
-            sessionStorage.clear();
-        } catch {
-            // abaikan
-        }
-    });
+    try {
+        // Navigasi ke halaman login (origin valid)
+        await page.goto('/login', { waitUntil: 'domcontentloaded' });
+        await page.evaluate(() => {
+            try {
+                localStorage.clear();
+                sessionStorage.clear();
+            } catch {
+                // abaikan
+            }
+        });
+    } catch {
+        // Fallback: clear cookies via context
+        await page.context().clearCookies().catch(() => {});
+    }
 }

@@ -17,6 +17,19 @@ async function selectOptionIfAvailable(
     optionIndex: number
 ) {
     const select = page.locator('select').nth(dropdownIndex);
+
+    // ✅ FIX: Tunggu dropdown muncul dulu
+    await expect(select).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+    // ✅ FIX: Tunggu opsi ter-load (maks 5 detik), kalau tetap kosong skip
+    try {
+        await expect(select.locator('option')).not.toHaveCount(0, {
+            timeout: 5_000,
+        });
+    } catch {
+        return;
+    }
+
     const count = await select.locator('option').count();
     if (count <= optionIndex) return;
     await select.selectOption({ index: optionIndex });
@@ -48,9 +61,12 @@ async function submitFormAndWaitResponse(
     method: 'POST' | 'PUT' | 'DELETE',
     buttonName: string | RegExp = 'Simpan'
 ): Promise<number> {
+    // ✅ FIX: Naikkan timeout di CI (backend lebih lambat)
+    const timeout = process.env.CI ? 30_000 : TIMEOUT_MEDIUM;
+
     const responsePromise = page.waitForResponse(
         (res) => res.url().includes(endpoint) && res.request().method() === method,
-        { timeout: TIMEOUT_MEDIUM }
+        { timeout }
     );
 
     await page.getByRole('button', { name: buttonName }).click({ force: true });
@@ -200,8 +216,6 @@ async function createTestPegawai(page: Page, name: string): Promise<number> {
 
 // ==========================================
 // HELPER — CLEANUP PEGAWAI [E2E] by PREFIX
-// ⚠️ FIX: Filter by name prefix — hanya hapus pegawai test ini.
-// Jangan hapus pegawai test lain yang berjalan paralel.
 // ==========================================
 async function cleanupE2EPegawai(page: Page, namePrefix: string) {
     try {
@@ -209,7 +223,6 @@ async function cleanupE2EPegawai(page: Page, namePrefix: string) {
         await page.waitForTimeout(800);
 
         for (let i = 0; i < 20; i++) {
-            // ⚠️ Filter by prefix — hanya hapus pegawai test ini
             const firstRow = page
                 .getByRole('row', { name: new RegExp(`\\[E2E\\] ${namePrefix}`, 'i') })
                 .first();
@@ -232,6 +245,16 @@ async function cleanupE2EPegawai(page: Page, namePrefix: string) {
 }
 
 // ==========================================
+// HELPER — GENERATE NAMA UNIK (untuk CI paralel)
+// ✅ FIX: Date.now() saja bisa sama di 2 worker paralel
+// ==========================================
+function uniqueName(prefix: string): string {
+    const timestamp = Date.now();
+    const random = Math.floor(Math.random() * 10_000);
+    return `[E2E] ${prefix} ${timestamp}-${random}`;
+}
+
+// ==========================================
 // TEST SUITE
 // ==========================================
 test.describe.configure({ mode: 'serial' });
@@ -250,7 +273,6 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     });
 
     test.afterEach(async ({ page }) => {
-        // ⚠️ FIX: pakai prefix 'RJ' — hanya hapus pegawai test jabatan
         await cleanupE2EPegawai(page, 'RJ');
     });
 
@@ -258,7 +280,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     // 1. SMOKE
     // =========================================
     test('Halaman Riwayat Jabatan tampil dengan info pegawai', async ({ page }) => {
-        const name = `[E2E] RJ Smoke ${Date.now()}`;
+        const name = uniqueName('RJ Smoke');
         const pegawaiID = await createTestPegawai(page, name);
 
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`, { waitUntil: 'domcontentloaded' });
@@ -275,7 +297,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     // 2. HAPPY PATH — Tambah Riwayat Non-Aktif
     // =========================================
     test('User bisa tambah riwayat jabatan non-aktif (Happy Path)', async ({ page }) => {
-        const name = `[E2E] RJ Add ${Date.now()}`;
+        const name = uniqueName('RJ Add');
         const pegawaiID = await createTestPegawai(page, name);
 
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
@@ -302,7 +324,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     // 3. STATE TRANSITION — Single Active
     // =========================================
     test('Tambah riwayat aktif → riwayat lama jadi non-aktif (Single Active)', async ({ page }) => {
-        const name = `[E2E] RJ Active ${Date.now()}`;
+        const name = uniqueName('RJ Active');
         const pegawaiID = await createTestPegawai(page, name);
 
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
@@ -343,7 +365,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     // 4. HAPPY PATH — Edit Riwayat
     // =========================================
     test('User bisa edit riwayat jabatan (Happy Path)', async ({ page }) => {
-        const name = `[E2E] RJ Edit ${Date.now()}`;
+        const name = uniqueName('RJ Edit');
         const pegawaiID = await createTestPegawai(page, name);
 
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
@@ -387,7 +409,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     // 5. HAPPY PATH — Hapus Riwayat Non-Aktif
     // =========================================
     test('Hapus riwayat jabatan non-aktif (Happy Path)', async ({ page }) => {
-        const name = `[E2E] RJ Delete ${Date.now()}`;
+        const name = uniqueName('RJ Delete');
         const pegawaiID = await createTestPegawai(page, name);
 
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
@@ -432,7 +454,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     // 6. ERROR HANDLING — Cegah Hapus Riwayat Aktif
     // =========================================
     test('Cegah hapus riwayat aktif — tombol disabled (Error Handling)', async ({ page }) => {
-        const name = `[E2E] RJ NoDelete ${Date.now()}`;
+        const name = uniqueName('RJ NoDelete');
         const pegawaiID = await createTestPegawai(page, name);
 
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
@@ -449,7 +471,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     // 7. USABILITY — Form Validation
     // =========================================
     test('Tombol Simpan disable jika form riwayat jabatan kosong (Usability)', async ({ page }) => {
-        const name = `[E2E] RJ Validasi ${Date.now()}`;
+        const name = uniqueName('RJ Validasi');
         const pegawaiID = await createTestPegawai(page, name);
 
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
@@ -466,7 +488,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     // 8. USABILITY — Validasi Sebagian Field
     // =========================================
     test('Tombol Simpan tetap disable jika hanya Jabatan terisi (Usability)', async ({ page }) => {
-        const name = `[E2E] RJ Partial ${Date.now()}`;
+        const name = uniqueName('RJ Partial');
         const pegawaiID = await createTestPegawai(page, name);
 
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
@@ -494,7 +516,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     // 9. ACCESSIBILITY — Modal Escape
     // =========================================
     test('Escape tidak menutup modal riwayat jabatan — tombol X tetap bisa (a11y)', async ({ page }) => {
-        const name = `[E2E] RJ a11y ${Date.now()}`;
+        const name = uniqueName('RJ a11y');
         const pegawaiID = await createTestPegawai(page, name);
 
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
@@ -514,7 +536,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     // 10. NAVIGASI — Klik menu "Pegawai" di sidebar
     // =========================================
     test('Klik menu "Pegawai" di sidebar kembali ke halaman list (Navigation)', async ({ page }) => {
-        const name = `[E2E] RJ Navigasi ${Date.now()}`;
+        const name = uniqueName('RJ Navigasi');
         const pegawaiID = await createTestPegawai(page, name);
 
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
@@ -532,7 +554,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
     // 11. HAPPY PATH — Dropdown Satker Terisi
     // =========================================
     test('Dropdown Satuan Kerja terisi dengan data master (Happy Path)', async ({ page }) => {
-        const name = `[E2E] RJ Dropdown ${Date.now()}`;
+        const name = uniqueName('RJ Dropdown');
         const pegawaiID = await createTestPegawai(page, name);
 
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
@@ -543,11 +565,19 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
 
         // Dropdown Jabatan (nth(0))
         const selectJabatan = page.locator('select').nth(0);
+        // ✅ FIX: Tunggu opsi ter-load sebelum count
+        await expect(selectJabatan.locator('option')).not.toHaveCount(0, {
+            timeout: TIMEOUT_MEDIUM,
+        });
         const jabatanOptions = await selectJabatan.locator('option').all();
         expect(jabatanOptions.length).toBeGreaterThan(1);
 
         // Dropdown Satker (nth(1))
         const selectSatker = page.locator('select').nth(1);
+        // ✅ FIX: Tunggu opsi ter-load sebelum count
+        await expect(selectSatker.locator('option')).not.toHaveCount(0, {
+            timeout: TIMEOUT_MEDIUM,
+        });
         const satkerOptions = await selectSatker.locator('option').all();
         expect(satkerOptions.length).toBeGreaterThan(1);
     });

@@ -58,6 +58,19 @@ async function selectOptionIfAvailable(
     optionIndex: number
 ) {
     const select = page.locator('select').nth(dropdownIndex);
+
+    // ✅ FIX: Tunggu dropdown muncul dulu
+    await expect(select).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+    // ✅ FIX: Tunggu opsi ter-load (maks 5 detik), kalau tetap kosong skip
+    try {
+        await expect(select.locator('option')).not.toHaveCount(0, {
+            timeout: 5_000,
+        });
+    } catch {
+        return;
+    }
+
     const count = await select.locator('option').count();
     if (count <= optionIndex) return;
     await select.selectOption({ index: optionIndex });
@@ -86,7 +99,11 @@ async function fillFormPegawai(
 
     // --- Section 2: Bikin Akun (opsional) ---
     if (options?.bikinAkun) {
-        await page.locator('input[type="checkbox"]').first().check({ force: true });
+        // ✅ FIX: Ganti check() → click() + verifikasi state
+        // check() gagal di Firefox/WebKit untuk checkbox sr-only
+        const checkbox = page.locator('input[type="checkbox"]').first();
+        await checkbox.click({ force: true });
+        await expect(checkbox).toBeChecked({ timeout: 5_000 });
         await page.waitForTimeout(300);
 
         await page.getByPlaceholder('199001012020011001').fill(options.nip ?? '');
@@ -158,6 +175,21 @@ async function cleanupE2EData(page: Page) {
 }
 
 // ==========================================
+// HELPER — GENERATE ID UNIK (untuk CI paralel)
+// ==========================================
+// ✅ FIX: Date.now() saja bisa sama di 2 worker paralel
+// Tambah random suffix untuk jaminan unik
+function generateUniqueId(): { timestamp: number; random: number; suffix: string } {
+    const timestamp = Date.now();
+    const random = Math.floor(Math.random() * 10_000);
+    return {
+        timestamp,
+        random,
+        suffix: `${timestamp}${random}`,
+    };
+}
+
+// ==========================================
 // TEST SUITE
 // ==========================================
 test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
@@ -206,7 +238,13 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
         await openTambahModal(page);
 
         await page.getByPlaceholder('Nama lengkap').fill('[E2E] Partial');
-        await page.locator('select').first().selectOption({ index: 1 });
+
+        // ✅ FIX: Tunggu select punya opsi sebelum selectOption
+        const firstSelect = page.locator('select').first();
+        await expect(firstSelect.locator('option')).not.toHaveCount(0, {
+            timeout: TIMEOUT_MEDIUM,
+        });
+        await firstSelect.selectOption({ index: 1 });
 
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
         await expect(btnSimpan).toBeDisabled();
@@ -216,7 +254,8 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     // 3. HAPPY PATH — Tambah Pegawai
     // =========================================
     test('User bisa menambah Pegawai tanpa akun (Happy Path)', async ({ page }) => {
-        const uniqueName = `[E2E] Pegawai ${Date.now()}`;
+        const { suffix } = generateUniqueId();
+        const uniqueName = `[E2E] Pegawai ${suffix}`;
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName);
@@ -238,9 +277,10 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     });
 
     test('User bisa menambah Pegawai + Bikin Akun Login (Happy Path)', async ({ page }) => {
-        const timestamp = Date.now();
-        const uniqueName = `[E2E] Pegawai Akun ${timestamp}`;
-        const uniqueNIP = `E2E${timestamp}`.slice(0, 20);
+        // ✅ FIX: Tambah random suffix untuk hindari NIP duplikat antar worker
+        const { suffix } = generateUniqueId();
+        const uniqueName = `[E2E] Pegawai Akun ${suffix}`;
+        const uniqueNIP = `E2E${suffix}`.slice(0, 20);
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName, {
@@ -267,9 +307,10 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     // 4. ERROR HANDLING — Duplikat
     // =========================================
     test('UI menampilkan error duplikat dari backend (Error Handling)', async ({ page }) => {
-        const timestamp = Date.now();
-        const uniqueName = `[E2E] Duplikat ${timestamp}`;
-        const uniqueNIP = `DUP${timestamp}`.slice(0, 20);
+        // ✅ FIX: Tambah random suffix untuk hindari NIP duplikat antar worker
+        const { suffix } = generateUniqueId();
+        const uniqueName = `[E2E] Duplikat ${suffix}`;
+        const uniqueNIP = `DUP${suffix}`.slice(0, 20);
 
         // 1. Buat pegawai pertama
         await openTambahModal(page);
@@ -284,7 +325,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
 
         // 2. Coba buat lagi dengan NIP sama
         await openTambahModal(page);
-        await fillFormPegawai(page, `[E2E] Duplikat 2 ${timestamp}`, {
+        await fillFormPegawai(page, `[E2E] Duplikat 2 ${suffix}`, {
             bikinAkun: true,
             nip: uniqueNIP,
             password: 'rahasia123',
@@ -302,8 +343,8 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     // 5. EDIT
     // =========================================
     test('User bisa mengedit Pegawai (Happy Path)', async ({ page }) => {
-        const timestamp = Date.now();
-        const uniqueName = `[E2E] Edit ${timestamp}`;
+        const { suffix } = generateUniqueId();
+        const uniqueName = `[E2E] Edit ${suffix}`;
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName);
@@ -337,8 +378,8 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     // 6. HAPUS
     // =========================================
     test('Alur hapus Pegawai dengan pembatalan & konfirmasi (Happy Path)', async ({ page }) => {
-        const timestamp = Date.now();
-        const uniqueName = `[E2E] Hapus ${timestamp}`;
+        const { suffix } = generateUniqueId();
+        const uniqueName = `[E2E] Hapus ${suffix}`;
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName);
@@ -370,8 +411,8 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     // 7. SEARCH
     // =========================================
     test('Search by nama (debounce) — filter tabel', async ({ page }) => {
-        const timestamp = Date.now();
-        const uniqueName = `[E2E] Search ${timestamp}`;
+        const { suffix } = generateUniqueId();
+        const uniqueName = `[E2E] Search ${suffix}`;
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName);
@@ -404,8 +445,8 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     // 8. NAVIGASI
     // =========================================
     test('Klik tombol "Golongan" navigasi ke halaman riwayat golongan', async ({ page }) => {
-        const timestamp = Date.now();
-        const uniqueName = `[E2E] Navigasi ${timestamp}`;
+        const { suffix } = generateUniqueId();
+        const uniqueName = `[E2E] Navigasi ${suffix}`;
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName);
@@ -425,8 +466,8 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     });
 
     test('Klik tombol "Jabatan" navigasi ke halaman riwayat jabatan', async ({ page }) => {
-        const timestamp = Date.now();
-        const uniqueName = `[E2E] Navigasi Jab ${timestamp}`;
+        const { suffix } = generateUniqueId();
+        const uniqueName = `[E2E] Navigasi Jab ${suffix}`;
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName);
