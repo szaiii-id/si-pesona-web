@@ -5,8 +5,12 @@ import { defineConfig, devices } from '@playwright/test';
 // ==========================================
 const isCI = !!process.env.CI;
 
-// ⚠️ Set 1 worker — test jalan sequential, hindari race condition
-const WORKERS = 1;
+// ==========================================
+// WORKERS
+// ==========================================
+// CI  : 4 worker (paralel), tapi tetap fullyParallel=false
+// Lokal: 1 worker (sequential, hindari race condition)
+const WORKERS = isCI ? 4 : 1;
 
 // ==========================================
 // KONFIGURASI UTAMA
@@ -23,17 +27,22 @@ export default defineConfig({
     // ----------------------------------------
     // 2. TIMEOUT
     // ----------------------------------------
-    timeout: 60_000,
+    timeout: 60_000,               // per test
+    globalTimeout: 30 * 60_000,    // total max 30 menit
     expect: {
-        timeout: 10_000,
+        timeout: 10_000,           // per assertion
     },
 
     // ----------------------------------------
     // 3. EKSEKUSI
     // ----------------------------------------
-    fullyParallel: isCI,
+    // fullyParallel = false → urutan test dalam 1 file tetap
+    // sesuai urutan penulisan. Test antar-file tetap bisa
+    // paralel kalau workers > 1.
+    fullyParallel: false,
+
     forbidOnly: isCI,
-    retries: isCI ? 2 : 1,
+    retries: isCI ? 2 : 0,          // lokal: 0 retry (langsung ketahuan kalau flaky)
     workers: WORKERS,
 
     // ----------------------------------------
@@ -59,7 +68,8 @@ export default defineConfig({
     // 6. PENGATURAN GLOBAL UNTUK SETIAP TEST
     // ----------------------------------------
     use: {
-        baseURL: 'http://localhost:5173',
+        // Pakai env var supaya fleksibel (bisa override saat CI/staging)
+        baseURL: process.env.BASE_URL ?? 'http://localhost:5173',
 
         trace: 'on-first-retry',
         screenshot: 'only-on-failure',
@@ -78,7 +88,11 @@ export default defineConfig({
     // ----------------------------------------
     webServer: [
         {
-            command: 'go run cmd/api/main.go',
+            // CI  : build binary sekali, jalankan (cepat)
+            // Lokal: go run (praktis)
+            command: isCI
+                ? 'go build -o /tmp/si-pesona-api ./cmd/api && /tmp/si-pesona-api'
+                : 'go run cmd/api/main.go',
             cwd: '../backend',
             port: 8080,
             reuseExistingServer: !isCI,
