@@ -61,6 +61,13 @@ async function openTambahModal(page: Page) {
 }
 
 // ==========================================
+// HELPER — ISI TINGKAT (SELECT)
+// ==========================================
+async function pilihTingkat(page: Page, tingkat: number) {
+    await page.locator('select').first().selectOption(String(tingkat));
+}
+
+// ==========================================
 // HELPER — CLEANUP DATA [E2E]
 // ==========================================
 async function cleanupE2EData(page: Page) {
@@ -134,6 +141,7 @@ test.describe('E2E: Master Eselon', () => {
         const uniqueName = `[E2E] Eselon ${Date.now()}`;
 
         await openTambahModal(page);
+        await pilihTingkat(page, 2); // ← TAMBAH
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(uniqueName);
 
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
@@ -172,6 +180,7 @@ test.describe('E2E: Master Eselon', () => {
         const duplicateName = `[E2E] Duplikat ${Date.now()}`;
 
         await openTambahModal(page);
+        await pilihTingkat(page, 2); // ← TAMBAH
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(duplicateName);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
@@ -185,6 +194,7 @@ test.describe('E2E: Master Eselon', () => {
         ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
         await openTambahModal(page);
+        await pilihTingkat(page, 2); // ← TAMBAH
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(duplicateName);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
@@ -201,6 +211,7 @@ test.describe('E2E: Master Eselon', () => {
         const testName = `[E2E] Hapus ${Date.now()}`;
 
         await openTambahModal(page);
+        await pilihTingkat(page, 2); // ← TAMBAH
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(testName);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
@@ -236,6 +247,7 @@ test.describe('E2E: Master Eselon', () => {
         const uniqueName = `[E2E] Edit ${Date.now()}`;
 
         await openTambahModal(page);
+        await pilihTingkat(page, 2); // ← TAMBAH
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(uniqueName);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
@@ -252,6 +264,7 @@ test.describe('E2E: Master Eselon', () => {
             page.getByRole('heading', { name: 'Edit Eselon' })
         ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
+        await pilihTingkat(page, 3); // ← TAMBAH (ubah tingkat)
         await page
             .getByPlaceholder(INPUT_NAMA_PLACEHOLDER)
             .fill(uniqueName + ' Updated');
@@ -266,9 +279,6 @@ test.describe('E2E: Master Eselon', () => {
     // =========================================
     // 7. ACCESSIBILITY — Escape (PERILAKU BARU)
     // =========================================
-    // ⚠️ Modal sekarang default `canCloseByBackdrop=false`:
-    //    - Escape & klik backdrop TIDAK menutup modal
-    //    - Tombol X & Batal tetap menutup modal
     test('Escape TIDAK menutup modal — tombol X tetap bisa (a11y)', async ({ page }) => {
         await openTambahModal(page);
 

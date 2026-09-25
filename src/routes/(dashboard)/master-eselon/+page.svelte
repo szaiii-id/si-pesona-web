@@ -10,10 +10,6 @@
     // --- 1. STATE INISIALISASI ---
     let { data }: { data: PageData } = $props();
 
-    // Inisialisasi SEKALI dari data server.
-    // Setelah ini, listEselon adalah milik komponen ini.
-    // Tidak ada $effect yang menimpa, sehingga perubahan lokal (create/update/delete)
-    // tidak akan hilang saat data dari server re-emit.
     let listEselon = $state<Eselon[]>(data.listEselon ?? []);
     let errorMessage = $state<string | null>(data.error ?? null);
 
@@ -25,22 +21,30 @@
     let modalMode = $state<'tambah' | 'edit'>('tambah');
     let formId = $state(0);
     let formNama = $state('');
-    let formError = $state(''); // Menampung error dari backend untuk form
+    let formTingkat = $state(1);
+    let formError = $state('');
 
     // Validasi reaktif: Tombol simpan hanya aktif jika input tidak kosong/hanya spasi
-    let isFormValid = $derived(formNama.trim().length > 0);
+    // ← UPDATE: cek tingkat 1-10
+    let isFormValid = $derived(
+        formNama.trim().length > 0 && 
+        formTingkat >= 1 && 
+        formTingkat <= 10
+    );
 
     // --- 3. FUNGSI KENDALI MODAL ---
     function openModal(mode: 'tambah' | 'edit', eselon?: Eselon) {
         modalMode = mode;
-        formError = ''; // Bersihkan sisa error sebelumnya
+        formError = '';
         
         if (mode === 'edit' && eselon) {
             formId = eselon.id;
             formNama = eselon.nama_eselon;
+            formTingkat = eselon.tingkat;
         } else {
             formId = 0;
             formNama = '';
+            formTingkat = 1;
         }
         isModalOpen = true;
     }
@@ -48,6 +52,7 @@
     function closeModal() {
         isModalOpen = false;
         formNama = '';
+        formTingkat = 1;
         formId = 0;
         formError = '';
     }
@@ -56,20 +61,25 @@
     async function handleSubmit(event: Event) {
         event.preventDefault(); 
         
-        // Anti Race-Condition & Validasi Akhir
         if (isSubmitting) return; 
         if (!isFormValid) return;
 
         isSubmitting = true; 
-        formError = ''; // Reset error sebelum HTTP Request
+        formError = '';
         
         try {
             if (modalMode === 'tambah') {
-                const payload: CreateEselonRequest = { nama_eselon: formNama };
+                const payload: CreateEselonRequest = { 
+                    nama_eselon: formNama, 
+                    tingkat: formTingkat 
+                };
                 const newEselon = await eselonService.create(payload);
                 listEselon = [...listEselon, newEselon];
             } else {
-                const payload: UpdateEselonRequest = { nama_eselon: formNama };
+                const payload: UpdateEselonRequest = { 
+                    nama_eselon: formNama, 
+                    tingkat: formTingkat 
+                };
                 const updatedEselon = await eselonService.update(formId, payload);
                 const index = listEselon.findIndex(e => e.id === formId);
                 if (index !== -1) {
@@ -78,7 +88,6 @@
             }
             closeModal();
         } catch (error: any) {
-            // Tangkap error dari backend, tampilkan di bawah field input
             formError = error.message || 'Terjadi kesalahan saat menyimpan data.';
         } finally {
             isSubmitting = false; 
@@ -87,14 +96,13 @@
 
     // --- 5. FUNGSI HAPUS (MENGGUNAKAN GLOBAL CONFIRM) ---
     async function handleDelete(id: number, nama: string) {
-        // Panggil Global Confirm Dialog berbasis Promise
         const isConfirmed = await confirmDialog.show(
             'Hapus Eselon',
             `Apakah Anda yakin ingin menghapus "${nama}"? Data yang sudah dihapus tidak dapat dikembalikan.`
         );
 
-        if (!isConfirmed) return; // User klik Batal
-        if (isDeleting) return; // Anti Race-Condition
+        if (!isConfirmed) return;
+        if (isDeleting) return;
         
         isDeleting = true;
         try {
@@ -127,7 +135,7 @@
         </button>
     </div>
 
-    <!-- Alert Error Global (Hanya untuk error Load Data / Hapus) -->
+    <!-- Alert Error Global -->
     {#if errorMessage}
         <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-r-md flex justify-between items-center">
             <p class="text-sm text-red-700">{errorMessage}</p>
@@ -143,13 +151,14 @@
         </div>
     {/if}
 
-    <!-- Tabel Data (Responsif dengan overflow-x-auto) -->
+    <!-- Tabel Data -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse min-w-[600px]">
                 <thead>
                     <tr class="bg-gray-50 border-b border-gray-100">
                         <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider w-16">No.</th>
+                        <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider w-24">Tingkat</th>
                         <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider">Nama Eselon</th>
                         <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right w-56">Aksi</th>
                     </tr>
@@ -157,15 +166,19 @@
                 <tbody class="divide-y divide-gray-100">
                     {#if listEselon.length === 0 && !errorMessage}
                         <tr>
-                            <td colspan="3" class="py-8 text-center text-gray-400 text-sm">
+                            <td colspan="4" class="py-8 text-center text-gray-400 text-sm">
                                 Belum ada data eselon.
                             </td>
                         </tr>
                     {:else}
                         {#each listEselon as eselon, index (eselon.id)}
                             <tr class="hover:bg-gray-50 transition-colors">
-                                <!-- Nomor urut dihitung dari index -->
                                 <td class="py-3 px-6 text-sm text-gray-500 font-medium">{index + 1}</td>
+                                <td class="py-3 px-6 text-sm text-gray-800">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                        Tingkat {eselon.tingkat}
+                                    </span>
+                                </td>
                                 <td class="py-3 px-6 text-sm text-gray-800">{eselon.nama_eselon}</td>
                                 <td class="py-3 px-6 flex justify-end gap-2">
                                     <button 
@@ -203,14 +216,30 @@
     onClose={closeModal}
 >
     <form onsubmit={handleSubmit} class="space-y-4">
+        <!-- ← Field Tingkat: 10 opsi -->
+        <div>
+            <!-- svelte-ignore a11y_label_has_associated_control -->
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+                Tingkat <span class="text-red-500">*</span>
+            </label>
+            <select 
+                bind:value={formTingkat}
+                onchange={() => formError = ''}
+                class="w-full px-4 py-2 border border-gray-300 rounded-lg outline-none transition-all
+                       focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            >
+                {#each Array.from({ length: 10 }, (_, i) => i + 1) as t}
+                    <option value={t}>Tingkat {t}</option>
+                {/each}
+            </select>
+        </div>
+
         <div>
             <!-- svelte-ignore a11y_label_has_associated_control -->
             <label class="block text-sm font-medium text-gray-700 mb-1">
                 Nama Eselon <span class="text-red-500">*</span>
             </label>
             
-            <!-- Dinamis Class: Border merah jika ada error backend -->
-            <!-- oninput: Hapus error seketika saat user mulai mengetik ulang -->
             <input 
                 type="text" 
                 bind:value={formNama} 
@@ -221,7 +250,6 @@
                 autocomplete="off"
             />
             
-            <!-- Tampilkan error backend di bawah input form -->
             {#if formError}
                 <p class="text-sm text-red-500 mt-1.5 flex items-center gap-1">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -241,7 +269,6 @@
                 Batal
             </button>
             
-            <!-- Tombol dinonaktifkan saat loading ATAU jika validasi depan (isFormValid) gagal -->
             <button 
                 type="submit" 
                 disabled={isSubmitting || !isFormValid}

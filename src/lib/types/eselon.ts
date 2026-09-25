@@ -4,6 +4,7 @@
 export interface Eselon {
     id: number;
     nama_eselon: string;
+    tingkat: number;
 }
 
 /**
@@ -11,6 +12,7 @@ export interface Eselon {
  */
 export interface CreateEselonRequest {
     nama_eselon: string;
+    tingkat: number;
 }
 
 /**
@@ -20,4 +22,5 @@ export interface CreateEselonRequest {
  */
 export interface UpdateEselonRequest {
     nama_eselon: string;
+    tingkat: number;
 }

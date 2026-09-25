@@ -16,7 +16,12 @@ const E2E_PASSWORD = 'e2eadmin12345';
 const SEED_JENIS = ['Struktural', 'JFT', 'JFU'];
 
 // Kolom E — Eselon (buang '-')
-const SEED_ESELON = ['JPT Pratama', 'Administrator', 'Pengawas'];
+// ← UPDATE: tambah tingkat (1-4)
+const SEED_ESELON = [
+    { nama_eselon: 'JPT Pratama', tingkat: 1 },
+    { nama_eselon: 'Administrator', tingkat: 2 },
+    { nama_eselon: 'Pengawas', tingkat: 3 },
+];
 
 // Kolom H — Golongan
 const SEED_GOLONGAN = [
@@ -26,7 +31,6 @@ const SEED_GOLONGAN = [
 ];
 
 // Kolom B — Satuan Kerja (buang prefix '- ')
-// ⚠️ min 3 char, max 100 char — semua di bawah ini OK
 const SEED_SATKER = [
     'Dinas Pariwisata',
     'Sekretariat',
@@ -40,7 +44,6 @@ const SEED_SATKER = [
 const SEED_STATUS_PEGAWAI = ['Aktif', 'Cuti', 'Pensiun'];
 
 // Kolom C — Jabatan Struktural (butuh eselon_id)
-// ⚠️ Hanya jabatan struktural yang punya eselon
 const SEED_JABATAN = [
     {
         nama_jabatan: 'Kepala Dinas Pariwisata',
@@ -75,7 +78,6 @@ async function seedOne(
         if (res.status() === 201) {
             console.log(`[E2E Seed] ✅ ${label}`);
             const body = await res.json();
-            // Response format: { message, data: { id, ... } }
             return body.data?.id ?? null;
         }
 
@@ -130,7 +132,6 @@ export default async function globalSetup() {
     try {
         // -----------------------------------------
         // 0. REGISTER ADMIN (idempotent)
-        // ✅ FIX: Admin harus ada SEBELUM login
         // -----------------------------------------
         const registerRes = await api.post(`${API_PREFIX}/auth/register`, {
             data: {
@@ -194,15 +195,16 @@ export default async function globalSetup() {
 
         // -----------------------------------------
         // 3. SEED ESELON
+        // ← UPDATE: kirim tingkat
         // -----------------------------------------
         console.log('[E2E Seed] --- Eselon ---');
-        for (const nama of SEED_ESELON) {
+        for (const e of SEED_ESELON) {
             await seedOne(
                 api,
                 `${API_PREFIX}/eselon`,
-                { nama_eselon: nama },
+                { nama_eselon: e.nama_eselon, tingkat: e.tingkat },
                 headers,
-                `eselon: ${nama}`
+                `eselon: ${e.nama_eselon} (tingkat ${e.tingkat})`
             );
         }
 
@@ -273,15 +275,15 @@ export default async function globalSetup() {
 
         // Ambil ID Eselon
         const eselonIds = new Map<string, number>();
-        for (const nama of SEED_ESELON) {
+        for (const e of SEED_ESELON) {
             const id = await fetchIdByName(
                 api,
                 `${API_PREFIX}/eselon`,
                 'nama_eselon',
-                nama,
+                e.nama_eselon,
                 headers
             );
-            if (id) eselonIds.set(nama, id);
+            if (id) eselonIds.set(e.nama_eselon, id);
         }
 
         // Seed Jabatan
