@@ -5,7 +5,6 @@ import { apiClient } from '../api/client';
 // ==========================================
 // MOCKING DEPENDENCIES
 // ==========================================
-// Kita memalsukan apiClient agar tidak menembak jaringan asli
 vi.mock('../api/client', () => ({
     apiClient: {
         get: vi.fn(),
@@ -18,7 +17,6 @@ vi.mock('../api/client', () => ({
 describe('Satker Service Unit Tests', () => {
 
     beforeEach(() => {
-        // Bersihkan riwayat panggilan mock sebelum tiap test
         vi.clearAllMocks();
     });
 
@@ -26,18 +24,31 @@ describe('Satker Service Unit Tests', () => {
     // 1. GET ALL
     // =========================================
     it('getAll: harus memanggil apiClient.get dengan endpoint /satker dan customFetch (Happy Path)', async () => {
-        const mockData = [{ id: 1, nama_satuan_kerja: 'Bidang A' }];
+        const mockData = [{ id: 1, nama_satuan_kerja: 'Bidang A', alias: '' }];
         vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
 
         const dummyFetch = vi.fn();
         const result = await satkerService.getAll(dummyFetch);
 
-        // [Interaction] Memastikan method API yang dipanggil benar
         expect(apiClient.get).toHaveBeenCalledTimes(1);
         expect(apiClient.get).toHaveBeenCalledWith('/satker', { customFetch: dummyFetch });
 
-        // [Happy Path] Memastikan balasan dari API diteruskan ke pemanggil
         expect(result).toEqual(mockData);
+    });
+
+    it('getAll: harus mengembalikan data dengan alias (Happy Path)', async () => {
+        const mockData = [
+            { id: 1, nama_satuan_kerja: 'Dinas Pariwisata', alias: 'Disparda' },
+            { id: 2, nama_satuan_kerja: 'Sekretariat', alias: 'Sekret' },
+            { id: 3, nama_satuan_kerja: 'Bidang Pemasaran', alias: '' },
+        ];
+        vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
+
+        const result = await satkerService.getAll();
+
+        expect(result).toEqual(mockData);
+        expect(result[0].alias).toBe('Disparda');
+        expect(result[2].alias).toBe('');
     });
 
     it('getAll: harus tetap bekerja tanpa customFetch (SSR fallback)', async () => {
@@ -60,18 +71,30 @@ describe('Satker Service Unit Tests', () => {
     // 2. GET BY ID
     // =========================================
     it('getById: harus memanggil apiClient.get dengan ID yang disisipkan di URL', async () => {
-        const mockData = { id: 99, nama_satuan_kerja: 'Bidang Z' };
+        const mockData = { id: 99, nama_satuan_kerja: 'Bidang Z', alias: '' };
         vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
 
         const result = await satkerService.getById(99);
 
-        // [Interaction] Pastikan string ID disisipkan ke endpoint dengan benar
         expect(apiClient.get).toHaveBeenCalledWith('/satker/99', { customFetch: undefined });
         expect(result).toEqual(mockData);
     });
 
+    it('getById: harus mengembalikan data dengan alias', async () => {
+        const mockData = {
+            id: 5,
+            nama_satuan_kerja: 'Dinas Pariwisata',
+            alias: 'Disparda',
+        };
+        vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
+
+        const result = await satkerService.getById(5);
+
+        expect(result.alias).toBe('Disparda');
+    });
+
     it('getById: harus memanggil apiClient.get dengan customFetch jika disisipkan', async () => {
-        const mockData = { id: 5, nama_satuan_kerja: 'Bidang X' };
+        const mockData = { id: 5, nama_satuan_kerja: 'Bidang X', alias: '' };
         vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
 
         const dummyFetch = vi.fn();
@@ -93,15 +116,44 @@ describe('Satker Service Unit Tests', () => {
     // =========================================
     it('create: harus memanggil apiClient.post beserta payload body', async () => {
         const payload = { nama_satuan_kerja: 'Bidang Baru' };
-        const mockResponse = { id: 2, ...payload };
+        const mockResponse = { id: 2, ...payload, alias: '' };
 
         vi.mocked(apiClient.post).mockResolvedValueOnce(mockResponse);
 
         const result = await satkerService.create(payload);
 
-        // [Interaction] Pastikan payload tidak hilang di tengah jalan
         expect(apiClient.post).toHaveBeenCalledWith('/satker', payload);
         expect(result).toEqual(mockResponse);
+    });
+
+    it('create: harus mengirim alias jika diisi', async () => {
+        const payload = {
+            nama_satuan_kerja: 'Sub Bagian Umum dan Kepegawaian',
+            alias: 'Unpeg',
+        };
+        const mockResponse = { id: 3, ...payload };
+
+        vi.mocked(apiClient.post).mockResolvedValueOnce(mockResponse);
+
+        const result = await satkerService.create(payload);
+
+        expect(apiClient.post).toHaveBeenCalledWith('/satker', payload);
+        expect(result.alias).toBe('Unpeg');
+    });
+
+    it('create: harus mengirim alias kosong jika tidak diisi', async () => {
+        const payload = {
+            nama_satuan_kerja: 'Dinas Kesehatan',
+            alias: '',
+        };
+        const mockResponse = { id: 4, ...payload };
+
+        vi.mocked(apiClient.post).mockResolvedValueOnce(mockResponse);
+
+        const result = await satkerService.create(payload);
+
+        expect(apiClient.post).toHaveBeenCalledWith('/satker', payload);
+        expect(result.alias).toBe('');
     });
 
     it('create: harus TIDAK memanggil method lain (put/delete/get)', async () => {
@@ -131,7 +183,7 @@ describe('Satker Service Unit Tests', () => {
     // =========================================
     it('update: harus memanggil apiClient.put beserta ID dan payload body', async () => {
         const payload = { nama_satuan_kerja: 'Bidang Update' };
-        const mockResponse = { id: 3, ...payload };
+        const mockResponse = { id: 3, ...payload, alias: '' };
 
         vi.mocked(apiClient.put).mockResolvedValueOnce(mockResponse);
 
@@ -139,6 +191,36 @@ describe('Satker Service Unit Tests', () => {
 
         expect(apiClient.put).toHaveBeenCalledWith('/satker/3', payload);
         expect(result).toEqual(mockResponse);
+    });
+
+    it('update: harus mengirim alias baru', async () => {
+        const payload = {
+            nama_satuan_kerja: 'Dinas Pariwisata',
+            alias: 'Disparda-Baru',
+        };
+        const mockResponse = { id: 5, ...payload };
+
+        vi.mocked(apiClient.put).mockResolvedValueOnce(mockResponse);
+
+        const result = await satkerService.update(5, payload);
+
+        expect(apiClient.put).toHaveBeenCalledWith('/satker/5', payload);
+        expect(result.alias).toBe('Disparda-Baru');
+    });
+
+    it('update: harus mengirim alias kosong untuk hapus alias', async () => {
+        const payload = {
+            nama_satuan_kerja: 'Dinas Pariwisata',
+            alias: '',
+        };
+        const mockResponse = { id: 5, ...payload };
+
+        vi.mocked(apiClient.put).mockResolvedValueOnce(mockResponse);
+
+        const result = await satkerService.update(5, payload);
+
+        expect(apiClient.put).toHaveBeenCalledWith('/satker/5', payload);
+        expect(result.alias).toBe('');
     });
 
     it('update: harus meneruskan error jika apiClient.put gagal (Negative Path)', async () => {
@@ -165,14 +247,11 @@ describe('Satker Service Unit Tests', () => {
     });
 
     it('delete: harus meneruskan lemparan error jika apiClient.delete gagal (Negative Path)', async () => {
-        // Skenario: Data sedang dipakai berelasi di DB, backend menolak hapus
         const mockError = new Error('Satker sedang digunakan oleh pegawai');
         vi.mocked(apiClient.delete).mockRejectedValueOnce(mockError);
 
-        // [Negative Path] Pastikan service tidak menelan error, tapi melemparnya kembali
         await expect(satkerService.delete(5)).rejects.toThrow('Satker sedang digunakan oleh pegawai');
 
-        // Memastikan endpoint-nya tetap dipanggil dengan ID 5
         expect(apiClient.delete).toHaveBeenCalledWith('/satker/5');
     });
 });

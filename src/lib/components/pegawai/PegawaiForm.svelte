@@ -530,9 +530,11 @@
                                focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm"
                     >
                         <option value={0} disabled>-- Pilih Satuan Kerja --</option>
-                        {#each listSatker as s}
-                            <option value={s.id}>{s.nama_satuan_kerja}</option>
-                        {/each}
+{#each listSatker as s}
+    <option value={s.id}>
+        {s.alias ? `${s.alias} — ${s.nama_satuan_kerja}` : s.nama_satuan_kerja}
+    </option>
+{/each}
                     </select>
                 </div>
 

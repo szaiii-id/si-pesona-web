@@ -10,13 +10,6 @@
     // --- 1. STATE INISIALISASI ---
     let { data }: { data: PageData } = $props();
 
-    // Inisialisasi SEKALI dari data server.
-    // Setelah ini, satkers adalah milik komponen ini.
-    // Tidak ada $effect yang menimpa, sehingga perubahan lokal (create/update/delete)
-    // tidak akan hilang saat data dari server re-emit.
-    //
-    // Catatan: warning `state_referenced_locally` di-suppress karena kita memang
-    // ingin "capture initial value" — bukan sync otomatis.
     // svelte-ignore state_referenced_locally
     let satkers = $state<Satker[]>(data.satkers ?? []);
     // svelte-ignore state_referenced_locally
@@ -30,7 +23,8 @@
     let modalMode = $state<'tambah' | 'edit'>('tambah');
     let formId = $state(0);
     let formNama = $state('');
-    let formError = $state(''); // Menampung error dari backend untuk form
+    let formAlias = $state('');
+    let formError = $state('');
 
     // Validasi reaktif: Tombol simpan hanya aktif jika input tidak kosong/hanya spasi
     let isFormValid = $derived(formNama.trim().length > 0);
@@ -38,14 +32,16 @@
     // --- 3. FUNGSI KENDALI MODAL ---
     function openModal(mode: 'tambah' | 'edit', satker?: Satker) {
         modalMode = mode;
-        formError = ''; // Bersihkan sisa error sebelumnya
+        formError = '';
 
         if (mode === 'edit' && satker) {
             formId = satker.id;
             formNama = satker.nama_satuan_kerja;
+            formAlias = satker.alias;
         } else {
             formId = 0;
             formNama = '';
+            formAlias = '';
         }
         isModalOpen = true;
     }
@@ -53,6 +49,7 @@
     function closeModal() {
         isModalOpen = false;
         formNama = '';
+        formAlias = '';
         formId = 0;
         formError = '';
     }
@@ -61,20 +58,25 @@
     async function handleSubmit(event: Event) {
         event.preventDefault();
 
-        // Anti Race-Condition & Validasi Akhir
         if (isSubmitting) return;
         if (!isFormValid) return;
 
         isSubmitting = true;
-        formError = ''; // Reset error sebelum HTTP Request
+        formError = '';
 
         try {
             if (modalMode === 'tambah') {
-                const payload: CreateSatkerRequest = { nama_satuan_kerja: formNama };
+                const payload: CreateSatkerRequest = {
+                    nama_satuan_kerja: formNama,
+                    alias: formAlias
+                };
                 const newSatker = await satkerService.create(payload);
                 satkers = [...satkers, newSatker];
             } else {
-                const payload: UpdateSatkerRequest = { nama_satuan_kerja: formNama };
+                const payload: UpdateSatkerRequest = {
+                    nama_satuan_kerja: formNama,
+                    alias: formAlias
+                };
                 const updatedSatker = await satkerService.update(formId, payload);
                 const index = satkers.findIndex((s) => s.id === formId);
                 if (index !== -1) {
@@ -83,7 +85,6 @@
             }
             closeModal();
         } catch (error: unknown) {
-            // Tangkap error dari backend, tampilkan di bawah field input
             formError =
                 error instanceof Error
                     ? error.message
@@ -95,14 +96,13 @@
 
     // --- 5. FUNGSI HAPUS (MENGGUNAKAN GLOBAL CONFIRM) ---
     async function handleDelete(id: number, nama: string) {
-        // Panggil Global Confirm Dialog berbasis Promise
         const isConfirmed = await confirmDialog.show(
             'Hapus Satuan Kerja',
             `Apakah Anda yakin ingin menghapus "${nama}"? Data yang sudah dihapus tidak dapat dikembalikan.`
         );
 
-        if (!isConfirmed) return; // User klik Batal
-        if (isDeleting) return; // Anti Race-Condition
+        if (!isConfirmed) return;
+        if (isDeleting) return;
 
         isDeleting = true;
         try {
@@ -138,7 +138,7 @@
         </button>
     </div>
 
-    <!-- Alert Error Global (Hanya untuk error Load Data / Hapus) -->
+    <!-- Alert Error Global -->
     {#if errorMessage}
         <div
             data-testid="global-error-alert"
@@ -165,6 +165,7 @@
                 <thead>
                     <tr class="bg-gray-50 border-b border-gray-100">
                         <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider w-16">No.</th>
+                        <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider w-32">Alias</th>
                         <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider">Nama Satuan Kerja</th>
                         <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right w-56">Aksi</th>
                     </tr>
@@ -172,7 +173,7 @@
                 <tbody class="divide-y divide-gray-100">
                     {#if satkers.length === 0 && !errorMessage}
                         <tr data-testid="empty-row">
-                            <td colspan="3" class="py-8 text-center text-gray-400 text-sm">
+                            <td colspan="4" class="py-8 text-center text-gray-400 text-sm">
                                 Belum ada data satuan kerja.
                             </td>
                         </tr>
@@ -184,6 +185,15 @@
                                 data-satker-id={satker.id}
                             >
                                 <td class="py-3 px-6 text-sm text-gray-500 font-medium">{index + 1}</td>
+                                <td class="py-3 px-6" data-testid="satker-alias">
+                                    {#if satker.alias}
+                                        <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
+                                            {satker.alias}
+                                        </span>
+                                    {:else}
+                                        <span class="text-sm text-gray-400">-</span>
+                                    {/if}
+                                </td>
                                 <td class="py-3 px-6 text-sm text-gray-800" data-testid="satker-nama">
                                     {satker.nama_satuan_kerja}
                                 </td>
@@ -245,11 +255,38 @@
                 type="text"
                 bind:value={formNama}
                 oninput={() => (formError = '')}
-                placeholder="Contoh: Bidang Pengelolaan Sampah"
+                placeholder="Contoh: Sub Bagian Umum dan Kepegawaian"
                 class="w-full px-4 py-2 border rounded-lg outline-none transition-all
                        {formError ? 'border-red-500 focus:ring-2 focus:ring-red-200' : 'border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500'}"
                 autocomplete="off"
             />
+        </div>
+
+        <div>
+            <label
+                for="input-alias-satker"
+                class="block text-sm font-medium text-gray-700 mb-1"
+            >
+                Alias / Singkatan
+                <span class="text-gray-400 font-normal">(opsional)</span>
+            </label>
+
+            <input
+                id="input-alias-satker"
+                data-testid="input-alias-satker"
+                type="text"
+                bind:value={formAlias}
+                oninput={() => (formError = '')}
+                placeholder="Contoh: Unpeg"
+                maxlength="50"
+                class="w-full px-4 py-2 border border-gray-300 rounded-lg outline-none transition-all
+                       focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                autocomplete="off"
+            />
+
+            <p class="text-xs text-gray-400 mt-1">
+                Singkatan untuk tampilan tabel & dropdown. Contoh: Unpeg, Renkeu, Disparda.
+            </p>
 
             {#if formError}
                 <p

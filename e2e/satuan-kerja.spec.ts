@@ -4,7 +4,8 @@ import { loginAsAdmin, clearSession } from './helpers';
 // ==========================================
 // KONSTANTA
 // ==========================================
-const INPUT_NAMA_PLACEHOLDER = 'Contoh: Bidang Pengelolaan Sampah';
+const INPUT_NAMA_PLACEHOLDER = 'Contoh: Sub Bagian Umum dan Kepegawaian';
+const INPUT_ALIAS_PLACEHOLDER = 'Contoh: Unpeg';
 const TIMEOUT_HYDRATION = 15_000;
 const TIMEOUT_MEDIUM = 10_000;
 const TIMEOUT_SHORT = 5_000;
@@ -129,6 +130,17 @@ test.describe('E2E: Master Satuan Kerja', () => {
         await expect(btnSimpan).toBeDisabled();
     });
 
+    test('Tombol simpan disable jika hanya alias yang diisi (Usability)', async ({ page }) => {
+        await openTambahModal(page);
+
+        const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
+        await expect(btnSimpan).toBeDisabled();
+
+        // Isi alias saja — nama masih kosong
+        await page.getByPlaceholder(INPUT_ALIAS_PLACEHOLDER).fill('Unpeg');
+        await expect(btnSimpan).toBeDisabled();
+    });
+
     // =========================================
     // 2. HAPPY PATH — Tambah
     // =========================================
@@ -149,6 +161,33 @@ test.describe('E2E: Master Satuan Kerja', () => {
 
         await expect(
             page.getByRole('cell', { name: uniqueName }).first()
+        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+    });
+
+    test('User bisa menambah Satuan Kerja dengan alias (Happy Path)', async ({ page }) => {
+        const ts = Date.now();
+        const uniqueName = `[E2E] Satker Alias ${ts}`;
+        const uniqueAlias = `E2E-${ts}`;
+
+        await openTambahModal(page);
+
+        await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(uniqueName);
+        await page.getByPlaceholder(INPUT_ALIAS_PLACEHOLDER).fill(uniqueAlias);
+
+        const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
+        await expect(btnSimpan).toBeEnabled();
+        await btnSimpan.click();
+
+        await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+
+        // Cek nama muncul di tabel
+        await expect(
+            page.getByRole('cell', { name: uniqueName }).first()
+        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+        // Cek alias muncul di tabel (badge)
+        await expect(
+            page.getByRole('cell', { name: uniqueAlias }).first()
         ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
     });
 
@@ -190,6 +229,35 @@ test.describe('E2E: Master Satuan Kerja', () => {
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(duplicateName);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
+        const errorLocator = page.locator(
+            'p.text-red-500, [data-testid="form-error-message"], .text-red-500'
+        );
+        await expect(errorLocator.first()).toBeVisible({
+            timeout: TIMEOUT_MEDIUM,
+        });
+    });
+
+    test('UI harus menampilkan error duplikat alias dari backend (Error Handling)', async ({
+        page,
+    }) => {
+        const ts = Date.now();
+        const duplicateAlias = `E2E-DUP-${ts}`;
+
+        // 1. Buat satker pertama dengan alias X
+        await openTambahModal(page);
+        await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(`[E2E] Alias A ${ts}`);
+        await page.getByPlaceholder(INPUT_ALIAS_PLACEHOLDER).fill(duplicateAlias);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
+
+        await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+
+        // 2. Buat satker kedua dengan alias X (duplikat)
+        await openTambahModal(page);
+        await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(`[E2E] Alias B ${ts}`);
+        await page.getByPlaceholder(INPUT_ALIAS_PLACEHOLDER).fill(duplicateAlias);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
+
+        // 3. Cek error muncul di form
         const errorLocator = page.locator(
             'p.text-red-500, [data-testid="form-error-message"], .text-red-500'
         );
@@ -264,6 +332,44 @@ test.describe('E2E: Master Satuan Kerja', () => {
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
         await expect(
             page.getByRole('cell', { name: uniqueName + ' Updated' })
+        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+    });
+
+    test('User bisa mengedit alias Satuan Kerja (Happy Path)', async ({ page }) => {
+        const ts = Date.now();
+        const uniqueName = `[E2E] Edit Alias ${ts}`;
+        const aliasAwal = `E2E-A-${ts}`;
+        const aliasBaru = `E2E-B-${ts}`;
+
+        // 1. Buat satker dengan alias awal
+        await openTambahModal(page);
+        await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(uniqueName);
+        await page.getByPlaceholder(INPUT_ALIAS_PLACEHOLDER).fill(aliasAwal);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
+
+        await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+
+        // Cek alias awal muncul
+        await expect(
+            page.getByRole('cell', { name: aliasAwal }).first()
+        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+        // 2. Edit — ubah alias
+        const row = page.locator('tr').filter({ hasText: uniqueName });
+        await row.getByRole('button', { name: 'Edit' }).click();
+
+        await expect(
+            page.getByRole('heading', { name: 'Edit Satuan Kerja' })
+        ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+        await page.getByPlaceholder(INPUT_ALIAS_PLACEHOLDER).fill(aliasBaru);
+        await page.getByRole('button', { name: 'Simpan Data' }).click();
+
+        await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
+
+        // 3. Cek alias baru muncul, alias lama hilang
+        await expect(
+            page.getByRole('cell', { name: aliasBaru }).first()
         ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
     });
 

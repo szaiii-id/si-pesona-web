@@ -4,6 +4,7 @@
 export interface Satker {
     id: number;
     nama_satuan_kerja: string;
+    alias: string;
 }
 
 /**
@@ -11,6 +12,7 @@ export interface Satker {
  */
 export interface CreateSatkerRequest {
     nama_satuan_kerja: string;
+    alias?: string;
 }
 
 /**
@@ -20,4 +22,5 @@ export interface CreateSatkerRequest {
  */
 export interface UpdateSatkerRequest {
     nama_satuan_kerja: string;
+    alias?: string;
 }
