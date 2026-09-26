@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { E2E_NIP, E2E_PASSWORD, clearSession } from './helpers';
+import { E2E_NIP, E2E_PASSWORD, clearSession, loginAsAdmin } from './helpers';
 
 // ==========================================
 // KONSTANTA TIMEOUT
@@ -186,27 +186,23 @@ test.describe('E2E: Authentication', () => {
     });
 
     // =========================================
-    // 5. LOGIN SUKSES
+    // 5. LOGIN SUKSES — pakai loginAsAdmin (handle change-password)
     // =========================================
-    test('Login sukses → redirect ke /dashboard (atau /change-password)', async ({ page }) => {
-        await page.goto('/login', { waitUntil: 'domcontentloaded' });
-        await waitForLoginPage(page);
+    test('Login sukses → redirect ke /dashboard', async ({ page }) => {
+        // ✅ Pakai loginAsAdmin — otomatis handle change-password
+        await loginAsAdmin(page);
 
-        const { status } = await login(page);
-        expect(status).toBe(200);
-
-        await expect(page).toHaveURL(/\/(dashboard|change-password)/, {
-            timeout: TIMEOUT_HYDRATION
+        // ✅ loginAsAdmin JAMIN berakhir di /dashboard
+        await expect(page).toHaveURL(/\/dashboard/, {
+            timeout: TIMEOUT_HYDRATION,
         });
     });
 
     test('Login sukses → cookie jwt tersimpan', async ({ page }) => {
-        await page.goto('/login', { waitUntil: 'domcontentloaded' });
-        await waitForLoginPage(page);
+        await loginAsAdmin(page);
 
-        await login(page);
-        await expect(page).toHaveURL(/\/(dashboard|change-password)/, {
-            timeout: TIMEOUT_HYDRATION
+        await expect(page).toHaveURL(/\/dashboard/, {
+            timeout: TIMEOUT_HYDRATION,
         });
 
         const cookies = await page.context().cookies();
@@ -218,30 +214,19 @@ test.describe('E2E: Authentication', () => {
     });
 
     test('Login sukses → topbar menampilkan NIP user', async ({ page }) => {
-        await page.goto('/login', { waitUntil: 'domcontentloaded' });
-        await waitForLoginPage(page);
-
-        await login(page);
-        await expect(page).toHaveURL(/\/(dashboard|change-password)/, {
-            timeout: TIMEOUT_HYDRATION
+        await loginAsAdmin(page);
+        await expect(page).toHaveURL(/\/dashboard/, {
+            timeout: TIMEOUT_HYDRATION,
         });
-
-        // Kalau must_change_password=true, kita di /change-password
-        // dan tidak ada topbar. Skip test ini — atau ganti password dulu.
-        const currentUrl = page.url();
-        if (currentUrl.includes('/change-password')) {
-            test.skip();
-            return;
-        }
 
         await page.waitForTimeout(500);
 
         await expect(page.getByText(E2E_NIP).first()).toBeVisible({
-            timeout: TIMEOUT_HYDRATION
+            timeout: TIMEOUT_HYDRATION,
         });
 
         await expect(page.getByRole('button', { name: /Keluar/i })).toBeVisible({
-            timeout: TIMEOUT_HYDRATION
+            timeout: TIMEOUT_HYDRATION,
         });
     });
 
@@ -249,23 +234,15 @@ test.describe('E2E: Authentication', () => {
     // 6. AKSES HALAMAN TERPROTEKSI
     // =========================================
     test('Setelah login, akses /master-golongan berhasil', async ({ page }) => {
-        await page.goto('/login', { waitUntil: 'domcontentloaded' });
-        await waitForLoginPage(page);
-        await login(page);
-        await expect(page).toHaveURL(/\/(dashboard|change-password)/, {
-            timeout: TIMEOUT_HYDRATION
+        await loginAsAdmin(page);
+        await expect(page).toHaveURL(/\/dashboard/, {
+            timeout: TIMEOUT_HYDRATION,
         });
-
-        // Kalau di change-password, skip — tidak bisa akses menu
-        if (page.url().includes('/change-password')) {
-            test.skip();
-            return;
-        }
 
         await page.goto('/master-golongan', { waitUntil: 'domcontentloaded' });
 
         await expect(page).toHaveURL(/\/master-golongan/, {
-            timeout: TIMEOUT_HYDRATION
+            timeout: TIMEOUT_HYDRATION,
         });
         await expect(
             page.getByRole('heading', { name: /Master Golongan/i })
@@ -276,17 +253,10 @@ test.describe('E2E: Authentication', () => {
     // 7. LOGOUT
     // =========================================
     test('Logout: klik Keluar → konfirmasi → redirect /login & cookie hilang', async ({ page }) => {
-        await page.goto('/login', { waitUntil: 'domcontentloaded' });
-        await waitForLoginPage(page);
-        await login(page);
-        await expect(page).toHaveURL(/\/(dashboard|change-password)/, {
-            timeout: TIMEOUT_HYDRATION
+        await loginAsAdmin(page);
+        await expect(page).toHaveURL(/\/dashboard/, {
+            timeout: TIMEOUT_HYDRATION,
         });
-
-        if (page.url().includes('/change-password')) {
-            test.skip();
-            return;
-        }
 
         await page.waitForTimeout(500);
 
@@ -299,7 +269,7 @@ test.describe('E2E: Authentication', () => {
         ).toBeVisible({ timeout: TIMEOUT_HYDRATION });
 
         const btnKonfirmasi = page.getByRole('button', {
-            name: /^(Ya|OK|Lanjut|Konfirmasi)/i
+            name: /^(Ya|OK|Lanjut|Konfirmasi)/i,
         });
         await expect(btnKonfirmasi).toBeVisible({ timeout: TIMEOUT_HYDRATION });
         await btnKonfirmasi.click();
@@ -312,17 +282,10 @@ test.describe('E2E: Authentication', () => {
     });
 
     test('Logout: klik Batal → tetap di dashboard', async ({ page }) => {
-        await page.goto('/login', { waitUntil: 'domcontentloaded' });
-        await waitForLoginPage(page);
-        await login(page);
-        await expect(page).toHaveURL(/\/(dashboard|change-password)/, {
-            timeout: TIMEOUT_HYDRATION
+        await loginAsAdmin(page);
+        await expect(page).toHaveURL(/\/dashboard/, {
+            timeout: TIMEOUT_HYDRATION,
         });
-
-        if (page.url().includes('/change-password')) {
-            test.skip();
-            return;
-        }
 
         await page.waitForTimeout(500);
 
@@ -331,7 +294,7 @@ test.describe('E2E: Authentication', () => {
             .click({ timeout: TIMEOUT_HYDRATION });
 
         await expect(page.getByText('Keluar dari Aplikasi')).toBeVisible({
-            timeout: TIMEOUT_HYDRATION
+            timeout: TIMEOUT_HYDRATION,
         });
 
         const btnBatal = page.getByRole('button', { name: /^Batal$/i });
@@ -349,17 +312,19 @@ test.describe('E2E: Authentication', () => {
     // 8. REFRESH PERSISTENCE
     // =========================================
     test('Session persist setelah refresh halaman', async ({ page }) => {
-        await page.goto('/login', { waitUntil: 'domcontentloaded' });
-        await waitForLoginPage(page);
-        await login(page);
-        await expect(page).toHaveURL(/\/(dashboard|change-password)/, {
-            timeout: TIMEOUT_HYDRATION
+        // ✅ loginAsAdmin JAMIN berakhir di /dashboard (bukan /change-password)
+        await loginAsAdmin(page);
+
+        await expect(page).toHaveURL(/\/dashboard/, {
+            timeout: TIMEOUT_HYDRATION,
         });
 
+        // Refresh
         await page.reload({ waitUntil: 'domcontentloaded' });
 
-        await expect(page).toHaveURL(/\/(dashboard|change-password)/, {
-            timeout: TIMEOUT_HYDRATION
+        // ✅ Tetap di /dashboard
+        await expect(page).toHaveURL(/\/dashboard/, {
+            timeout: TIMEOUT_HYDRATION,
         });
 
         const cookies = await page.context().cookies();
