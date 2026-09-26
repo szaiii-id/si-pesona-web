@@ -9,60 +9,40 @@ vi.mock('$app/environment', () => ({
     browser: true
 }));
 
-// Mock localStorage (happy-dom biasanya sudah sediakan, tapi kita kontrol penuh)
-const localStorageMock = (() => {
-    let store: Record<string, string> = {};
-    return {
-        getItem: vi.fn((key: string) => store[key] ?? null),
-        setItem: vi.fn((key: string, value: string) => {
-            store[key] = value;
-        }),
-        removeItem: vi.fn((key: string) => {
-            delete store[key];
-        }),
-        clear: vi.fn(() => {
-            store = {};
-        }),
-        _getStore: () => store
-    };
-})();
-
-vi.stubGlobal('localStorage', localStorageMock);
-
 // ==========================================
 // IMPORT SETELAH MOCK
 // ==========================================
-// Karena authStore.ts membaca localStorage di module load,
-// kita perlu import setelah mock terpasang.
 import {
     user,
-    token,
     isAuthenticated,
+    mustChangePassword,
+    isRestored,
     authStore,
-    login,
-    logout,
-    getToken
+    setUser,
+    clear,
+    markPasswordChanged
 } from './authStore';
 
-const STORAGE_KEY_TOKEN = 'si_pesona_token';
-const STORAGE_KEY_USER = 'si_pesona_user';
-
-// Helper: user dummy
+// Helper: user dummy (sesuai tipe User di $lib/types/auth)
 const dummyUser = {
     id: 1,
+    pegawai_id: 1,
     nip: 'admin',
+    nama: 'Admin',
     role: 'admin',
-    is_active: true
+    is_active: true,
+    must_change_password: false
+};
+
+const dummyUserMustChangePassword = {
+    ...dummyUser,
+    must_change_password: true
 };
 
 describe('Auth Store Unit Tests', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
-        localStorageMock.clear();
-        // Reset store ke state awal (logout)
-        logout();
-        // Clear lagi untuk bersihkan efek logout
-        vi.clearAllMocks();
+        // Reset store ke state awal (clear)
+        clear();
     });
 
     afterEach(() => {
@@ -72,152 +52,147 @@ describe('Auth Store Unit Tests', () => {
     // =========================================
     // 1. INITIAL STATE
     // =========================================
-    it('initial state: belum login (semua kosong)', () => {
+    it('initial state: belum login (user null, isRestored true setelah clear)', () => {
         expect(get(user)).toBeNull();
-        expect(get(token)).toBeNull();
         expect(get(isAuthenticated)).toBe(false);
+        expect(get(mustChangePassword)).toBe(false);
     });
 
     it('initial state: authStore.subscribe juga bekerja', () => {
         const state = get(authStore);
         expect(state.user).toBeNull();
-        expect(state.token).toBeNull();
-        expect(state.isAuthenticated).toBe(false);
+        expect(state.isRestored).toBe(true);
     });
 
     // =========================================
-    // 2. LOGIN — STATE
+    // 2. SET USER — STATE
     // =========================================
-    it('login: harus update state user, token, isAuthenticated', () => {
-        login('test-token-abc', dummyUser);
+    it('setUser: harus update state user & isAuthenticated', () => {
+        setUser(dummyUser);
 
-        expect(get(token)).toBe('test-token-abc');
         expect(get(user)).toEqual(dummyUser);
         expect(get(isAuthenticated)).toBe(true);
+        expect(get(isRestored)).toBe(true);
+    });
+
+    it('setUser: mustChangePassword harus sesuai field user', () => {
+        setUser(dummyUser);
+        expect(get(mustChangePassword)).toBe(false);
+
+        setUser(dummyUserMustChangePassword);
+        expect(get(mustChangePassword)).toBe(true);
     });
 
     // =========================================
-    // 3. LOGIN — LOCALSTORAGE
+    // 3. CLEAR — STATE
     // =========================================
-    it('login: harus simpan token & user ke localStorage', () => {
-        login('test-token-abc', dummyUser);
-
-        expect(localStorageMock.setItem).toHaveBeenCalledWith(
-            STORAGE_KEY_TOKEN,
-            'test-token-abc'
-        );
-        expect(localStorageMock.setItem).toHaveBeenCalledWith(
-            STORAGE_KEY_USER,
-            JSON.stringify(dummyUser)
-        );
-        expect(localStorageMock.setItem).toHaveBeenCalledTimes(2);
-    });
-
-    it('login: token yang disimpan bisa dibaca lagi via getToken()', () => {
-        login('my-token', dummyUser);
-
-        expect(getToken()).toBe('my-token');
-        expect(localStorageMock.getItem).toHaveBeenCalledWith(STORAGE_KEY_TOKEN);
-    });
-
-    // =========================================
-    // 4. LOGOUT — STATE
-    // =========================================
-    it('logout: harus reset state jadi kosong', () => {
-        login('test-token', dummyUser);
+    it('clear: harus reset state jadi kosong', () => {
+        setUser(dummyUser);
         expect(get(isAuthenticated)).toBe(true);
 
-        logout();
+        clear();
 
-        expect(get(token)).toBeNull();
         expect(get(user)).toBeNull();
         expect(get(isAuthenticated)).toBe(false);
+        expect(get(mustChangePassword)).toBe(false);
+    });
+
+    it('clear: isRestored tetap true setelah clear', () => {
+        setUser(dummyUser);
+        clear();
+
+        expect(get(isRestored)).toBe(true);
     });
 
     // =========================================
-    // 5. LOGOUT — LOCALSTORAGE
+    // 4. MARK PASSWORD CHANGED
     // =========================================
-    it('logout: harus hapus token & user dari localStorage', () => {
-        login('test-token', dummyUser);
-        vi.clearAllMocks(); // clear spy dari login
+    it('markPasswordChanged: harus set must_change_password = false', () => {
+        setUser(dummyUserMustChangePassword);
+        expect(get(mustChangePassword)).toBe(true);
 
-        logout();
+        markPasswordChanged();
 
-        expect(localStorageMock.removeItem).toHaveBeenCalledWith(STORAGE_KEY_TOKEN);
-        expect(localStorageMock.removeItem).toHaveBeenCalledWith(STORAGE_KEY_USER);
-        expect(localStorageMock.removeItem).toHaveBeenCalledTimes(2);
+        expect(get(mustChangePassword)).toBe(false);
+        // Field lain tetap
+        expect(get(user)?.nip).toBe('admin');
+        expect(get(user)?.role).toBe('admin');
     });
 
-    it('logout: getToken() harus return null', () => {
-        login('test-token', dummyUser);
+    it('markPasswordChanged: harus no-op jika user null', () => {
+        clear();
+        expect(get(user)).toBeNull();
 
-        logout();
+        // Tidak boleh throw
+        expect(() => markPasswordChanged()).not.toThrow();
+        expect(get(user)).toBeNull();
+    });
 
-        expect(getToken()).toBeNull();
+    it('markPasswordChanged: idempotent (panggil 2x)', () => {
+        setUser(dummyUserMustChangePassword);
+
+        markPasswordChanged();
+        markPasswordChanged();
+
+        expect(get(mustChangePassword)).toBe(false);
     });
 
     // =========================================
-    // 6. GET TOKEN
+    // 5. MULTIPLE SET USER
     // =========================================
-    it('getToken: harus return null jika belum login', () => {
-        expect(getToken()).toBeNull();
-    });
+    it('setUser berkali-kali: harus overwrite state sebelumnya', () => {
+        const user2 = {
+            id: 2,
+            pegawai_id: 2,
+            nip: 'user2',
+            nama: 'User 2',
+            role: 'pegawai' as const,
+            is_active: true,
+            must_change_password: false
+        };
 
-    it('getToken: harus return token setelah login', () => {
-        login('abc-123', dummyUser);
-        expect(getToken()).toBe('abc-123');
-    });
+        setUser(dummyUser);
+        setUser(user2);
 
-    // =========================================
-    // 7. MULTIPLE LOGIN
-    // =========================================
-    it('login berkali-kali: harus overwrite state sebelumnya', () => {
-        const user2 = { id: 2, nip: 'user2', role: 'pegawai', is_active: true };
-
-        login('token-1', dummyUser);
-        login('token-2', user2);
-
-        expect(get(token)).toBe('token-2');
         expect(get(user)).toEqual(user2);
         expect(get(isAuthenticated)).toBe(true);
     });
 
     // =========================================
-    // 8. SUBSCRIBE REACTIVITY
+    // 6. SUBSCRIBE REACTIVITY
     // =========================================
-    it('subscribe: harus ter-trigger saat login', () => {
+    it('subscribe: harus ter-trigger saat setUser', () => {
         const states: any[] = [];
         const unsubscribe = authStore.subscribe((s) => states.push(s));
 
-        login('token-x', dummyUser);
+        setUser(dummyUser);
 
-        // Minimal: initial state + state setelah login
+        // Minimal: initial state + state setelah setUser
         expect(states.length).toBeGreaterThanOrEqual(2);
-        expect(states[states.length - 1].isAuthenticated).toBe(true);
-        expect(states[states.length - 1].token).toBe('token-x');
+        expect(states[states.length - 1].user).toEqual(dummyUser);
+        expect(states[states.length - 1].isRestored).toBe(true);
 
         unsubscribe();
     });
 
-    it('subscribe: harus ter-trigger saat logout', () => {
-        login('token-x', dummyUser);
+    it('subscribe: harus ter-trigger saat clear', () => {
+        setUser(dummyUser);
 
         const states: any[] = [];
         const unsubscribe = authStore.subscribe((s) => states.push(s));
 
-        logout();
+        clear();
 
-        expect(states[states.length - 1].isAuthenticated).toBe(false);
-        expect(states[states.length - 1].token).toBeNull();
+        expect(states[states.length - 1].user).toBeNull();
 
         unsubscribe();
     });
 
     // =========================================
-    // 9. DERIVED STORES SYNC
+    // 7. DERIVED STORES SYNC
     // =========================================
     it('derived user: harus sinkron dengan authStore', () => {
-        login('token-a', dummyUser);
+        setUser(dummyUser);
 
         let currentUser: any;
         const unsubscribe = user.subscribe((u) => { currentUser = u; });
@@ -226,18 +201,8 @@ describe('Auth Store Unit Tests', () => {
         unsubscribe();
     });
 
-    it('derived token: harus sinkron dengan authStore', () => {
-        login('token-b', dummyUser);
-
-        let currentToken: string | null = null;
-        const unsubscribe = token.subscribe((t) => { currentToken = t; });
-
-        expect(currentToken).toBe('token-b');
-        unsubscribe();
-    });
-
     it('derived isAuthenticated: harus sinkron dengan authStore', () => {
-        login('token-c', dummyUser);
+        setUser(dummyUser);
 
         let currentAuth: boolean | undefined;
         const unsubscribe = isAuthenticated.subscribe((a) => { currentAuth = a; });
@@ -246,90 +211,85 @@ describe('Auth Store Unit Tests', () => {
         unsubscribe();
     });
 
+    it('derived mustChangePassword: harus sinkron dengan authStore', () => {
+        setUser(dummyUserMustChangePassword);
+
+        let current: boolean | undefined;
+        const unsubscribe = mustChangePassword.subscribe((m) => { current = m; });
+
+        expect(current).toBe(true);
+        unsubscribe();
+    });
+
+    it('derived isRestored: harus sinkron dengan authStore', () => {
+        let current: boolean | undefined;
+        const unsubscribe = isRestored.subscribe((r) => { current = r; });
+
+        expect(current).toBe(true);
+        unsubscribe();
+    });
+
     // =========================================
-    // 10. STATE TRANSITIONS
+    // 8. STATE TRANSITIONS
     // =========================================
-    it('state transition: null → login → logout → login lagi', () => {
-        // Awal: belum login
+    it('state transition: clear → setUser → clear → setUser lagi', () => {
+        // Awal: kosong
         expect(get(isAuthenticated)).toBe(false);
 
-        // Login
-        login('token-1', dummyUser);
+        // setUser
+        setUser(dummyUser);
         expect(get(isAuthenticated)).toBe(true);
-        expect(getToken()).toBe('token-1');
+        expect(get(user)?.nip).toBe('admin');
 
-        // Logout
-        logout();
+        // clear
+        clear();
         expect(get(isAuthenticated)).toBe(false);
-        expect(getToken()).toBeNull();
+        expect(get(user)).toBeNull();
 
-        // Login lagi
-        login('token-2', dummyUser);
+        // setUser lagi
+        const user2 = { ...dummyUser, id: 99, nip: 'user2' };
+        setUser(user2);
         expect(get(isAuthenticated)).toBe(true);
-        expect(getToken()).toBe('token-2');
+        expect(get(user)?.nip).toBe('user2');
     });
 
     // =========================================
-    // 11. LOCALSTORAGE PERSISTENCE
+    // 9. EDGE CASES
     // =========================================
-    it('login: token di localStorage bisa diambil kembali', () => {
-        login('persist-token', dummyUser);
-
-        // Simulasi getToken langsung dari localStorage
-        const stored = localStorageMock.getItem(STORAGE_KEY_TOKEN);
-        expect(stored).toBe('persist-token');
-    });
-
-    it('login: user di localStorage tersimpan sebagai JSON', () => {
-        login('token', dummyUser);
-
-        const stored = localStorageMock.getItem(STORAGE_KEY_USER);
-        expect(stored).toBeTruthy();
-
-        const parsed = JSON.parse(stored!);
-        expect(parsed).toEqual(dummyUser);
-    });
-
-    it('logout: semua data di localStorage bersih', () => {
-        login('token', dummyUser);
-        logout();
-
-        expect(localStorageMock.getItem(STORAGE_KEY_TOKEN)).toBeNull();
-        expect(localStorageMock.getItem(STORAGE_KEY_USER)).toBeNull();
-    });
-
-    // =========================================
-    // 12. EDGE CASE
-    // =========================================
-    it('login: harus bisa handle user dengan field lengkap', () => {
+    it('setUser: harus bisa handle user dengan field lengkap', () => {
         const fullUser = {
             id: 99,
+            pegawai_id: 42,
             nip: '199001012015011001',
-            role: 'pimpinan',
-            is_active: true
+            nama: 'Budi Santoso',
+            role: 'pimpinan' as const,
+            is_active: true,
+            must_change_password: true
         };
 
-        login('full-token', fullUser);
+        setUser(fullUser);
 
         expect(get(user)).toEqual(fullUser);
         expect(get(user)?.role).toBe('pimpinan');
+        expect(get(mustChangePassword)).toBe(true);
     });
 
-    it('login: dengan token panjang tetap bekerja', () => {
-        const longToken = 'a'.repeat(500);
-        login(longToken, dummyUser);
+    it('clear: bisa dipanggil tanpa setUser sebelumnya (idempotent)', () => {
+        expect(() => clear()).not.toThrow();
+        expect(get(isAuthenticated)).toBe(false);
 
-        expect(getToken()).toBe(longToken);
-        expect(getToken()?.length).toBe(500);
+        // Clear lagi — tetap aman
+        expect(() => clear()).not.toThrow();
+        expect(get(isAuthenticated)).toBe(false);
     });
 
-    it('logout: bisa dipanggil tanpa login sebelumnya (idempotent)', () => {
-        // Awal belum login
-        expect(() => logout()).not.toThrow();
-        expect(get(isAuthenticated)).toBe(false);
+    it('setUser: dengan user harus_change_password=true → mustChangePassword true', () => {
+        setUser(dummyUserMustChangePassword);
+        expect(get(mustChangePassword)).toBe(true);
+    });
 
-        // Logout lagi — tetap aman
-        expect(() => logout()).not.toThrow();
-        expect(get(isAuthenticated)).toBe(false);
+    it('setUser: dengan user must_change_password=false → mustChangePassword false', () => {
+        setUser(dummyUser);
+        expect(get(mustChangePassword)).toBe(false);
     });
 });

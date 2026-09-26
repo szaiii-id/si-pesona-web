@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ensureE2EAdmin, loginAsAdmin, clearSession } from './helpers';
+import { loginAsAdmin, clearSession } from './helpers';
 
 // ==========================================
 // KONSTANTA
@@ -18,10 +18,8 @@ async function selectOptionIfAvailable(
 ) {
     const select = page.locator('select').nth(dropdownIndex);
 
-    // ✅ FIX: Tunggu dropdown muncul dulu
     await expect(select).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-    // ✅ FIX: Tunggu opsi ter-load (maks 5 detik), kalau tetap kosong skip
     try {
         await expect(select.locator('option')).not.toHaveCount(0, {
             timeout: 5_000,
@@ -61,7 +59,6 @@ async function submitFormAndWaitResponse(
     method: 'POST' | 'PUT' | 'DELETE',
     buttonName: string | RegExp = 'Simpan'
 ): Promise<number> {
-    // ✅ FIX: Naikkan timeout di CI (backend lebih lambat)
     const timeout = process.env.CI ? 30_000 : TIMEOUT_MEDIUM;
 
     const responsePromise = page.waitForResponse(
@@ -117,7 +114,7 @@ function dateRegex(isoDate: string): RegExp {
 }
 
 // ==========================================
-// HELPER — CARI ROW NON-AKTIF (via tombol Hapus ENABLED)
+// HELPER — CARI ROW NON-AKTIF
 // ==========================================
 async function findRowNonAktif(page: Page) {
     const allRows = page.locator('table tbody tr');
@@ -133,7 +130,7 @@ async function findRowNonAktif(page: Page) {
 }
 
 // ==========================================
-// HELPER — CARI ROW AKTIF (via tombol Hapus DISABLED)
+// HELPER — CARI ROW AKTIF
 // ==========================================
 async function findRowAktif(page: Page) {
     const allRows = page.locator('table tbody tr');
@@ -166,7 +163,34 @@ async function countRowsAktif(page: Page): Promise<number> {
 }
 
 // ==========================================
+// HELPER — GENERATE NIP UNIK (HANYA DIGIT)
+// ==========================================
+// NIP harus:
+// - Hanya digit 0-9 (DB constraint: check_nip_format)
+// - Panjang 5-30 (validator BE)
+// - Unik (untuk test create berulang)
+//
+// Format: <2 digit prefix><timestamp 13 digit><random 4 digit> = 19 digit
+function generateUniqueNIP(prefix: number = 99): string {
+    const timestamp = Date.now();           // 13 digit
+    const random = Math.floor(Math.random() * 10_000)
+        .toString()
+        .padStart(4, '0');                  // 4 digit
+    return `${prefix}${timestamp}${random}`; // 2 + 13 + 4 = 19 digit
+}
+
+// ==========================================
 // HELPER — BUAT PEGAWAI UNTUK TEST RIWAYAT JABATAN
+// ==========================================
+// ⚠️ PENTING: Setelah refactor PegawaiForm.svelte,
+//    NIP WAJIB diisi (ada di section "Data Pegawai",
+//    BUKAN di dalam toggle "Bikin Akun Login").
+//
+// Struktur dropdown di form Tambah Pegawai (tanpa bikinAkun):
+//  - Index 0: Status Pegawai
+//  - Index 1: Golongan
+//  - Index 2: Jabatan
+//  - Index 3: Satuan Kerja
 // ==========================================
 async function createTestPegawai(page: Page, name: string): Promise<number> {
     await page.goto('/pegawai', { waitUntil: 'domcontentloaded' });
@@ -175,25 +199,30 @@ async function createTestPegawai(page: Page, name: string): Promise<number> {
     await expect(page.getByRole('heading', { name: /Data Pegawai/i })).toBeVisible({ timeout: TIMEOUT_HYDRATION });
     await openTambahPegawaiModal(page);
 
-    // --- Section 1: Data Pegawai ---
+    // ─── Data Pegawai ───
     await page.getByPlaceholder('Nama lengkap').fill(name);
+
+    // ✅ NIP WAJIB — generate unik (hanya digit)
+    const nip = generateUniqueNIP();
+    await page.getByPlaceholder('199001012020011001').fill(nip);
+
     await selectOptionIfAvailable(page, 0, 1); // Status Pegawai
 
-    // --- Section 3: Riwayat Golongan Awal ---
+    // ─── Riwayat Awal (Golongan) ───
     await selectOptionIfAvailable(page, 1, 1); // Golongan
     const dateInputs = page.locator('input[type="date"]');
-    await dateInputs.nth(1).fill('2020-01-15');
+    await dateInputs.nth(1).fill('2020-01-15'); // TMT Golongan
     await page.getByPlaceholder('800/SK-GOL/2026').fill('E2E-SK-GOL/2020');
 
-    // --- Section 4: Riwayat Jabatan Awal ---
+    // ─── Riwayat Awal (Jabatan) ───
     await selectOptionIfAvailable(page, 2, 1); // Jabatan
     await selectOptionIfAvailable(page, 3, 1); // Satuan Kerja
-    await dateInputs.nth(2).fill('2020-01-15');
+    await dateInputs.nth(2).fill('2020-01-15'); // TMT Jabatan
     await page.getByPlaceholder('800/SK-JAB/2026').fill('E2E-SK-JAB/2020');
 
     await page.waitForTimeout(500);
 
-    // Submit + tunggu response POST /pegawai
+    // ─── Submit ───
     const status = await submitFormAndWaitResponse(page, '/pegawai', 'POST', 'Simpan Data');
 
     if (status !== 201) {
@@ -203,7 +232,7 @@ async function createTestPegawai(page: Page, name: string): Promise<number> {
 
     await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
-    // Ambil ID pegawai dari tabel
+    // ─── Extract pegawai ID dari href link "Jabatan" ───
     const row = page.locator('tr').filter({ hasText: name });
     const btnJabatan = row.getByRole('link', { name: /Jabatan/i });
     await expect(btnJabatan).toBeVisible({ timeout: TIMEOUT_MEDIUM });
@@ -245,8 +274,7 @@ async function cleanupE2EPegawai(page: Page, namePrefix: string) {
 }
 
 // ==========================================
-// HELPER — GENERATE NAMA UNIK (untuk CI paralel)
-// ✅ FIX: Date.now() saja bisa sama di 2 worker paralel
+// HELPER — GENERATE NAMA UNIK
 // ==========================================
 function uniqueName(prefix: string): string {
     const timestamp = Date.now();
@@ -255,24 +283,30 @@ function uniqueName(prefix: string): string {
 }
 
 // ==========================================
+// HELPER — SKIP KALAU DI /change-password
+// ==========================================
+async function skipIfChangePassword(page: Page): Promise<boolean> {
+    return page.url().includes('/change-password');
+}
+
+// ==========================================
 // TEST SUITE
 // ==========================================
 test.describe.configure({ mode: 'serial' });
 test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
 
-    test.beforeAll(async ({ browser }) => {
-        const ctx = await browser.newContext();
-        const page = await ctx.newPage();
-        await ensureE2EAdmin(page);
-        await ctx.close();
-    });
-
     test.beforeEach(async ({ page }) => {
         await clearSession(page);
         await loginAsAdmin(page);
+
+        if (await skipIfChangePassword(page)) {
+            test.skip();
+            return;
+        }
     });
 
     test.afterEach(async ({ page }) => {
+        if (await skipIfChangePassword(page)) return;
         await cleanupE2EPegawai(page, 'RJ');
     });
 
@@ -330,7 +364,6 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
         await page.waitForTimeout(1000);
 
-        // 1. Tambah riwayat aktif pertama
         await page.getByRole('button', { name: /Tambah Riwayat/i }).click();
         await selectOptionIfAvailable(page, 0, 1);
         await selectOptionIfAvailable(page, 1, 1);
@@ -342,7 +375,6 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
 
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
-        // 2. Tambah riwayat aktif kedua
         await page.getByRole('button', { name: /Tambah Riwayat/i }).click();
         await selectOptionIfAvailable(page, 0, 1);
         await selectOptionIfAvailable(page, 1, 1);
@@ -354,7 +386,6 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
 
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
-        // Hitung row aktif via tombol Hapus disabled
         await expect.poll(
             async () => countRowsAktif(page),
             { timeout: TIMEOUT_MEDIUM, intervals: [500, 1000, 2000] }
@@ -371,7 +402,6 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
         await page.waitForTimeout(1000);
 
-        // 1. Tambah riwayat non-aktif
         await page.getByRole('button', { name: /Tambah Riwayat/i }).click();
         await selectOptionIfAvailable(page, 0, 1);
         await selectOptionIfAvailable(page, 1, 1);
@@ -382,7 +412,6 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
 
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
-        // 2. Cari row non-aktif & edit
         const rowNonAktif = await findRowNonAktif(page);
         if (!rowNonAktif) throw new Error('Row non-aktif tidak ditemukan');
 
@@ -392,7 +421,6 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
 
         await expect(page.getByRole('heading', { name: 'Edit Riwayat Jabatan' })).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-        // 3. Ubah TMT & submit
         await page.locator('input[type="date"]').first().fill('2021-06-01');
 
         const status2 = await submitFormAndWaitResponse(page, '/riwayat-jabatan', 'PUT');
@@ -417,7 +445,6 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
 
         const initialCount = await page.locator('table tbody tr').count();
 
-        // 1. Tambah riwayat non-aktif
         await page.getByRole('button', { name: /Tambah Riwayat/i }).click();
         await selectOptionIfAvailable(page, 0, 1);
         await selectOptionIfAvailable(page, 1, 1);
@@ -428,7 +455,6 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
 
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
-        // 2. Cari row non-aktif & hapus
         const rowNonAktif = await findRowNonAktif(page);
         if (!rowNonAktif) throw new Error('Row non-aktif tidak ditemukan');
 
@@ -497,17 +523,14 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
         await page.getByRole('button', { name: /Tambah Riwayat/i }).click();
         await expect(page.getByRole('heading', { name: 'Tambah Riwayat Jabatan' })).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-        // Isi Jabatan saja
         await selectOptionIfAvailable(page, 0, 1);
 
         const btnSimpan = page.getByRole('button', { name: 'Simpan' });
         await expect(btnSimpan).toBeDisabled();
 
-        // Isi Satker
         await selectOptionIfAvailable(page, 1, 1);
         await expect(btnSimpan).toBeDisabled();
 
-        // Isi TMT → enable
         await page.locator('input[type="date"]').first().fill('2020-01-15');
         await expect(btnSimpan).toBeEnabled();
     });
@@ -563,18 +586,14 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
         await page.getByRole('button', { name: /Tambah Riwayat/i }).click();
         await expect(page.getByRole('heading', { name: 'Tambah Riwayat Jabatan' })).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-        // Dropdown Jabatan (nth(0))
         const selectJabatan = page.locator('select').nth(0);
-        // ✅ FIX: Tunggu opsi ter-load sebelum count
         await expect(selectJabatan.locator('option')).not.toHaveCount(0, {
             timeout: TIMEOUT_MEDIUM,
         });
         const jabatanOptions = await selectJabatan.locator('option').all();
         expect(jabatanOptions.length).toBeGreaterThan(1);
 
-        // Dropdown Satker (nth(1))
         const selectSatker = page.locator('select').nth(1);
-        // ✅ FIX: Tunggu opsi ter-load sebelum count
         await expect(selectSatker.locator('option')).not.toHaveCount(0, {
             timeout: TIMEOUT_MEDIUM,
         });

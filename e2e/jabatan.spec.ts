@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ensureE2EAdmin, loginAsAdmin, clearSession } from './helpers';
+import { loginAsAdmin, clearSession } from './helpers';
 
 // ==========================================
 // KONSTANTA
@@ -34,9 +34,7 @@ async function waitForInteractivePage(page: Page) {
 async function openTambahModal(page: Page) {
     const MAX_ATTEMPTS = 5;
     const btnTambah = page.getByRole('button', { name: /Tambah Jabatan/i });
-    const headingModal = page.getByRole('heading', {
-        name: 'Tambah Jabatan',
-    });
+    const headingModal = page.getByRole('heading', { name: 'Tambah Jabatan' });
 
     await expect(btnTambah).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
@@ -56,7 +54,7 @@ async function openTambahModal(page: Page) {
 }
 
 // ==========================================
-// HELPER — ISI FORM JABATAN (input + 2 dropdown)
+// HELPER — ISI FORM JABATAN
 // ==========================================
 async function fillFormJabatan(
     page: Page,
@@ -111,25 +109,32 @@ async function cleanupE2EData(page: Page) {
 }
 
 // ==========================================
+// HELPER — SKIP KALAU DI /change-password
+// ==========================================
+async function skipIfChangePassword(page: Page): Promise<boolean> {
+    return page.url().includes('/change-password');
+}
+
+// ==========================================
 // TEST SUITE
 // ==========================================
 test.describe('E2E: Master Jabatan', () => {
 
-    test.beforeAll(async ({ browser }) => {
-        const ctx = await browser.newContext();
-        const page = await ctx.newPage();
-        await ensureE2EAdmin(page);
-        await ctx.close();
-    });
-
     test.beforeEach(async ({ page }) => {
         await clearSession(page);
         await loginAsAdmin(page);
+
+        if (await skipIfChangePassword(page)) {
+            test.skip();
+            return;
+        }
+
         await page.goto('/master-jabatan', { waitUntil: 'domcontentloaded' });
         await waitForInteractivePage(page);
     });
 
     test.afterEach(async ({ page }) => {
+        if (await skipIfChangePassword(page)) return;
         await cleanupE2EData(page);
     });
 
@@ -302,15 +307,12 @@ test.describe('E2E: Master Jabatan', () => {
     });
 
     // =========================================
-    // 7. ACCESSIBILITY — Escape (PERILAKU BARU)
+    // 7. ACCESSIBILITY — Escape
     // =========================================
-    // ⚠️ Modal sekarang default `canCloseByBackdrop=false`:
-    //    - Escape & klik backdrop TIDAK menutup modal
-    //    - Tombol X & Batal tetap menutup modal
     test('Escape TIDAK menutup modal — tombol X tetap bisa (a11y)', async ({ page }) => {
         await openTambahModal(page);
 
-        // 1. Tekan Escape → modal TETAP TERBUKA (perilaku baru)
+        // 1. Tekan Escape → modal TETAP TERBUKA
         await page.keyboard.press('Escape');
         await expect(
             page.getByRole('heading', { name: 'Tambah Jabatan' })

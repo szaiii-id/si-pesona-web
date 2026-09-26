@@ -14,6 +14,19 @@ vi.mock('../api/client', () => ({
     }
 }));
 
+// ==========================================
+// FIXTURE — User Response
+// ==========================================
+const dummyUser = {
+    id: 1,
+    pegawai_id: 1,
+    nip: 'admin',
+    nama: 'Admin',
+    role: 'admin' as const,
+    is_active: true,
+    must_change_password: false
+};
+
 describe('Auth Service Unit Tests', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -28,29 +41,34 @@ describe('Auth Service Unit Tests', () => {
     // =========================================
     // 1. LOGIN
     // =========================================
+    // LoginResponse baru: HANYA `user` — token di cookie httpOnly (BE set via Set-Cookie).
+    // =========================================
     it('login: harus memanggil apiClient.post dengan endpoint /auth/login dan payload', async () => {
         const payload = { nip: 'admin', password: 'admin12345' };
-        const mockResponse = {
-            token: 'eyJhbGci...',
-            user: { id: 1, nip: 'admin', role: 'admin', is_active: true }
-        };
+        const mockResponse = { user: dummyUser };
+
         vi.mocked(apiClient.post).mockResolvedValueOnce(mockResponse);
 
         const result = await authService.login(payload);
 
-        // [Interaction] Pastikan endpoint & payload benar
         expect(apiClient.post).toHaveBeenCalledTimes(1);
         expect(apiClient.post).toHaveBeenCalledWith('/auth/login', payload);
-
-        // [Happy Path] Pastikan response diteruskan ke pemanggil
         expect(result).toEqual(mockResponse);
     });
 
+    it('login: response TIDAK mengandung token (token di cookie httpOnly)', async () => {
+        const payload = { nip: 'admin', password: 'admin12345' };
+        vi.mocked(apiClient.post).mockResolvedValueOnce({ user: dummyUser });
+
+        const result = await authService.login(payload);
+
+        // Response hanya punya `user`, bukan `token`
+        expect(result).toHaveProperty('user');
+        expect(result).not.toHaveProperty('token');
+    });
+
     it('login: harus TIDAK memanggil method lain', async () => {
-        vi.mocked(apiClient.post).mockResolvedValueOnce({
-            token: 'x',
-            user: { id: 1, nip: 'admin', role: 'admin', is_active: true }
-        });
+        vi.mocked(apiClient.post).mockResolvedValueOnce({ user: dummyUser });
 
         await authService.login({ nip: 'admin', password: 'admin12345' });
 
@@ -82,7 +100,7 @@ describe('Auth Service Unit Tests', () => {
 
     it('login: harus mengirim payload lengkap (nip + password)', async () => {
         const payload = { nip: '199001012015011001', password: 'rahasia123' };
-        vi.mocked(apiClient.post).mockResolvedValueOnce({} as any);
+        vi.mocked(apiClient.post).mockResolvedValueOnce({ user: dummyUser });
 
         await authService.login(payload);
 
@@ -93,64 +111,94 @@ describe('Auth Service Unit Tests', () => {
     });
 
     // =========================================
-    // 2. REGISTER
+    // 2. LOGOUT
     // =========================================
-    it('register: harus memanggil apiClient.post dengan endpoint /auth/register', async () => {
-        const payload = { nip: 'user1', password: 'user12345', role: 'pegawai' };
-        const mockResponse = {
-            id: 1,
-            nip: 'user1',
-            role: 'pegawai',
-            is_active: true
-        };
-        vi.mocked(apiClient.post).mockResolvedValueOnce(mockResponse);
+    it('logout: harus memanggil apiClient.post dengan endpoint /auth/logout', async () => {
+        vi.mocked(apiClient.post).mockResolvedValueOnce(undefined);
 
-        const result = await authService.register(payload);
+        await authService.logout();
 
         expect(apiClient.post).toHaveBeenCalledTimes(1);
-        expect(apiClient.post).toHaveBeenCalledWith('/auth/register', payload);
-        expect(result).toEqual(mockResponse);
+        expect(apiClient.post).toHaveBeenCalledWith('/auth/logout');
     });
 
-    it('register: harus bekerja tanpa field role (optional)', async () => {
-        const payload = { nip: 'user2', password: 'user12345' };
-        vi.mocked(apiClient.post).mockResolvedValueOnce({
-            id: 2, nip: 'user2', role: 'pegawai', is_active: true
+    it('logout: harus meneruskan error dari backend (Negative Path)', async () => {
+        const mockError = new Error('Sesi sudah berakhir');
+        vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
+
+        await expect(authService.logout()).rejects.toThrow('Sesi sudah berakhir');
+    });
+
+    // =========================================
+    // 3. ME
+    // =========================================
+    it('me: harus memanggil apiClient.get dengan endpoint /auth/me', async () => {
+        vi.mocked(apiClient.get).mockResolvedValueOnce(dummyUser);
+
+        const result = await authService.me();
+
+        expect(apiClient.get).toHaveBeenCalledTimes(1);
+        expect(apiClient.get).toHaveBeenCalledWith('/auth/me', {
+            customFetch: undefined
         });
-
-        await authService.register(payload);
-
-        expect(apiClient.post).toHaveBeenCalledWith('/auth/register', payload);
+        expect(result).toEqual(dummyUser);
     });
 
-    it('register: harus meneruskan error duplicate (Negative Path)', async () => {
-        const mockError = new Error('data sudah terdaftar, silakan gunakan nama lain');
-        vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
+    it('me: harus meneruskan customFetch ke apiClient', async () => {
+        vi.mocked(apiClient.get).mockResolvedValueOnce(dummyUser);
 
-        await expect(
-            authService.register({ nip: 'admin', password: 'admin12345' })
-        ).rejects.toThrow('sudah terdaftar');
+        const dummyFetch = vi.fn();
+        await authService.me(dummyFetch);
 
-        expect(apiClient.post).toHaveBeenCalledTimes(1);
+        expect(apiClient.get).toHaveBeenCalledWith('/auth/me', {
+            customFetch: dummyFetch
+        });
     });
 
-    it('register: harus meneruskan error validasi (Negative Path)', async () => {
-        const mockError = new Error('Validasi gagal');
-        vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
+    it('me: harus meneruskan error 401 (Negative Path)', async () => {
+        const mockError = new Error('Sesi berakhir, silakan login ulang');
+        vi.mocked(apiClient.get).mockRejectedValueOnce(mockError);
 
-        await expect(
-            authService.register({ nip: 'ab', password: '123' })
-        ).rejects.toThrow('Validasi gagal');
+        await expect(authService.me()).rejects.toThrow('Sesi berakhir');
     });
 
     // =========================================
-    // 3. GET ALL — Search + Pagination
+    // 4. CHANGE PASSWORD
+    // =========================================
+    it('changePassword: harus memanggil apiClient.post dengan endpoint /auth/change-password', async () => {
+        const payload = {
+            old_password: 'rahasia123',
+            new_password: 'rahasia456'
+        };
+        vi.mocked(apiClient.post).mockResolvedValueOnce(undefined);
+
+        await authService.changePassword(payload);
+
+        expect(apiClient.post).toHaveBeenCalledTimes(1);
+        expect(apiClient.post).toHaveBeenCalledWith(
+            '/auth/change-password',
+            payload
+        );
+    });
+
+    it('changePassword: harus meneruskan error validasi (Negative Path)', async () => {
+        const mockError = new Error('Password lama tidak sesuai');
+        vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
+
+        await expect(
+            authService.changePassword({
+                old_password: 'salah',
+                new_password: 'rahasia456'
+            })
+        ).rejects.toThrow('Password lama tidak sesuai');
+    });
+
+    // =========================================
+    // 5. GET ALL — Search + Pagination
     // =========================================
     it('getAll: harus memanggil apiClient.get dengan default parameter', async () => {
         const mockResponse = {
-            data: [
-                { id: 1, nip: 'admin', role: 'admin', is_active: true }
-            ],
+            data: [dummyUser],
             pagination: { page: 1, limit: 10, total: 1, total_pages: 1 }
         };
         vi.mocked(apiClient.get).mockResolvedValueOnce(mockResponse);

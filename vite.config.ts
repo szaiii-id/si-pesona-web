@@ -20,6 +20,17 @@ export default defineConfig({
             })
         })
     ],
+
+    server: {
+        proxy: {
+            '/api': {
+                target: 'http://sipesona:8080',
+                changeOrigin: true,
+                secure: false
+            }
+        }
+    },
+
     test: {
         expect: { requireAssertions: true },
         coverage: {
@@ -37,7 +48,7 @@ export default defineConfig({
                 extends: './vite.config.ts',
                 test: {
                     name: 'logic',
-                    environment: 'jsdom', // ← DIUBAH dari 'node' ke 'jsdom'
+                    environment: 'jsdom',
                     include: [
                         'src/lib/api/**/*.test.ts',
                         'src/lib/services/**/*.test.ts',

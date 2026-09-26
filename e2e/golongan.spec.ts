@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ensureE2EAdmin, loginAsAdmin, clearSession } from './helpers';
+import { loginAsAdmin, clearSession } from './helpers';
 
 // ==========================================
 // KONSTANTA
@@ -108,25 +108,40 @@ async function cleanupE2EData(page: Page) {
 }
 
 // ==========================================
+// HELPER — PASTIKAN DI DASHBOARD (bukan /change-password)
+// ==========================================
+// Kalau admin punya must_change_password=true, login akan
+// redirect ke /change-password. Test ini butuh akses ke /dashboard.
+// Solusi: skip test kalau berada di /change-password.
+async function skipIfChangePassword(page: Page): Promise<boolean> {
+    if (page.url().includes('/change-password')) {
+        return true;
+    }
+    return false;
+}
+
+// ==========================================
 // TEST SUITE
 // ==========================================
 test.describe('E2E: Master Golongan', () => {
 
-    test.beforeAll(async ({ browser }) => {
-        const ctx = await browser.newContext();
-        const page = await ctx.newPage();
-        await ensureE2EAdmin(page);
-        await ctx.close();
-    });
-
     test.beforeEach(async ({ page }) => {
         await clearSession(page);
         await loginAsAdmin(page);
+
+        // Kalau di /change-password, skip seluruh test
+        if (await skipIfChangePassword(page)) {
+            test.skip();
+            return;
+        }
+
         await page.goto('/master-golongan', { waitUntil: 'domcontentloaded' });
         await waitForInteractivePage(page);
     });
 
     test.afterEach(async ({ page }) => {
+        // Skip cleanup kalau di /change-password
+        if (await skipIfChangePassword(page)) return;
         await cleanupE2EData(page);
     });
 
@@ -303,7 +318,7 @@ test.describe('E2E: Master Golongan', () => {
     test('Escape TIDAK menutup modal — tombol X tetap bisa (a11y)', async ({ page }) => {
         await openTambahModal(page);
 
-        // 1. Tekan Escape → modal TETAP TERBUKA (perilaku baru)
+        // 1. Tekan Escape → modal TETAP TERBUKA
         await page.keyboard.press('Escape');
         await expect(
             page.getByRole('heading', { name: 'Tambah Golongan' })

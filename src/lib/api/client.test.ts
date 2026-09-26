@@ -1,16 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { apiClient } from './client';
-import { getToken } from '../stores/authStore';
 
 // ==========================================
 // MOCKING DEPENDENCIES
 // ==========================================
 const mockFetch = vi.fn();
-
-// Mock authStore — karena client.ts pakai getToken() dari sini
-vi.mock('../stores/authStore', () => ({
-    getToken: vi.fn(),
-}));
 
 // Helper: Response JSON standar
 function jsonResponse<T>(data: T, status = 200, contentType = 'application/json') {
@@ -29,8 +23,6 @@ describe('API Client Unit Tests', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         vi.stubGlobal('fetch', mockFetch);
-        // Default: belum login
-        vi.mocked(getToken).mockReturnValue(null);
     });
 
     afterEach(() => {
@@ -123,38 +115,36 @@ describe('API Client Unit Tests', () => {
     });
 
     // =========================================
-    // 6. INTERACTION — Authorization Token
+    // 6. BEHAVIORAL — Credentials (Cookie Auth)
     // =========================================
-    it('harus menyisipkan Bearer token jika getToken() mengembalikan token', async () => {
-        vi.mocked(getToken).mockReturnValue('super-secret-token');
+    // Auth pakai cookie httpOnly, bukan Bearer token.
+    // credentials: 'include' → browser otomatis kirim cookie.
+    // =========================================
+    it('GET: harus set credentials="include" untuk kirim cookie otomatis', async () => {
         mockFetch.mockResolvedValueOnce(jsonResponse([]));
 
         await apiClient.get('/secure-data');
 
-        expect(getToken).toHaveBeenCalled();
-
         const config = mockFetch.mock.calls[0][1];
-        expect(config.headers.get('Authorization')).toBe('Bearer super-secret-token');
+        expect(config.credentials).toBe('include');
     });
 
-    it('harus TIDAK set Authorization jika getToken() return null', async () => {
-        vi.mocked(getToken).mockReturnValue(null);
-        mockFetch.mockResolvedValueOnce(jsonResponse([]));
+    it('POST: harus set credentials="include" untuk kirim cookie otomatis', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1 }));
 
-        await apiClient.get('/public-data');
+        await apiClient.post('/satker', { nama: 'Test' });
 
         const config = mockFetch.mock.calls[0][1];
-        expect(config.headers.has('Authorization')).toBe(false);
+        expect(config.credentials).toBe('include');
     });
 
-    it('harus TIDAK set Authorization jika getToken() return empty string', async () => {
-        vi.mocked(getToken).mockReturnValue('');
-        mockFetch.mockResolvedValueOnce(jsonResponse([]));
+    it('DELETE: harus set credentials="include" untuk kirim cookie otomatis', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse(null));
 
-        await apiClient.get('/public-data');
+        await apiClient.delete('/satker/1');
 
         const config = mockFetch.mock.calls[0][1];
-        expect(config.headers.has('Authorization')).toBe(false);
+        expect(config.credentials).toBe('include');
     });
 
     // =========================================
@@ -212,7 +202,21 @@ describe('API Client Unit Tests', () => {
     });
 
     // =========================================
-    // 11. EDGE CASE — Network Failure
+    // 11. NEGATIVE PATH — 401 Unauthorized
+    // =========================================
+    it('harus melempar error "Sesi berakhir" untuk response 401', async () => {
+        mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status: 401,
+            headers: { get: () => 'application/json' },
+            json: async () => ({ message: 'Unauthorized', data: null }),
+        });
+
+        await expect(apiClient.get('/secure-data')).rejects.toThrow(/Sesi berakhir/);
+    });
+
+    // =========================================
+    // 12. EDGE CASE — Network Failure
     // =========================================
     it('harus melempar error jika terjadi kegagalan jaringan', async () => {
         mockFetch.mockRejectedValueOnce(new Error('Network Error'));
@@ -221,7 +225,7 @@ describe('API Client Unit Tests', () => {
     });
 
     // =========================================
-    // 12. EDGE CASE — HTML Response (SSR Fallback)
+    // 13. EDGE CASE — HTML Response (SSR Fallback)
     // =========================================
     it('harus melempar error jika server merespon HTML (bukan JSON)', async () => {
         mockFetch.mockResolvedValueOnce({
@@ -237,7 +241,7 @@ describe('API Client Unit Tests', () => {
     });
 
     // =========================================
-    // 13. EDGE CASE — content-type header hilang (SSR SvelteKit)
+    // 14. EDGE CASE — content-type header hilang (SSR SvelteKit)
     // =========================================
     it('harus tetap bekerja jika content-type header tidak ada (SSR)', async () => {
         mockFetch.mockResolvedValueOnce({
@@ -252,7 +256,7 @@ describe('API Client Unit Tests', () => {
     });
 
     // =========================================
-    // 14. EDGE CASE — 204 No Content (DELETE sukses)
+    // 15. EDGE CASE — 204 No Content (DELETE sukses)
     // =========================================
     it('harus return undefined untuk response 204 No Content', async () => {
         mockFetch.mockResolvedValueOnce({
@@ -269,7 +273,7 @@ describe('API Client Unit Tests', () => {
     });
 
     // =========================================
-    // 15. EDGE CASE — Response non-JSON (502 Bad Gateway)
+    // 16. EDGE CASE — Response non-JSON (502 Bad Gateway)
     // =========================================
     it('harus melempar error dengan pesan jelas jika response bukan JSON', async () => {
         mockFetch.mockResolvedValueOnce({
@@ -285,7 +289,7 @@ describe('API Client Unit Tests', () => {
     });
 
     // =========================================
-    // 16. EDGE CASE — Response non-JSON tanpa content-type HTML
+    // 17. EDGE CASE — Response non-JSON tanpa content-type HTML
     // =========================================
     it('harus melempar error jika response.json() gagal (bukan HTML)', async () => {
         mockFetch.mockResolvedValueOnce({
@@ -301,7 +305,7 @@ describe('API Client Unit Tests', () => {
     });
 
     // =========================================
-    // 17. EDGE CASE — BASE_URL normalisasi (double slash)
+    // 18. EDGE CASE — BASE_URL normalisasi (double slash)
     // =========================================
     it('harus normalize BASE_URL untuk cegah double slash', async () => {
         vi.stubEnv('VITE_API_URL', 'http://localhost:8080/');

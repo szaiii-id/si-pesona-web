@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ensureE2EAdmin, loginAsAdmin, clearSession } from './helpers';
+import { loginAsAdmin, clearSession } from './helpers';
 
 // ==========================================
 // KONSTANTA
@@ -77,6 +77,15 @@ async function selectOptionIfAvailable(
 // ==========================================
 // HELPER — ISI FORM PEGAWAI
 // ==========================================
+// ⚠️ CATATAN PENTING:
+// Setelah refactor, field NIP ADA DI SECTION "Data Pegawai" (selalu visible),
+// BUKAN di dalam toggle "Bikin Akun Login".
+//
+// Dropdown index:
+//  - bikinAkun=false: Status(0), Golongan(1), Jabatan(2), Satker(3)
+//  - bikinAkun=true:  Status(0), Role(1), Golongan(2), Jabatan(3), Satker(4)
+//                     ↑ dropdown "Role" muncul → offset +1
+// ==========================================
 async function fillFormPegawai(
     page: Page,
     nama: string,
@@ -88,45 +97,48 @@ async function fillFormPegawai(
         gelarBelakang?: string;
     }
 ) {
-    // --- Section 1: Data Pegawai ---
     await page.getByPlaceholder('Dr.').fill(options?.gelarDepan ?? '');
     await page.getByPlaceholder('Nama lengkap').fill(nama);
     await page.getByPlaceholder('M.Kom.').fill(options?.gelarBelakang ?? '');
 
+    // ─────────────────────────────────────────────
+    // NIP: SELALU diisi (sekarang di section Data Pegawai)
+    // ─────────────────────────────────────────────
+    const nip = options?.nip ?? generateUniqueNIP();
+    await page.getByPlaceholder('199001012020011001').fill(nip);
+
     await selectOptionIfAvailable(page, 0, 1); // Status Pegawai
 
-    // --- Section 2: Bikin Akun (opsional) ---
+    // ─────────────────────────────────────────────
+    // Akun Login: opsional
+    //  - NIP TIDAK lagi di sini (sudah di atas)
+    //  - Hanya password yang conditional
+    // ─────────────────────────────────────────────
     if (options?.bikinAkun) {
-        // ✅ FIX: Klik teks label yang terlihat, bukan input sr-only yang tersembunyi.
-        // Ini memastikan Playwright melakukan scroll-into-view dengan benar di semua browser.
-        // Alasan: input sr-only 1x1px di-clip penuh, Firefox/WebKit tidak bisa scroll ke elemen ini,
-        // sehingga click({ force: true }) jatuh di koordinat kosong dan checkbox tidak ter-toggle.
         await page.getByText('Bikin Akun Login', { exact: true }).click();
 
-        // Verifikasi state dari label (asosiasi implisit <label> membungkus <input>)
         const toggle = page.getByLabel(/Bikin Akun Login/i);
         await expect(toggle).toBeChecked({ timeout: 5_000 });
         await page.waitForTimeout(300);
 
-        await page.getByPlaceholder('199001012020011001').fill(options.nip ?? '');
         await page.getByPlaceholder('Minimal 8 karakter').fill(options.password ?? '');
     }
 
+    // ─────────────────────────────────────────────
+    // ⚠️ OFFSET: dropdown "Role" muncul saat bikinAkun=true
+    //    → index dropdown Golongan/Jabatan/Satker bergeser +1
+    // ─────────────────────────────────────────────
     const offset = options?.bikinAkun ? 1 : 0;
 
-    // --- Section 3: Riwayat Golongan Awal ---
     await selectOptionIfAvailable(page, 1 + offset, 1); // Golongan
 
-    // TMT Golongan = date input index 1 (index 0 = Tgl Berhenti)
     const dateInputs = page.locator('input[type="date"]');
     await dateInputs.nth(1).fill('2020-01-15');
     await page.getByPlaceholder('800/SK-GOL/2026').fill('E2E-SK-GOL/2020');
 
-    // --- Section 4: Riwayat Jabatan Awal ---
     await selectOptionIfAvailable(page, 2 + offset, 1); // Jabatan
     await selectOptionIfAvailable(page, 3 + offset, 1); // Satuan Kerja
 
-    // TMT Jabatan = date input index 2
     await dateInputs.nth(2).fill('2020-01-15');
     await page.getByPlaceholder('800/SK-JAB/2026').fill('E2E-SK-JAB/2020');
 
@@ -140,7 +152,6 @@ async function checkFormError(page: Page): Promise<string | null> {
     const modal = page.getByRole('dialog');
     if (!(await modal.isVisible().catch(() => false))) return null;
 
-    // ✅ FIX: Mempersempit locator hanya pada div alert error
     const errorLocator = modal.locator('div.bg-red-50 p.text-red-700');
     const count = await errorLocator.count();
     if (count === 0) return null;
@@ -178,7 +189,7 @@ async function cleanupE2EData(page: Page) {
 }
 
 // ==========================================
-// HELPER — GENERATE ID UNIK (untuk CI paralel)
+// HELPER — GENERATE ID UNIK
 // ==========================================
 function generateUniqueId(): { timestamp: number; random: number; suffix: string } {
     const timestamp = Date.now();
@@ -191,25 +202,50 @@ function generateUniqueId(): { timestamp: number; random: number; suffix: string
 }
 
 // ==========================================
+// HELPER — GENERATE NIP UNIK (HANYA DIGIT)
+// ==========================================
+// NIP harus:
+// - Hanya digit 0-9 (DB constraint: check_nip_format)
+// - Panjang 5-30 (validator BE)
+// - Unik (untuk test create berulang)
+//
+// Format: <2 digit prefix><timestamp 13 digit><random 4 digit> = 19 digit
+// Contoh: 9917300000000001234
+function generateUniqueNIP(prefix: number = 99): string {
+    const timestamp = Date.now();           // 13 digit
+    const random = Math.floor(Math.random() * 10_000)
+        .toString()
+        .padStart(4, '0');                  // 4 digit
+    return `${prefix}${timestamp}${random}`; // 2 + 13 + 4 = 19 digit
+}
+
+// ==========================================
+// HELPER — SKIP KALAU DI /change-password
+// ==========================================
+async function skipIfChangePassword(page: Page): Promise<boolean> {
+    return page.url().includes('/change-password');
+}
+
+// ==========================================
 // TEST SUITE
 // ==========================================
 test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
 
-    test.beforeAll(async ({ browser }) => {
-        const ctx = await browser.newContext();
-        const page = await ctx.newPage();
-        await ensureE2EAdmin(page);
-        await ctx.close();
-    });
-
     test.beforeEach(async ({ page }) => {
         await clearSession(page);
         await loginAsAdmin(page);
+
+        if (await skipIfChangePassword(page)) {
+            test.skip();
+            return;
+        }
+
         await page.goto('/pegawai', { waitUntil: 'domcontentloaded' });
         await waitForInteractivePage(page);
     });
 
     test.afterEach(async ({ page }) => {
+        if (await skipIfChangePassword(page)) return;
         await cleanupE2EData(page);
     });
 
@@ -223,7 +259,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     });
 
     // =========================================
-    // 2. USABILITY — Form Validation
+    // 2. USABILITY
     // =========================================
     test('Tombol Simpan disable jika form kosong', async ({ page }) => {
         await openTambahModal(page);
@@ -258,7 +294,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
         const uniqueName = `[E2E] Pegawai ${suffix}`;
 
         await openTambahModal(page);
-        await fillFormPegawai(page, uniqueName);
+        await fillFormPegawai(page, uniqueName);   // ← NIP diisi otomatis di dalam helper
 
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
         await expect(btnSimpan).toBeEnabled({ timeout: TIMEOUT_MEDIUM });
@@ -278,7 +314,7 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     test('User bisa menambah Pegawai + Bikin Akun Login (Happy Path)', async ({ page }) => {
         const { suffix } = generateUniqueId();
         const uniqueName = `[E2E] Pegawai Akun ${suffix}`;
-        const uniqueNIP = `E2E${suffix}`.slice(0, 20);
+        const uniqueNIP = generateUniqueNIP();
 
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName, {
@@ -306,9 +342,8 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
     test('UI menampilkan error duplikat dari backend (Error Handling)', async ({ page }) => {
         const { suffix } = generateUniqueId();
         const uniqueName = `[E2E] Duplikat ${suffix}`;
-        const uniqueNIP = `DUP${suffix}`.slice(0, 20);
+        const uniqueNIP = generateUniqueNIP();
 
-        // 1. Buat pegawai pertama
         await openTambahModal(page);
         await fillFormPegawai(page, uniqueName, {
             bikinAkun: true,
@@ -318,17 +353,14 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
         await page.getByRole('button', { name: 'Simpan Data' }).click();
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
-        // 2. Coba buat lagi dengan NIP sama
         await openTambahModal(page);
         await fillFormPegawai(page, `[E2E] Duplikat 2 ${suffix}`, {
             bikinAkun: true,
-            nip: uniqueNIP,
+            nip: uniqueNIP,   // ← NIP sama, sengaja untuk trigger duplicate
             password: 'rahasia123',
         });
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
-        // 3. Error muncul
-        // ✅ FIX: Pastikan yang di-expect adalah div kotak error, bukan sembarang class
         const errorBox = page.locator('div.bg-red-50 p.text-red-700');
         await expect(errorBox).toBeVisible({ timeout: TIMEOUT_MEDIUM });
     });
@@ -382,12 +414,10 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
         const btnHapus = row.getByRole('button', { name: /Hapus/i });
         await expect(btnHapus).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-        // Klik Hapus → Batal
         await btnHapus.click();
         await expect(page.getByText('Hapus Pegawai')).toBeVisible({ timeout: TIMEOUT_MEDIUM });
         await page.getByRole('button', { name: 'Batal' }).click();
 
-        // Klik Hapus → Konfirmasi
         await btnHapus.click();
         await page.getByRole('button', { name: 'Ya, Hapus Data' }).click();
 

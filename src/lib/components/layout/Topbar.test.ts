@@ -28,6 +28,15 @@ vi.mock('$app/navigation', () => ({
 }));
 
 // ==========================================
+// MOCK authService — logout
+// ==========================================
+vi.mock('$lib/services/authService', () => ({
+    authService: {
+        logout: vi.fn().mockResolvedValue(undefined)
+    }
+}));
+
+// ==========================================
 // MOCK confirmDialog
 // ==========================================
 const mockShow = vi.fn();
@@ -40,14 +49,17 @@ vi.mock('$lib/stores/confirm.svelte', () => ({
 // ==========================================
 // IMPORT authStore SETELAH mock
 // ==========================================
-import { authStore, login, logout } from '$lib/stores/authStore';
+import { authStore, setUser, clear } from '$lib/stores/authStore';
 
-// User dummy — NIP dan role dibuat berbeda supaya tidak ambigu saat getByText
+// User dummy — sekarang pakai `nama`
 const dummyUser = {
     id: 1,
+    pegawai_id: 1,
     nip: '199001012015011001',
+    nama: 'Budi Santoso',
     role: 'admin',
-    is_active: true
+    is_active: true,
+    must_change_password: false
 };
 
 describe('Topbar Component', () => {
@@ -56,7 +68,7 @@ describe('Topbar Component', () => {
         vi.clearAllMocks();
         mockPathname = '/dashboard';
         mockShow.mockResolvedValue(false); // default: user klik "Batal"
-        logout(); // reset auth store
+        clear(); // reset auth store (dulu logout)
     });
 
     afterEach(() => {
@@ -69,68 +81,64 @@ describe('Topbar Component', () => {
     it('harus render page title "Dashboard" untuk pathname /dashboard', () => {
         mockPathname = '/dashboard';
         render(Topbar);
-
         expect(screen.getByText('Dashboard')).toBeInTheDocument();
     });
 
     it('harus render page title "Status Pegawai" untuk pathname /master-status-pegawai', () => {
         mockPathname = '/master-status-pegawai';
         render(Topbar);
-
         expect(screen.getByText('Status Pegawai')).toBeInTheDocument();
     });
 
     it('harus render page title "Golongan" untuk pathname /master-golongan', () => {
         mockPathname = '/master-golongan';
         render(Topbar);
-
         expect(screen.getByText('Golongan')).toBeInTheDocument();
     });
 
     it('harus render "SI-PESONA" sebagai fallback untuk pathname tidak dikenal', () => {
         mockPathname = '/unknown-page';
         render(Topbar);
-
         expect(screen.getByText('SI-PESONA')).toBeInTheDocument();
     });
 
     // =========================================
-    // 2. USER INFO
+    // 2. USER INFO — sekarang pakai `nama`
     // =========================================
-    it('harus render NIP user setelah login', () => {
-        login('test-token', dummyUser);
+    it('harus render nama user setelah login', () => {
+        setUser(dummyUser);
         render(Topbar);
-
-        expect(screen.getByText('199001012015011001')).toBeInTheDocument();
+        expect(screen.getByText('Budi Santoso')).toBeInTheDocument();
     });
 
     it('harus render role user setelah login', () => {
-        login('test-token', dummyUser);
+        setUser(dummyUser);
         render(Topbar);
-
         expect(screen.getByText('admin')).toBeInTheDocument();
     });
 
     it('harus render "User" sebagai fallback jika belum login', () => {
         render(Topbar);
-
         expect(screen.getByText('User')).toBeInTheDocument();
     });
 
-    it('harus render initial huruf pertama dari NIP di avatar', () => {
-        login('test-token', dummyUser);
+    it('harus render initial huruf pertama dari nama di avatar', () => {
+        setUser(dummyUser); // nama: "Budi Santoso"
         const { container } = render(Topbar);
 
         const avatar = container.querySelector('.rounded-full.bg-gradient-to-br');
-        expect(avatar?.textContent).toContain('1');
+        expect(avatar?.textContent).toContain('B');
     });
 
-    it('harus render initial "B" untuk user dengan NIP "budi"', () => {
-        login('test-token', {
+    it('harus render initial "B" untuk user dengan nama "Budi"', () => {
+        setUser({
             id: 2,
-            nip: 'budi',
+            pegawai_id: 2,
+            nip: '1234567890',
+            nama: 'Budi',
             role: 'pegawai',
-            is_active: true
+            is_active: true,
+            must_change_password: false
         });
         const { container } = render(Topbar);
 
@@ -150,7 +158,6 @@ describe('Topbar Component', () => {
     // =========================================
     it('harus render tombol "Keluar"', () => {
         render(Topbar);
-
         expect(screen.getByRole('button', { name: /Keluar/i })).toBeInTheDocument();
     });
 
@@ -159,7 +166,7 @@ describe('Topbar Component', () => {
     // =========================================
     it('logout: klik Keluar → buka dialog konfirmasi', async () => {
         const user = userEvent.setup();
-        login('test-token', dummyUser);
+        setUser(dummyUser);
         mockShow.mockResolvedValue(false);
 
         render(Topbar);
@@ -172,17 +179,16 @@ describe('Topbar Component', () => {
         );
     });
 
-    it('logout: konfirmasi "Ya" → logout & redirect ke /login', async () => {
+    it('logout: konfirmasi "Ya" → clear store & redirect ke /login', async () => {
         const user = userEvent.setup();
-        login('test-token', dummyUser);
+        setUser(dummyUser);
         mockShow.mockResolvedValue(true);
 
         render(Topbar);
         await user.click(screen.getByRole('button', { name: /Keluar/i }));
 
         // Store direset
-        expect(get(authStore).isAuthenticated).toBe(false);
-        expect(get(authStore).token).toBeNull();
+        expect(get(authStore).user).toBeNull();
 
         // Redirect
         expect(mockGoto).toHaveBeenCalledWith('/login');
@@ -190,15 +196,14 @@ describe('Topbar Component', () => {
 
     it('logout: konfirmasi "Batal" → tidak logout, tidak redirect', async () => {
         const user = userEvent.setup();
-        login('test-token', dummyUser);
+        setUser(dummyUser);
         mockShow.mockResolvedValue(false);
 
         render(Topbar);
         await user.click(screen.getByRole('button', { name: /Keluar/i }));
 
         // Store tetap login
-        expect(get(authStore).isAuthenticated).toBe(true);
-        expect(get(authStore).token).toBe('test-token');
+        expect(get(authStore).user).toEqual(dummyUser);
 
         // Tidak redirect
         expect(mockGoto).not.toHaveBeenCalled();

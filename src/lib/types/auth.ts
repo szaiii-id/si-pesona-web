@@ -1,41 +1,27 @@
-/**
- * Representasi user yang sedang login (dari backend).
- */
 export interface User {
     id: number;
+    pegawai_id: number;
     nip: string;
+    nama: string;
     role: string;
     is_active: boolean;
+    must_change_password: boolean;
 }
 
-/**
- * Payload untuk POST /auth/login
- */
 export interface LoginRequest {
     nip: string;
     password: string;
 }
 
-/**
- * Response dari POST /auth/login
- */
 export interface LoginResponse {
-    token: string;
     user: User;
 }
 
-/**
- * Payload untuk POST /auth/register
- */
-export interface RegisterRequest {
-    nip: string;
-    password: string;
-    role?: string;
+export interface ChangePasswordRequest {
+    old_password: string;
+    new_password: string;
 }
 
-/**
- * Pagination metadata
- */
 export interface Pagination {
     page: number;
     limit: number;
@@ -43,9 +29,6 @@ export interface Pagination {
     total_pages: number;
 }
 
-/**
- * Response dari GET /auth/users
- */
 export interface UserListResponse {
     data: User[];
     pagination: Pagination;

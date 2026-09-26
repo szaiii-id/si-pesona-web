@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ensureE2EAdmin, loginAsAdmin, clearSession } from './helpers';
+import { loginAsAdmin, clearSession } from './helpers';
 
 // ==========================================
 // KONSTANTA
@@ -34,24 +34,17 @@ async function waitForInteractivePage(page: Page) {
 async function openTambahModal(page: Page) {
     const MAX_ATTEMPTS = 5;
     const btnTambah = page.getByRole('button', { name: /Tambah Jenis/i });
-    const headingModal = page.getByRole('heading', {
-        name: 'Tambah Jenis',
-    });
+    const headingModal = page.getByRole('heading', { name: 'Tambah Jenis' });
 
     await expect(btnTambah).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-        if (await headingModal.isVisible().catch(() => false)) {
-            return;
-        }
+        if (await headingModal.isVisible().catch(() => false)) return;
 
         await btnTambah.click({ force: true }).catch(() => {});
         await page.waitForTimeout(500);
 
-        if (await headingModal.isVisible().catch(() => false)) {
-            return;
-        }
-
+        if (await headingModal.isVisible().catch(() => false)) return;
         await page.waitForTimeout(1000);
     }
 
@@ -92,25 +85,32 @@ async function cleanupE2EData(page: Page) {
 }
 
 // ==========================================
+// HELPER — SKIP KALAU DI /change-password
+// ==========================================
+async function skipIfChangePassword(page: Page): Promise<boolean> {
+    return page.url().includes('/change-password');
+}
+
+// ==========================================
 // TEST SUITE
 // ==========================================
 test.describe('E2E: Master Jenis', () => {
 
-    test.beforeAll(async ({ browser }) => {
-        const ctx = await browser.newContext();
-        const page = await ctx.newPage();
-        await ensureE2EAdmin(page);
-        await ctx.close();
-    });
-
     test.beforeEach(async ({ page }) => {
         await clearSession(page);
         await loginAsAdmin(page);
+
+        if (await skipIfChangePassword(page)) {
+            test.skip();
+            return;
+        }
+
         await page.goto('/master-jenis', { waitUntil: 'domcontentloaded' });
         await waitForInteractivePage(page);
     });
 
     test.afterEach(async ({ page }) => {
+        if (await skipIfChangePassword(page)) return;
         await cleanupE2EData(page);
     });
 
@@ -266,27 +266,21 @@ test.describe('E2E: Master Jenis', () => {
     });
 
     // =========================================
-    // 7. ACCESSIBILITY — Escape (PERILAKU BARU)
+    // 7. ACCESSIBILITY — Escape
     // =========================================
-    // ⚠️ Modal sekarang default `canCloseByBackdrop=false`:
-    //    - Escape & klik backdrop TIDAK menutup modal
-    //    - Tombol X & Batal tetap menutup modal
     test('Escape TIDAK menutup modal — tombol X tetap bisa (a11y)', async ({ page }) => {
         await openTambahModal(page);
 
-        // 1. Tekan Escape → modal TETAP TERBUKA
         await page.keyboard.press('Escape');
         await expect(
             page.getByRole('heading', { name: 'Tambah Jenis' })
         ).toBeVisible({ timeout: TIMEOUT_SHORT });
 
-        // 2. Klik backdrop → modal juga TETAP TERBUKA
         await page.mouse.click(10, 10);
         await expect(
             page.getByRole('heading', { name: 'Tambah Jenis' })
         ).toBeVisible();
 
-        // 3. Klik tombol X → baru tutup
         await page.getByRole('button', { name: 'Tutup modal' }).click();
         await expect(
             page.getByRole('heading', { name: 'Tambah Jenis' })

@@ -1,6 +1,5 @@
 export interface Pegawai {
     id: number;
-    user_id: number | null;
     nip: string;
     status_pegawai_id: number;
     status_pegawai: string;
@@ -16,25 +15,25 @@ export interface Pegawai {
 }
 
 export interface CreatePegawaiRequest {
-    nip?: string;
+    nip: string;
+    nama: string;
+
     password?: string;
     role?: 'admin' | 'pegawai' | 'pimpinan';
 
     status_pegawai_id: number;
+
     gelar_depan?: string;
-    nama: string;
     gelar_belakang?: string;
     nama_panggilan?: string;
     pendidikan_akhir?: string;
     avatar_url?: string;
-    tgl_berhenti?: string | null;
+    tgl_berhenti?: string;
 
-    // Golongan (riwayat awal)
     golongan_id: number;
     tmt_golongan: string;
     nomor_sk_golongan?: string;
 
-    // Jabatan (riwayat awal)
     jabatan_id: number;
     satuan_kerja_id: number;
     tmt_jabatan: string;
@@ -43,13 +42,14 @@ export interface CreatePegawaiRequest {
 
 export interface UpdatePegawaiRequest {
     status_pegawai_id: number;
-    gelar_depan?: string;
     nama: string;
+
+    gelar_depan?: string;
     gelar_belakang?: string;
     nama_panggilan?: string;
     pendidikan_akhir?: string;
     avatar_url?: string;
-    tgl_berhenti?: string | null;
+    tgl_berhenti?: string;
 }
 
 export interface PegawaiListResponse {

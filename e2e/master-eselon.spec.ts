@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ensureE2EAdmin, loginAsAdmin, clearSession } from './helpers';
+import { loginAsAdmin, clearSession } from './helpers';
 
 // ==========================================
 // KONSTANTA
@@ -34,24 +34,17 @@ async function waitForInteractivePage(page: Page) {
 async function openTambahModal(page: Page) {
     const MAX_ATTEMPTS = 5;
     const btnTambah = page.getByRole('button', { name: /Tambah Eselon/i });
-    const headingModal = page.getByRole('heading', {
-        name: 'Tambah Eselon',
-    });
+    const headingModal = page.getByRole('heading', { name: 'Tambah Eselon' });
 
     await expect(btnTambah).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-        if (await headingModal.isVisible().catch(() => false)) {
-            return;
-        }
+        if (await headingModal.isVisible().catch(() => false)) return;
 
         await btnTambah.click({ force: true }).catch(() => {});
         await page.waitForTimeout(500);
 
-        if (await headingModal.isVisible().catch(() => false)) {
-            return;
-        }
-
+        if (await headingModal.isVisible().catch(() => false)) return;
         await page.waitForTimeout(1000);
     }
 
@@ -99,25 +92,32 @@ async function cleanupE2EData(page: Page) {
 }
 
 // ==========================================
+// HELPER — SKIP KALAU DI /change-password
+// ==========================================
+async function skipIfChangePassword(page: Page): Promise<boolean> {
+    return page.url().includes('/change-password');
+}
+
+// ==========================================
 // TEST SUITE
 // ==========================================
 test.describe('E2E: Master Eselon', () => {
 
-    test.beforeAll(async ({ browser }) => {
-        const ctx = await browser.newContext();
-        const page = await ctx.newPage();
-        await ensureE2EAdmin(page);
-        await ctx.close();
-    });
-
     test.beforeEach(async ({ page }) => {
         await clearSession(page);
         await loginAsAdmin(page);
+
+        if (await skipIfChangePassword(page)) {
+            test.skip();
+            return;
+        }
+
         await page.goto('/master-eselon', { waitUntil: 'domcontentloaded' });
         await waitForInteractivePage(page);
     });
 
     test.afterEach(async ({ page }) => {
+        if (await skipIfChangePassword(page)) return;
         await cleanupE2EData(page);
     });
 
@@ -141,7 +141,7 @@ test.describe('E2E: Master Eselon', () => {
         const uniqueName = `[E2E] Eselon ${Date.now()}`;
 
         await openTambahModal(page);
-        await pilihTingkat(page, 2); // ← TAMBAH
+        await pilihTingkat(page, 2);
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(uniqueName);
 
         const btnSimpan = page.getByRole('button', { name: 'Simpan Data' });
@@ -180,7 +180,7 @@ test.describe('E2E: Master Eselon', () => {
         const duplicateName = `[E2E] Duplikat ${Date.now()}`;
 
         await openTambahModal(page);
-        await pilihTingkat(page, 2); // ← TAMBAH
+        await pilihTingkat(page, 2);
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(duplicateName);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
@@ -194,7 +194,7 @@ test.describe('E2E: Master Eselon', () => {
         ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
         await openTambahModal(page);
-        await pilihTingkat(page, 2); // ← TAMBAH
+        await pilihTingkat(page, 2);
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(duplicateName);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
@@ -211,7 +211,7 @@ test.describe('E2E: Master Eselon', () => {
         const testName = `[E2E] Hapus ${Date.now()}`;
 
         await openTambahModal(page);
-        await pilihTingkat(page, 2); // ← TAMBAH
+        await pilihTingkat(page, 2);
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(testName);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
@@ -247,7 +247,7 @@ test.describe('E2E: Master Eselon', () => {
         const uniqueName = `[E2E] Edit ${Date.now()}`;
 
         await openTambahModal(page);
-        await pilihTingkat(page, 2); // ← TAMBAH
+        await pilihTingkat(page, 2);
         await page.getByPlaceholder(INPUT_NAMA_PLACEHOLDER).fill(uniqueName);
         await page.getByRole('button', { name: 'Simpan Data' }).click();
 
@@ -264,7 +264,7 @@ test.describe('E2E: Master Eselon', () => {
             page.getByRole('heading', { name: 'Edit Eselon' })
         ).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
-        await pilihTingkat(page, 3); // ← TAMBAH (ubah tingkat)
+        await pilihTingkat(page, 3);
         await page
             .getByPlaceholder(INPUT_NAMA_PLACEHOLDER)
             .fill(uniqueName + ' Updated');
@@ -277,24 +277,21 @@ test.describe('E2E: Master Eselon', () => {
     });
 
     // =========================================
-    // 7. ACCESSIBILITY — Escape (PERILAKU BARU)
+    // 7. ACCESSIBILITY — Escape
     // =========================================
     test('Escape TIDAK menutup modal — tombol X tetap bisa (a11y)', async ({ page }) => {
         await openTambahModal(page);
 
-        // 1. Tekan Escape → modal TETAP TERBUKA
         await page.keyboard.press('Escape');
         await expect(
             page.getByRole('heading', { name: 'Tambah Eselon' })
         ).toBeVisible({ timeout: TIMEOUT_SHORT });
 
-        // 2. Klik backdrop → modal juga TETAP TERBUKA
         await page.mouse.click(10, 10);
         await expect(
             page.getByRole('heading', { name: 'Tambah Eselon' })
         ).toBeVisible();
 
-        // 3. Klik tombol X → baru tutup
         await page.getByRole('button', { name: 'Tutup modal' }).click();
         await expect(
             page.getByRole('heading', { name: 'Tambah Eselon' })

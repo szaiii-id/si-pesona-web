@@ -6,22 +6,21 @@
         CreatePegawaiRequest,
         UpdatePegawaiRequest
     } from '$lib/types/pegawai';
+    import type { StatusPegawai } from '$lib/types/status_pegawai';
+    import type { Golongan } from '$lib/types/golongan';
+    import type { Jabatan } from '$lib/types/jabatan';
+    import type { Satker } from '$lib/types/satker';
 
-    // ==========================================
-    // 1. PROPS
-    // ==========================================
     interface Props {
         isOpen: boolean;
         mode: 'tambah' | 'edit';
         pegawai?: Pegawai | null;
 
-        // Referensi dropdown dari parent
-        listStatus: any[];
-        listGolongan: any[];
-        listJabatan: any[];
-        listSatker: any[];
+        listStatus: StatusPegawai[];
+        listGolongan: Golongan[];
+        listJabatan: Jabatan[];
+        listSatker: Satker[];
 
-        // Callback
         onSuccess: (pegawai: Pegawai, mode: 'tambah' | 'edit') => void;
         onClose: () => void;
     }
@@ -38,16 +37,11 @@
         onClose
     }: Props = $props();
 
-    // ==========================================
-    // 2. STATE FORM
-    // ==========================================
-    // Data user (hanya create)
     let formBikinAkun = $state(false);
-    let formNIP = $state('');
+    let formNIP = $state('');          // ← NIP sekarang di Data Pegawai
     let formPassword = $state('');
     let formRole = $state<'admin' | 'pegawai' | 'pimpinan'>('pegawai');
 
-    // Data pegawai
     let formStatusId = $state(0);
     let formGelarDepan = $state('');
     let formNama = $state('');
@@ -57,32 +51,26 @@
     let formAvatarURL = $state('');
     let formTglBerhenti = $state('');
 
-    // Riwayat Golongan Awal
     let formGolonganId = $state(0);
     let formTMTGolongan = $state('');
     let formNomorSKGolongan = $state('');
 
-    // Riwayat Jabatan Awal
     let formJabatanId = $state(0);
     let formSatkerId = $state(0);
     let formTMTJabatan = $state('');
     let formNomorSKJabatan = $state('');
 
-    // UI state
     let isSubmitting = $state(false);
     let formError = $state('');
     let formId = $state(0);
 
-    // ==========================================
-    // 3. SYNC FORM SAAT MODAL DIBUKA
-    // ==========================================
     $effect(() => {
         if (!isOpen) return;
 
         if (mode === 'edit' && pegawai) {
             formId = pegawai.id;
             formBikinAkun = false;
-            formNIP = pegawai.nip;
+            formNIP = pegawai.nip;        // ← tetap isi dari data
             formPassword = '';
             formRole = 'pegawai';
             formStatusId = pegawai.status_pegawai_id;
@@ -94,7 +82,6 @@
             formAvatarURL = pegawai.avatar_url;
             formTglBerhenti = pegawai.tgl_berhenti ?? '';
 
-            // Riwayat tidak diisi saat edit
             formGolonganId = 0;
             formTMTGolongan = '';
             formNomorSKGolongan = '';
@@ -128,28 +115,26 @@
         formError = '';
     });
 
-    // ==========================================
-    // 4. VALIDASI REAKTIF
-    // ==========================================
+    // ─────────────────────────────────────────────────
+    // Validasi:
+    //  - NIP WAJIB SELALU (bukan hanya saat bikinAkun)
+    //  - Password WAJIB hanya saat bikinAkun
+    // ─────────────────────────────────────────────────
     let isFormValid = $derived(
+        formNIP.trim().length >= 5 &&
         formNama.trim().length >= 2 &&
         formStatusId > 0 &&
-        // Wajib riwayat awal (khusus create)
         (mode === 'edit' ||
             (formGolonganId > 0 &&
                 formTMTGolongan.length > 0 &&
                 formJabatanId > 0 &&
                 formSatkerId > 0 &&
                 formTMTJabatan.length > 0)) &&
-        // Kalau bikin akun, NIP & password wajib
         (mode === 'edit' ||
             !formBikinAkun ||
-            (formNIP.trim().length >= 5 && formPassword.length >= 8))
+            formPassword.length >= 8)
     );
 
-    // ==========================================
-    // 5. SUBMIT
-    // ==========================================
     async function handleSubmit(event: Event) {
         event.preventDefault();
         if (isSubmitting) return;
@@ -161,6 +146,7 @@
         try {
             if (mode === 'tambah') {
                 const payload: CreatePegawaiRequest = {
+                    nip: formNIP.trim(),         // ← SELALU kirim NIP
                     status_pegawai_id: formStatusId,
                     nama: formNama.trim(),
                     gelar_depan: formGelarDepan.trim(),
@@ -168,14 +154,12 @@
                     nama_panggilan: formNamaPanggilan.trim(),
                     pendidikan_akhir: formPendidikanAkhir.trim(),
                     avatar_url: formAvatarURL.trim(),
-                    tgl_berhenti: formTglBerhenti || null,
+                    tgl_berhenti: formTglBerhenti || '',
 
-                    // Golongan
                     golongan_id: formGolonganId,
                     tmt_golongan: formTMTGolongan,
                     nomor_sk_golongan: formNomorSKGolongan.trim(),
 
-                    // Jabatan
                     jabatan_id: formJabatanId,
                     satuan_kerja_id: formSatkerId,
                     tmt_jabatan: formTMTJabatan,
@@ -183,7 +167,6 @@
                 };
 
                 if (formBikinAkun) {
-                    payload.nip = formNIP.trim();
                     payload.password = formPassword;
                     payload.role = formRole;
                 }
@@ -199,7 +182,7 @@
                     nama_panggilan: formNamaPanggilan.trim(),
                     pendidikan_akhir: formPendidikanAkhir.trim(),
                     avatar_url: formAvatarURL.trim(),
-                    tgl_berhenti: formTglBerhenti || null
+                    tgl_berhenti: formTglBerhenti || ''
                 };
 
                 const updated = await pegawaiService.update(formId, payload);
@@ -215,9 +198,6 @@
         }
     }
 
-    // ==========================================
-    // 6. CLOSE
-    // ==========================================
     function handleClose() {
         onClose();
     }
@@ -231,14 +211,32 @@
 >
     <form onsubmit={handleSubmit} class="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
 
-        <!-- ============ SECTION: DATA PEGAWAI ============ -->
         <div class="border-b border-gray-100 pb-3">
             <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">
                 Data Pegawai
             </h3>
         </div>
 
-        <!-- Grid: Gelar Depan, Nama, Gelar Belakang -->
+        <!-- ─────────────────────────────────────── -->
+        <!-- NIP: SELALU TAMPIL — di luar toggle     -->
+        <!-- ─────────────────────────────────────── -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+                NIP <span class="text-red-500">*</span>
+            </label>
+            <input
+                type="text"
+                bind:value={formNIP}
+                oninput={() => (formError = '')}
+                placeholder="199001012020011001"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg outline-none
+                       focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
+            />
+            <p class="text-xs text-gray-400 mt-1">
+                Nomor Induk Pegawai — hanya digit, 5-30 karakter
+            </p>
+        </div>
+
         <div class="grid grid-cols-12 gap-3">
             <div class="col-span-3">
                 <label class="block text-sm font-medium text-gray-700 mb-1">Gelar Depan</label>
@@ -273,7 +271,6 @@
             </div>
         </div>
 
-        <!-- Grid: Nama Panggilan, Pendidikan Akhir -->
         <div class="grid grid-cols-2 gap-3">
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Nama Panggilan</label>
@@ -295,7 +292,6 @@
             </div>
         </div>
 
-        <!-- Status Pegawai -->
         <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
                 Status Pegawai <span class="text-red-500">*</span>
@@ -316,7 +312,6 @@
             </p>
         </div>
 
-        <!-- Avatar URL -->
         <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">Avatar URL</label>
             <input
@@ -327,7 +322,6 @@
             />
         </div>
 
-        <!-- Tanggal Berhenti -->
         <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
                 Tanggal Berhenti <span class="text-gray-400 font-normal">(opsional)</span>
@@ -339,7 +333,6 @@
             />
         </div>
 
-        <!-- ============ SECTION: AKUN LOGIN (CREATE ONLY) ============ -->
         {#if mode === 'tambah'}
             <div class="border-b border-gray-100 pb-3 pt-3">
                 <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">
@@ -350,24 +343,20 @@
                 </p>
             </div>
 
-            <!-- Toggle Card Modern -->
             <div class="bg-sky-50/40 border border-sky-100 rounded-xl p-5 transition-all
                         {formBikinAkun ? 'ring-1 ring-sky-200' : ''}">
                 <label class="flex items-start gap-4 cursor-pointer select-none">
-                    <!-- Custom Checkbox -->
                     <div class="relative mt-0.5 shrink-0">
                         <input
                             type="checkbox"
                             bind:checked={formBikinAkun}
                             class="peer sr-only"
                         />
-                        <!-- Kotak checkbox custom -->
                         <div class="w-6 h-6 rounded-lg border-2 border-gray-300 bg-white
                                     flex items-center justify-center
                                     transition-all duration-200
                                     peer-checked:bg-sky-600 peer-checked:border-sky-600
                                     peer-focus:ring-4 peer-focus:ring-sky-100">
-                            <!-- Icon check (muncul saat checked) -->
                             <svg
                                 xmlns="http://www.w3.org/2000/svg"
                                 class="h-3.5 w-3.5 text-white
@@ -380,7 +369,6 @@
                         </div>
                     </div>
 
-                    <!-- Teks -->
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-sky-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -399,25 +387,10 @@
                     </div>
                 </label>
 
-                <!-- Form Akun (muncul saat toggle aktif) -->
                 {#if formBikinAkun}
                     <div class="mt-5 pt-5 border-t border-sky-100 space-y-4">
 
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1.5">
-                                NIP <span class="text-red-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                bind:value={formNIP}
-                                placeholder="199001012020011001"
-                                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none
-                                       focus:ring-2 focus:ring-sky-500 focus:border-sky-500 font-mono text-sm"
-                            />
-                            <p class="text-xs text-gray-400 mt-1">
-                                NIP akan dipakai untuk login
-                            </p>
-                        </div>
+                        <!-- NIP sudah di atas — tidak perlu di sini -->
 
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1.5">
@@ -458,7 +431,6 @@
             </div>
         {/if}
 
-        <!-- ============ SECTION: RIWAYAT AWAL (CREATE ONLY) ============ -->
         {#if mode === 'tambah'}
             <div class="border-b border-gray-100 pb-3 pt-3">
                 <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">
@@ -469,7 +441,6 @@
                 </p>
             </div>
 
-            <!-- ============ RIWAYAT GOLONGAN AWAL ============ -->
             <div class="bg-emerald-50/40 border border-emerald-100 rounded-xl p-5 space-y-4">
                 <div class="flex items-center gap-2 mb-1">
                     <div class="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center">
@@ -523,7 +494,6 @@
                 </div>
             </div>
 
-            <!-- ============ RIWAYAT JABATAN AWAL ============ -->
             <div class="bg-purple-50/40 border border-purple-100 rounded-xl p-5 space-y-4">
                 <div class="flex items-center gap-2 mb-1">
                     <div class="w-7 h-7 rounded-lg bg-purple-100 flex items-center justify-center">
@@ -592,7 +562,6 @@
             </div>
         {/if}
 
-        <!-- Error Backend -->
         {#if formError}
             <div class="bg-red-50 border-l-4 border-red-500 p-3 rounded-r-md">
                 <p class="text-sm text-red-700 flex items-center gap-1.5">
@@ -604,7 +573,6 @@
             </div>
         {/if}
 
-        <!-- Buttons -->
         <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
             <button
                 type="button"

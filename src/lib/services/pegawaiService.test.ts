@@ -18,6 +18,23 @@ vi.mock('../api/client', () => ({
     }
 }));
 
+// ==========================================
+// FIXTURE — Payload Dasar (semua field wajib terisi)
+// ==========================================
+const baseCreatePayload: CreatePegawaiRequest = {
+    nip: '199001012020011001',       // ← REQUIRED
+    nama: 'Budi Santoso',            // ← REQUIRED
+    status_pegawai_id: 1,            // ← REQUIRED
+    golongan_id: 1,                  // ← REQUIRED
+    tmt_golongan: '2020-01-15',      // ← REQUIRED
+    jabatan_id: 1,                   // ← REQUIRED
+    satuan_kerja_id: 1,              // ← REQUIRED
+    tmt_jabatan: '2020-01-15',       // ← REQUIRED
+    // Optional
+    nomor_sk_golongan: 'SK-GOL/2020',
+    nomor_sk_jabatan: 'SK-JAB/2020'
+};
+
 describe('Pegawai Service Unit Tests', () => {
 
     beforeEach(() => {
@@ -175,17 +192,7 @@ describe('Pegawai Service Unit Tests', () => {
     // 4. CREATE
     // =========================================
     it('create: harus memanggil apiClient.post dengan payload lengkap (2 TMT terpisah)', async () => {
-        const payload: CreatePegawaiRequest = {
-            status_pegawai_id: 1,
-            nama: 'Budi Santoso',
-            golongan_id: 1,
-            tmt_golongan: '2020-01-15',
-            nomor_sk_golongan: 'SK-GOL/2020',
-            jabatan_id: 1,
-            satuan_kerja_id: 1,
-            tmt_jabatan: '2020-01-15',
-            nomor_sk_jabatan: 'SK-JAB/2020'
-        };
+        const payload: CreatePegawaiRequest = { ...baseCreatePayload };
         const mockResponse = { id: 1, ...payload };
 
         vi.mocked(apiClient.post).mockResolvedValueOnce(mockResponse);
@@ -198,16 +205,10 @@ describe('Pegawai Service Unit Tests', () => {
 
     it('create: harus menerima payload dengan NIP + Password (bikin akun login)', async () => {
         const payload: CreatePegawaiRequest = {
-            nip: '199001012020011001',
+            ...baseCreatePayload,
+            nip: '199001012020011002',
             password: 'rahasia123',
-            role: 'pegawai',
-            status_pegawai_id: 1,
-            nama: 'Budi Santoso',
-            golongan_id: 1,
-            tmt_golongan: '2020-01-15',
-            jabatan_id: 1,
-            satuan_kerja_id: 1,
-            tmt_jabatan: '2020-01-15'
+            role: 'pegawai'
         };
 
         vi.mocked(apiClient.post).mockResolvedValueOnce({ id: 1 } as any);
@@ -218,15 +219,7 @@ describe('Pegawai Service Unit Tests', () => {
     });
 
     it('create: harus TIDAK memanggil method lain (get/put/delete)', async () => {
-        const payload: CreatePegawaiRequest = {
-            status_pegawai_id: 1,
-            nama: 'Budi',
-            golongan_id: 1,
-            tmt_golongan: '2020-01-15',
-            jabatan_id: 1,
-            satuan_kerja_id: 1,
-            tmt_jabatan: '2020-01-15'
-        };
+        const payload: CreatePegawaiRequest = { ...baseCreatePayload };
 
         vi.mocked(apiClient.post).mockResolvedValueOnce({ id: 1 } as any);
 
@@ -240,13 +233,8 @@ describe('Pegawai Service Unit Tests', () => {
 
     it('create: harus meneruskan error validasi (Negative Path)', async () => {
         const payload: CreatePegawaiRequest = {
-            status_pegawai_id: 1,
-            nama: '',
-            golongan_id: 1,
-            tmt_golongan: '2020-01-15',
-            jabatan_id: 1,
-            satuan_kerja_id: 1,
-            tmt_jabatan: '2020-01-15'
+            ...baseCreatePayload,
+            nama: ''
         };
 
         const mockError = new Error('Validasi gagal: nama wajib diisi');
@@ -259,15 +247,9 @@ describe('Pegawai Service Unit Tests', () => {
 
     it('create: harus meneruskan error Duplicate NIP (23505)', async () => {
         const payload: CreatePegawaiRequest = {
-            nip: '199001012020011001',
-            password: 'rahasia123',
-            status_pegawai_id: 1,
-            nama: 'Budi',
-            golongan_id: 1,
-            tmt_golongan: '2020-01-15',
-            jabatan_id: 1,
-            satuan_kerja_id: 1,
-            tmt_jabatan: '2020-01-15'
+            ...baseCreatePayload,
+            nip: '199001012020011003',
+            password: 'rahasia123'
         };
 
         const mockError = new Error('Data sudah terdaftar');
@@ -280,13 +262,8 @@ describe('Pegawai Service Unit Tests', () => {
 
     it('create: harus meneruskan error Foreign Key (23503) jika golongan_id tidak ada', async () => {
         const payload: CreatePegawaiRequest = {
-            status_pegawai_id: 1,
-            nama: 'Budi',
-            golongan_id: 99999,
-            tmt_golongan: '2020-01-15',
-            jabatan_id: 1,
-            satuan_kerja_id: 1,
-            tmt_jabatan: '2020-01-15'
+            ...baseCreatePayload,
+            golongan_id: 99999
         };
 
         const mockError = new Error('Format input tidak valid');

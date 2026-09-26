@@ -1,38 +1,31 @@
-import { apiClient } from '../api/client';
+import { apiClient } from '$lib/api/client';
 import type {
-    User,
     LoginRequest,
     LoginResponse,
-    RegisterRequest,
+    ChangePasswordRequest,
+    User,
     UserListResponse
-} from '../types/auth';
+} from '$lib/types/auth';
 
 const ENDPOINT = '/auth';
 
 export const authService = {
-    /**
-     * Login dengan NIP + password.
-     * Return: token JWT + data user.
-     */
     login: async (data: LoginRequest): Promise<LoginResponse> => {
-        return apiClient.post(`${ENDPOINT}/login`, data);
+        return apiClient.post<LoginResponse>(`${ENDPOINT}/login`, data);
     },
 
-    /**
-     * Register user baru.
-     * Return: data user yang baru dibuat.
-     */
-    register: async (data: RegisterRequest): Promise<User> => {
-        return apiClient.post(`${ENDPOINT}/register`, data);
+    logout: async (): Promise<void> => {
+        return apiClient.post<void>(`${ENDPOINT}/logout`);
     },
 
-    /**
-     * Ambil daftar user (search + pagination).
-     * @param search - keyword pencarian (NIP atau role)
-     * @param page   - nomor halaman (default 1)
-     * @param limit  - jumlah per halaman (default 10)
-     * @param customFetch - fetch dari SvelteKit load (opsional)
-     */
+    me: async (customFetch?: typeof fetch): Promise<User> => {
+        return apiClient.get<User>(`${ENDPOINT}/me`, { customFetch });
+    },
+
+    changePassword: async (data: ChangePasswordRequest): Promise<void> => {
+        return apiClient.post<void>(`${ENDPOINT}/change-password`, data);
+    },
+
     getAll: async (
         search: string = '',
         page: number = 1,
@@ -41,9 +34,12 @@ export const authService = {
     ): Promise<UserListResponse> => {
         const params = new URLSearchParams({
             search,
-            page: page.toString(),
-            limit: limit.toString()
+            page: String(page),
+            limit: String(limit)
         });
-        return apiClient.get(`${ENDPOINT}/users?${params.toString()}`, { customFetch });
+        return apiClient.get<UserListResponse>(
+            `${ENDPOINT}/users?${params.toString()}`,
+            { customFetch }
+        );
     }
 };
