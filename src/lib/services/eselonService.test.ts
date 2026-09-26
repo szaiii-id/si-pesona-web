@@ -26,7 +26,7 @@ describe('Eselon Service Unit Tests', () => {
     // 1. GET ALL
     // =========================================
     it('getAll: harus memanggil apiClient.get dengan endpoint /eselon dan customFetch (Happy Path)', async () => {
-        const mockData = [{ id: 1, nama_eselon: 'Eselon I.a' }];
+        const mockData = [{ id: 1, nama_eselon: 'Eselon I.a', tingkat: 1 }];
         vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
 
         const dummyFetch = vi.fn();
@@ -60,7 +60,7 @@ describe('Eselon Service Unit Tests', () => {
     // 2. GET BY ID
     // =========================================
     it('getById: harus memanggil apiClient.get dengan ID yang disisipkan di URL', async () => {
-        const mockData = { id: 99, nama_eselon: 'Eselon II.a' };
+        const mockData = { id: 99, nama_eselon: 'Eselon II.a', tingkat: 2 };
         vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
 
         const result = await eselonService.getById(99);
@@ -71,7 +71,7 @@ describe('Eselon Service Unit Tests', () => {
     });
 
     it('getById: harus memanggil apiClient.get dengan customFetch jika disisipkan', async () => {
-        const mockData = { id: 5, nama_eselon: 'Eselon III.a' };
+        const mockData = { id: 5, nama_eselon: 'Eselon III.a', tingkat: 3 };
         vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
 
         const dummyFetch = vi.fn();
@@ -92,7 +92,8 @@ describe('Eselon Service Unit Tests', () => {
     // 3. CREATE
     // =========================================
     it('create: harus memanggil apiClient.post beserta payload body', async () => {
-        const payload = { nama_eselon: 'Eselon IV.a' };
+        // ✅ FIX: tambah `tingkat` (wajib di CreateEselonRequest)
+        const payload = { nama_eselon: 'Eselon IV.a', tingkat: 4 };
         const mockResponse = { id: 2, ...payload };
 
         vi.mocked(apiClient.post).mockResolvedValueOnce(mockResponse);
@@ -107,7 +108,8 @@ describe('Eselon Service Unit Tests', () => {
     it('create: harus TIDAK memanggil method lain (put/delete/get)', async () => {
         vi.mocked(apiClient.post).mockResolvedValueOnce({ id: 1 } as any);
 
-        await eselonService.create({ nama_eselon: 'Eselon I.a' });
+        // ✅ FIX: tambah `tingkat`
+        await eselonService.create({ nama_eselon: 'Eselon I.a', tingkat: 1 });
 
         expect(apiClient.post).toHaveBeenCalledTimes(1);
         expect(apiClient.put).not.toHaveBeenCalled();
@@ -119,8 +121,9 @@ describe('Eselon Service Unit Tests', () => {
         const mockError = new Error('Validasi gagal: nama tidak boleh kosong');
         vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
 
+        // ✅ FIX: tambah `tingkat` (meskipun nama kosong — test negative path)
         await expect(
-            eselonService.create({ nama_eselon: '' })
+            eselonService.create({ nama_eselon: '', tingkat: 1 })
         ).rejects.toThrow('Validasi gagal');
 
         expect(apiClient.post).toHaveBeenCalledTimes(1);
@@ -130,7 +133,8 @@ describe('Eselon Service Unit Tests', () => {
     // 4. UPDATE
     // =========================================
     it('update: harus memanggil apiClient.put beserta ID dan payload body', async () => {
-        const payload = { nama_eselon: 'Eselon III.b' };
+        // ✅ FIX: tambah `tingkat` (wajib di UpdateEselonRequest)
+        const payload = { nama_eselon: 'Eselon III.b', tingkat: 3 };
         const mockResponse = { id: 3, ...payload };
 
         vi.mocked(apiClient.put).mockResolvedValueOnce(mockResponse);
@@ -145,11 +149,15 @@ describe('Eselon Service Unit Tests', () => {
         const mockError = new Error('Nama eselon sudah dipakai');
         vi.mocked(apiClient.put).mockRejectedValueOnce(mockError);
 
+        // ✅ FIX: tambah `tingkat`
         await expect(
-            eselonService.update(3, { nama_eselon: 'Duplikat' })
+            eselonService.update(3, { nama_eselon: 'Duplikat', tingkat: 3 })
         ).rejects.toThrow('sudah dipakai');
 
-        expect(apiClient.put).toHaveBeenCalledWith('/eselon/3', { nama_eselon: 'Duplikat' });
+        expect(apiClient.put).toHaveBeenCalledWith('/eselon/3', {
+            nama_eselon: 'Duplikat',
+            tingkat: 3,
+        });
     });
 
     // =========================================

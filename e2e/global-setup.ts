@@ -1,4 +1,8 @@
 import { request, type APIRequestContext } from '@playwright/test';
+import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // ==========================================
 // KONFIGURASI
@@ -7,14 +11,23 @@ const BACKEND_URL = 'http://localhost:8080';
 const API_PREFIX = '/api/v1';
 
 // Pakai admin dari seeder (bukan register baru).
-// Prasyarat: `make seed-admin` sudah dijalankan.
+// NIP & password harus match dengan:
+//  - backend/cmd/seed/main.go (fallback NIP: 196812251998031004)
+//  - backend/Makefile target `seed-admin` (BOOTSTRAP_ADMIN_PASSWORD via .env)
 const E2E_NIP = '196812251998031004';
 const E2E_PASSWORD = 'sipesona01';
 
 // ==========================================
+// PATH RESOLUTION (ESM-safe)
+// ==========================================
+// Playwright jalan dari `frontend/` (karena playwright.config.ts ada di sana).
+// import.meta.url → file:///.../frontend/e2e/global-setup.ts
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// ==========================================
 // DATA MASTER — diambil dari Excel Data Pegawai
 // ==========================================
-
 const SEED_JENIS = ['Struktural', 'JFT', 'JFU'];
 
 const SEED_ESELON = [
@@ -57,6 +70,90 @@ const SEED_JABATAN = [
         eselon: 'Pengawas',
     },
 ];
+
+// ==========================================
+// HELPER — AUTO-SEED ADMIN (idempotent)
+// ==========================================
+// Cek login dulu — kalau 401, jalankan CLI seeder.
+//
+// Perintah seeder (dari backend/Makefile target `seed-admin`):
+//   cd backend && go run cmd/seed/main.go
+//
+// Seeder idempotent:
+//   - Kalau admin sudah ada → skip (tidak error)
+//   - Kalau belum ada → insert admin
+async function ensureAdminExists(api: APIRequestContext): Promise<void> {
+    const loginCheck = await api.post(`${API_PREFIX}/auth/login`, {
+        data: { nip: E2E_NIP, password: E2E_PASSWORD },
+    });
+
+    if (loginCheck.ok()) {
+        console.log('[E2E Seed] ⏭️  Admin sudah ada');
+        return;
+    }
+
+    console.log('[E2E Seed] 🔧 Admin belum ada — auto-seed via CLI...');
+
+    // Naik dari frontend/e2e/ → frontend/ → project-root → backend/
+    const projectRoot = resolve(__dirname, '..', '..');
+    const backendDir = resolve(projectRoot, 'backend');
+
+    if (!existsSync(backendDir)) {
+        throw new Error(
+            `[E2E Seed] ❌ Folder backend tidak ditemukan: ${backendDir}\n` +
+            `       Pastikan global-setup.ts ada di frontend/e2e/.`
+        );
+    }
+
+    try {
+        // ✅ Command yang BENAR (dari Makefile target `seed-admin`):
+        //    `go run cmd/seed/main.go` — TANPA argumen.
+        //
+        // Env override:
+        //  - BOOTSTRAP_ADMIN_NIP       → paksa sama dengan E2E_NIP
+        //  - BOOTSTRAP_ADMIN_PASSWORD  → paksa sama dengan E2E_PASSWORD
+        //  - APP_ENV                   → 'development' (agar password opsional)
+        //
+        // Dengan env override ini, kita TIDAK tergantung .env atau default
+        // password di seeder — password admin DIJAMIN sama dengan test.
+        execSync('go run cmd/seed/main.go', {
+            cwd: backendDir,
+            stdio: 'inherit',
+            timeout: 60_000,
+            env: {
+                ...process.env,
+                BOOTSTRAP_ADMIN_NIP: E2E_NIP,
+                BOOTSTRAP_ADMIN_PASSWORD: E2E_PASSWORD,
+                APP_ENV: 'development',
+            },
+        });
+
+        console.log('[E2E Seed] ✅ Admin berhasil di-seed via CLI');
+
+        // Verifikasi login ulang
+        const verifyLogin = await api.post(`${API_PREFIX}/auth/login`, {
+            data: { nip: E2E_NIP, password: E2E_PASSWORD },
+        });
+
+        if (!verifyLogin.ok()) {
+            const text = await verifyLogin.text();
+            throw new Error(
+                `[E2E Seed] ❌ Login tetap gagal setelah seed: ` +
+                `${verifyLogin.status()} — ${text}`
+            );
+        }
+
+        console.log('[E2E Seed] ✅ Verifikasi login berhasil');
+    } catch (err) {
+        if (err instanceof Error) {
+            throw new Error(
+                `[E2E Seed] ❌ Gagal auto-seed admin: ${err.message}\n` +
+                `       Coba jalankan manual: cd backend && make seed-admin`
+            );
+        }
+        throw err;
+    }
+}
 
 // ==========================================
 // HELPER — SEED ONE (IDEMPOTENT)
@@ -125,6 +222,11 @@ export default async function globalSetup() {
 
     try {
         // -----------------------------------------
+        // 0. PASTIKAN ADMIN ADA (auto-seed kalau belum)
+        // -----------------------------------------
+        await ensureAdminExists(api);
+
+        // -----------------------------------------
         // 1. LOGIN — pakai admin dari seeder
         // Cookie jwt otomatis disimpan oleh APIRequestContext
         // -----------------------------------------
@@ -134,13 +236,11 @@ export default async function globalSetup() {
 
         if (!loginRes.ok()) {
             const text = await loginRes.text();
-            console.error(
-                `[E2E Seed] ❌ Login gagal (${loginRes.status()}): ${text}`
+            throw new Error(
+                `[E2E Seed] ❌ Login gagal (${loginRes.status()}): ${text}\n` +
+                `       Admin sudah di-seed tapi login tetap gagal. ` +
+                `Cek kredensial atau DB state.`
             );
-            console.error(
-                '[E2E Seed] Pastikan admin sudah di-seed: `make seed-admin`'
-            );
-            return;
         }
 
         console.log('[E2E Seed] ✅ Login berhasil (cookie jwt tersimpan)');
@@ -274,6 +374,7 @@ export default async function globalSetup() {
         console.log('[E2E] ============================================\n');
     } catch (err) {
         console.error('[E2E Seed] ❌ Error global:', err);
+        throw err;   // ← PENTING: throw, biar Playwright fail global setup
     } finally {
         await api.dispose();
     }
