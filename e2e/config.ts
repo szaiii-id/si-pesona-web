@@ -7,7 +7,25 @@
 //
 // Kenapa: supaya logika port TIDAK PERNAH mismatch antara
 // config dan global-setup.
+//
+// ⚠️ PENTING: loadEnv() di sini dijalankan SEBELUM membaca
+// process.env apapun. Ini menghindari race condition dengan
+// ESM import hoisting di playwright.config.ts.
+// (Kalau loadEnv dipanggil di playwright.config.ts, dia jalan
+//  SETELAH e2e/config.ts di-resolve — sehingga .env belum ke-load
+//  saat SHARD_INDEX dibaca.)
 
+import { config as loadEnv } from 'dotenv';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Load .env dari root project — SEBELUM baca process.env apapun
+const __dirname = dirname(fileURLToPath(import.meta.url));
+loadEnv({ path: resolve(__dirname, '..', '..', '.env') });
+
+// ==========================================
+// ENV-DRIVEN CONFIG
+// ==========================================
 export const isCI = !!process.env.CI;
 export const SHARD_INDEX = Number(process.env.SHARD_INDEX ?? '0');
 

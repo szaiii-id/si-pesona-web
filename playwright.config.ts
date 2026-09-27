@@ -1,7 +1,4 @@
 import { defineConfig, devices } from '@playwright/test';
-import { config as loadEnv } from 'dotenv';
-import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import {
     isCI,
@@ -13,15 +10,11 @@ import {
 } from './e2e/config';
 
 // ==========================================
-// LOAD .ENV (untuk lokal)
+// CATATAN: loadEnv() SUDAH dijalankan di e2e/config.ts
 // ==========================================
-// Di lokal, process.env belum punya DATABASE_URL, JWT_SECRET, dll.
-// Load dari root project: ../.env
-//
-// Di CI, env sudah di-set via GitHub Actions — loadEnv tidak error
-// (file .env tidak ada → di-skip).
-const __dirname = dirname(fileURLToPath(import.meta.url));
-loadEnv({ path: resolve(__dirname, '..', '.env') });
+// Jangan panggil loadEnv() di sini — akan race dengan import
+// e2e/config.ts yang di-hoist oleh ESM. Lihat komentar di
+// e2e/config.ts untuk detail.
 
 // ==========================================
 // WORKERS
@@ -106,7 +99,7 @@ export default defineConfig({
             stdout: 'pipe',
             stderr: 'pipe',
             env: {
-                // Di lokal: dari .env (loadEnv)
+                // Di lokal: dari .env (loadEnv di e2e/config.ts)
                 // Di CI: dari GitHub Actions env
                 DATABASE_URL: process.env.DATABASE_URL || '',
                 PORT: String(BACKEND_PORT),
