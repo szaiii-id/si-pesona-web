@@ -191,39 +191,85 @@ export async function logout(page: Page): Promise<void> {
 }
 
 // ==========================================
-// HELPER: CLEANUP DATA E2E
+// HELPER: CLEANUP DATA E2E (API-BASED)
 // ==========================================
 /**
- * Cleanup data E2E dari halaman /pegawai.
- * Hapus semua pegawai dengan nama prefix "[E2E]".
+ * Cleanup data E2E via API langsung (bukan UI).
  *
- * Dipakai di afterEach test import/export.
+ * Strategi:
+ *   1. GET /api/v1/pegawai?limit=1000 → ambil semua
+ *   2. Filter nama mengandung "[E2E]"
+ *   3. DELETE satu per satu via API
+ *   4. Loop max 5 kali (untuk handle pagination / data besar)
+ *
+ * Kenapa API, bukan UI:
+ *   - UI-based cleanup rentan race condition (tabel belum refresh,
+ *     modal konfirmasi belum muncul, dll) → kadang tidak hapus semua.
+ *   - API-based cleanup deterministic: panggil → hapus → selesai.
+ *
+ * Dipakai di beforeEach & afterEach test import/export.
  */
 export async function cleanupE2EData(page: Page): Promise<void> {
+    const MAX_ROUNDS = 5;
+
     try {
-        await page.goto('/pegawai', { waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(500);
-
-        // Loop hapus — max 20 iterasi (safety)
-        for (let i = 0; i < 20; i++) {
-            const firstRow = page.getByRole('row', { name: /\[E2E\]/i }).first();
-            if (!(await firstRow.isVisible().catch(() => false))) break;
-
-            await firstRow
-                .getByRole('button', { name: /Hapus/i })
-                .click()
-                .catch(() => {});
-            await page.waitForTimeout(300);
-
-            const btnKonfirmasi = page.getByRole('button', {
-                name: /Ya, Hapus Data/i,
-            });
-            if (await btnKonfirmasi.isVisible().catch(() => false)) {
-                await btnKonfirmasi.click().catch(() => {});
+        for (let round = 0; round < MAX_ROUNDS; round++) {
+            // 1. Ambil semua pegawai
+            const listRes = await page.request.get('/api/v1/pegawai?limit=1000');
+            if (!listRes.ok()) {
+                // Kalau gagal (mis. 401 karena belum login), keluar
+                console.warn(
+                    `[E2E Cleanup] ⚠️  GET /pegawai gagal: HTTP ${listRes.status()}`
+                );
+                break;
             }
-            await page.waitForTimeout(500);
+
+            const body = await listRes.json();
+            const items: any[] = body.data ?? [];
+
+            // 2. Filter nama mengandung "[E2E]"
+            const e2eItems = items.filter(
+                (p) => typeof p.nama === 'string' && p.nama.includes('[E2E]')
+            );
+
+            if (e2eItems.length === 0) {
+                // Tidak ada data E2E — selesai
+                break;
+            }
+
+            console.log(
+                `[E2E Cleanup] 🧹 Round ${round + 1}: hapus ${e2eItems.length} pegawai [E2E]...`
+            );
+
+            // 3. Hapus satu per satu via API
+            let deletedCount = 0;
+            for (const p of e2eItems) {
+                const delRes = await page.request
+                    .delete(`/api/v1/pegawai/${p.id}`)
+                    .catch(() => null);
+
+                if (delRes && delRes.ok()) {
+                    deletedCount++;
+                } else {
+                    console.warn(
+                        `[E2E Cleanup] ⚠️  Gagal hapus id=${p.id} (nip=${p.nip}): ` +
+                        `HTTP ${delRes?.status() ?? 'no-response'}`
+                    );
+                }
+            }
+
+            console.log(
+                `[E2E Cleanup] ✅ Round ${round + 1}: ${deletedCount}/${e2eItems.length} terhapus`
+            );
+
+            // 4. Kalau tidak ada yang terhapus di round ini → stop (hindari infinite loop)
+            if (deletedCount === 0) break;
+
+            // 5. Kalau jumlah item E2E < 10, berarti sudah hampir kosong → cukup 1 round
+            if (e2eItems.length < 10) break;
         }
-    } catch {
+    } catch (err) {
         // Cleanup best-effort — abaikan error
+        console.warn('[E2E Cleanup] ⚠️  Error (diabaikan):', err);
     }
 }
