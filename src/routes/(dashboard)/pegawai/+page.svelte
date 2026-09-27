@@ -190,7 +190,7 @@
         </p>
     </div>
 
-    <!-- Baris: Search + Tombol Tambah -->
+<!-- Baris: Search + Tombol Tambah + Import/Export -->
     <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
         <div class="relative flex-1 max-w-md">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -220,16 +220,32 @@
             {/if}
         </div>
 
-        <button
-            onclick={openTambah}
-            class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg text-sm font-medium
-                   transition-colors shadow-sm flex items-center justify-center gap-2 shrink-0"
-        >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Tambah Pegawai
-        </button>
+        <div class="flex items-center gap-2 shrink-0">
+            <!-- Tombol Import/Export — admin only -->
+            {#if $user?.role === 'admin'}
+                <a
+                    href="/pegawai/import-export"
+                    class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2.5 rounded-lg
+                           text-sm font-medium transition-colors flex items-center justify-center gap-2"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                    Import/Export
+                </a>
+            {/if}
+
+            <button
+                onclick={openTambah}
+                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg text-sm font-medium
+                       transition-colors shadow-sm flex items-center justify-center gap-2"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                Tambah Pegawai
+            </button>
+        </div>
     </div>
 
     <!-- Info sedang mencari -->

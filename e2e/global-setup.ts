@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 // ==========================================
 // KONFIGURASI
 // ==========================================
-const BACKEND_URL = 'http://localhost:8080';
+const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
 const API_PREFIX = '/api/v1';
 
 // Pakai admin dari seeder (bukan register baru).
@@ -113,6 +113,7 @@ async function ensureAdminExists(api: APIRequestContext): Promise<void> {
         //  - BOOTSTRAP_ADMIN_NIP       → paksa sama dengan E2E_NIP
         //  - BOOTSTRAP_ADMIN_PASSWORD  → paksa sama dengan E2E_PASSWORD
         //  - APP_ENV                   → 'development' (agar password opsional)
+        //  - DATABASE_URL              → teruskan dari env (untuk shard DB)
         //
         // Dengan env override ini, kita TIDAK tergantung .env atau default
         // password di seeder — password admin DIJAMIN sama dengan test.
@@ -122,6 +123,8 @@ async function ensureAdminExists(api: APIRequestContext): Promise<void> {
             timeout: 60_000,
             env: {
                 ...process.env,
+                // Teruskan DATABASE_URL dari parent (untuk shard DB)
+                DATABASE_URL: process.env.DATABASE_URL || '',
                 BOOTSTRAP_ADMIN_NIP: E2E_NIP,
                 BOOTSTRAP_ADMIN_PASSWORD: E2E_PASSWORD,
                 APP_ENV: 'development',
@@ -216,6 +219,7 @@ async function fetchIdByName(
 export default async function globalSetup() {
     console.log('\n[E2E] ============================================');
     console.log('[E2E] Global Setup — Seed Master Data');
+    console.log(`[E2E] Backend URL: ${BACKEND_URL}`);
     console.log('[E2E] ============================================\n');
 
     const api = await request.newContext({ baseURL: BACKEND_URL });

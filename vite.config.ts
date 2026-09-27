@@ -24,7 +24,9 @@ export default defineConfig({
     server: {
         proxy: {
             '/api': {
-                target: 'http://sipesona:8080',
+                // Dinamis dari env — CI set BACKEND_URL=http://localhost:8080
+                // Lokal/Docker default: http://sipesona:8080
+                target: process.env.BACKEND_URL || 'http://sipesona:8080',
                 changeOrigin: true,
                 secure: false
             }

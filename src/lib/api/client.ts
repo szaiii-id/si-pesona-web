@@ -1,6 +1,6 @@
 import type { ApiResponse } from '../types';
 
-const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+export const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export interface ApiClientOptions extends RequestInit {
     customFetch?: typeof fetch;

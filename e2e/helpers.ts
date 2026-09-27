@@ -189,3 +189,41 @@ export async function logout(page: Page): Promise<void> {
 
     await expect(page).toHaveURL(/\/login/, { timeout: 10_000 });
 }
+
+// ==========================================
+// HELPER: CLEANUP DATA E2E
+// ==========================================
+/**
+ * Cleanup data E2E dari halaman /pegawai.
+ * Hapus semua pegawai dengan nama prefix "[E2E]".
+ *
+ * Dipakai di afterEach test import/export.
+ */
+export async function cleanupE2EData(page: Page): Promise<void> {
+    try {
+        await page.goto('/pegawai', { waitUntil: 'domcontentloaded' });
+        await page.waitForTimeout(500);
+
+        // Loop hapus — max 20 iterasi (safety)
+        for (let i = 0; i < 20; i++) {
+            const firstRow = page.getByRole('row', { name: /\[E2E\]/i }).first();
+            if (!(await firstRow.isVisible().catch(() => false))) break;
+
+            await firstRow
+                .getByRole('button', { name: /Hapus/i })
+                .click()
+                .catch(() => {});
+            await page.waitForTimeout(300);
+
+            const btnKonfirmasi = page.getByRole('button', {
+                name: /Ya, Hapus Data/i,
+            });
+            if (await btnKonfirmasi.isVisible().catch(() => false)) {
+                await btnKonfirmasi.click().catch(() => {});
+            }
+            await page.waitForTimeout(500);
+        }
+    } catch {
+        // Cleanup best-effort — abaikan error
+    }
+}
