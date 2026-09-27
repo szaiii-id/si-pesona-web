@@ -5,6 +5,7 @@ import type {
     CreatePegawaiRequest,
     UpdatePegawaiRequest
 } from '$lib/types/pegawai';
+import type { UpdateNIPRequest, AuditNIP } from '$lib/types/audit_nip';
 
 // ==========================================
 // MOCKING DEPENDENCIES
@@ -14,6 +15,7 @@ vi.mock('../api/client', () => ({
         get: vi.fn(),
         post: vi.fn(),
         put: vi.fn(),
+        patch: vi.fn(),        // ← TAMBAH (untuk updateNIP)
         delete: vi.fn(),
     }
 }));
@@ -374,5 +376,244 @@ describe('Pegawai Service Unit Tests', () => {
         expect(apiClient.get).not.toHaveBeenCalled();
         expect(apiClient.post).not.toHaveBeenCalled();
         expect(apiClient.put).not.toHaveBeenCalled();
+    });
+
+    // =========================================
+    // 7. UPDATE NIP (F1 — Admin only + Audit Log)
+    // =========================================
+    it('updateNIP: harus memanggil apiClient.patch dengan ID + endpoint /nip + payload', async () => {
+        const payload: UpdateNIPRequest = {
+            nip: '199001012020019999',
+            alasan: 'Perbaikan typo digit ke-10'
+        };
+        const mockResponse = {
+            id: 5,
+            nip: '199001012020019999',
+            nama: 'Budi Santoso'
+        };
+
+        vi.mocked(apiClient.patch).mockResolvedValueOnce(mockResponse);
+
+        const result = await pegawaiService.updateNIP(5, payload);
+
+        expect(apiClient.patch).toHaveBeenCalledTimes(1);
+        expect(apiClient.patch).toHaveBeenCalledWith(
+            '/pegawai/5/nip',
+            payload
+        );
+        expect(result).toEqual(mockResponse);
+    });
+
+    it('updateNIP: harus TIDAK memanggil method lain (get/post/put/delete)', async () => {
+        const payload: UpdateNIPRequest = {
+            nip: '199001012020019999',
+            alasan: 'Perbaikan typo'
+        };
+
+        vi.mocked(apiClient.patch).mockResolvedValueOnce({ id: 5 } as any);
+
+        await pegawaiService.updateNIP(5, payload);
+
+        expect(apiClient.patch).toHaveBeenCalledTimes(1);
+        expect(apiClient.get).not.toHaveBeenCalled();
+        expect(apiClient.post).not.toHaveBeenCalled();
+        expect(apiClient.put).not.toHaveBeenCalled();
+        expect(apiClient.delete).not.toHaveBeenCalled();
+    });
+
+    it('updateNIP: harus meneruskan error Forbidden 403 (bukan admin) (Negative Path)', async () => {
+        const payload: UpdateNIPRequest = {
+            nip: '199001012020019999',
+            alasan: 'Perbaikan typo'
+        };
+
+        const mockError = new Error('Anda tidak memiliki akses untuk mengubah NIP');
+        vi.mocked(apiClient.patch).mockRejectedValueOnce(mockError);
+
+        await expect(pegawaiService.updateNIP(5, payload)).rejects.toThrow('tidak memiliki akses');
+
+        expect(apiClient.patch).toHaveBeenCalledWith('/pegawai/5/nip', payload);
+    });
+
+    it('updateNIP: harus meneruskan error Duplicate NIP (409/400) (Negative Path)', async () => {
+        const payload: UpdateNIPRequest = {
+            nip: '199001012020011001',
+            alasan: 'Perbaikan typo'
+        };
+
+        const mockError = new Error('Data sudah terdaftar');
+        vi.mocked(apiClient.patch).mockRejectedValueOnce(mockError);
+
+        await expect(pegawaiService.updateNIP(5, payload)).rejects.toThrow('sudah terdaftar');
+    });
+
+    it('updateNIP: harus meneruskan error validasi (alasan < 10 char) (Negative Path)', async () => {
+        const payload: UpdateNIPRequest = {
+            nip: '199001012020019999',
+            alasan: 'pendek'
+        };
+
+        const mockError = new Error('Validasi gagal: alasan minimal 10 karakter');
+        vi.mocked(apiClient.patch).mockRejectedValueOnce(mockError);
+
+        await expect(pegawaiService.updateNIP(5, payload)).rejects.toThrow('Validasi gagal');
+    });
+
+    it('updateNIP: harus meneruskan error Not Found (pegawai tidak ada) (Negative Path)', async () => {
+        const payload: UpdateNIPRequest = {
+            nip: '199001012020019999',
+            alasan: 'Perbaikan typo'
+        };
+
+        const mockError = new Error('Data tidak ditemukan');
+        vi.mocked(apiClient.patch).mockRejectedValueOnce(mockError);
+
+        await expect(pegawaiService.updateNIP(9999, payload)).rejects.toThrow('Data tidak ditemukan');
+
+        expect(apiClient.patch).toHaveBeenCalledWith('/pegawai/9999/nip', payload);
+    });
+
+    it('updateNIP: harus mengirim payload dengan field nip & alasan persis', async () => {
+        const payload: UpdateNIPRequest = {
+            nip: '199001012020019999',
+            alasan: 'Perbaikan typo digit ke-10'
+        };
+
+        vi.mocked(apiClient.patch).mockResolvedValueOnce({ id: 5 } as any);
+
+        await pegawaiService.updateNIP(5, payload);
+
+        const calledPayload = vi.mocked(apiClient.patch).mock.calls[0][1];
+        expect(calledPayload).toEqual({
+            nip: '199001012020019999',
+            alasan: 'Perbaikan typo digit ke-10'
+        });
+    });
+
+    it('updateNIP: ID besar (tidak overflow) tetap terkirim dengan benar', async () => {
+        const payload: UpdateNIPRequest = {
+            nip: '199001012020019999',
+            alasan: 'Perbaikan typo'
+        };
+
+        vi.mocked(apiClient.patch).mockResolvedValueOnce({ id: 999999 } as any);
+
+        await pegawaiService.updateNIP(999999, payload);
+
+        expect(apiClient.patch).toHaveBeenCalledWith('/pegawai/999999/nip', payload);
+    });
+
+    // =========================================
+    // 8. GET AUDIT NIP (F1)
+    // =========================================
+    it('getAuditNIP: harus memanggil apiClient.get dengan endpoint /audit-nip (Happy Path)', async () => {
+        const mockData: AuditNIP[] = [
+            {
+                id: 1,
+                pegawai_id: 5,
+                nip_lama: '199001012020011001',
+                nip_baru: '199001012020019999',
+                alasan: 'Perbaikan typo digit ke-10',
+                diubah_oleh: 1,
+                nama_pengubah: 'Admin Utama',
+                created_at: '2026-01-15T10:30:00Z'
+            }
+        ];
+
+        vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
+
+        const result = await pegawaiService.getAuditNIP(5);
+
+        expect(apiClient.get).toHaveBeenCalledTimes(1);
+        expect(apiClient.get).toHaveBeenCalledWith(
+            '/pegawai/5/audit-nip',
+            { customFetch: undefined }
+        );
+        expect(result).toEqual(mockData);
+    });
+
+    it('getAuditNIP: harus teruskan customFetch jika disisipkan (SSR)', async () => {
+        vi.mocked(apiClient.get).mockResolvedValueOnce([]);
+
+        const dummyFetch = vi.fn();
+        await pegawaiService.getAuditNIP(5, dummyFetch);
+
+        expect(apiClient.get).toHaveBeenCalledWith(
+            '/pegawai/5/audit-nip',
+            { customFetch: dummyFetch }
+        );
+    });
+
+    it('getAuditNIP: harus handle response array kosong (belum ada audit)', async () => {
+        vi.mocked(apiClient.get).mockResolvedValueOnce([]);
+
+        const result = await pegawaiService.getAuditNIP(5);
+
+        expect(result).toEqual([]);
+        expect(result).toHaveLength(0);
+    });
+
+    it('getAuditNIP: harus meneruskan error Not Found (pegawai tidak ada) (Negative Path)', async () => {
+        const mockError = new Error('Data tidak ditemukan');
+        vi.mocked(apiClient.get).mockRejectedValueOnce(mockError);
+
+        await expect(pegawaiService.getAuditNIP(9999)).rejects.toThrow('Data tidak ditemukan');
+
+        expect(apiClient.get).toHaveBeenCalledWith(
+            '/pegawai/9999/audit-nip',
+            { customFetch: undefined }
+        );
+    });
+
+    it('getAuditNIP: harus meneruskan error Server 500 (Negative Path)', async () => {
+        const mockError = new Error('Internal Server Error');
+        vi.mocked(apiClient.get).mockRejectedValueOnce(mockError);
+
+        await expect(pegawaiService.getAuditNIP(5)).rejects.toThrow('Internal Server Error');
+    });
+
+    it('getAuditNIP: harus TIDAK memanggil method lain (post/put/patch/delete)', async () => {
+        vi.mocked(apiClient.get).mockResolvedValueOnce([]);
+
+        await pegawaiService.getAuditNIP(5);
+
+        expect(apiClient.get).toHaveBeenCalledTimes(1);
+        expect(apiClient.post).not.toHaveBeenCalled();
+        expect(apiClient.put).not.toHaveBeenCalled();
+        expect(apiClient.patch).not.toHaveBeenCalled();
+        expect(apiClient.delete).not.toHaveBeenCalled();
+    });
+
+    it('getAuditNIP: harus mengembalikan array dengan multiple entries (urutan terjaga)', async () => {
+        const mockData: AuditNIP[] = [
+            {
+                id: 2,
+                pegawai_id: 5,
+                nip_lama: '199001012020019999',
+                nip_baru: '199001012020018888',
+                alasan: 'Perbaikan kedua',
+                diubah_oleh: 1,
+                nama_pengubah: 'Admin Utama',
+                created_at: '2026-02-01T08:00:00Z'
+            },
+            {
+                id: 1,
+                pegawai_id: 5,
+                nip_lama: '199001012020011001',
+                nip_baru: '199001012020019999',
+                alasan: 'Perbaikan pertama',
+                diubah_oleh: 1,
+                nama_pengubah: 'Admin Utama',
+                created_at: '2026-01-15T10:30:00Z'
+            }
+        ];
+
+        vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
+
+        const result = await pegawaiService.getAuditNIP(5);
+
+        expect(result).toHaveLength(2);
+        expect(result[0].id).toBe(2);
+        expect(result[1].id).toBe(1);
     });
 });

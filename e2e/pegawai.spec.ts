@@ -378,7 +378,8 @@ test.describe('E2E: Kepegawaian - Halaman Pegawai', () => {
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
         const row = page.locator('tr').filter({ hasText: uniqueName });
-        const btnEdit = row.getByRole('button', { name: 'Edit' });
+        // ✅ FIX: pakai exact:true supaya tidak bentrok dengan tombol "Edit NIP"
+        const btnEdit = row.getByRole('button', { name: 'Edit', exact: true });
         await expect(btnEdit).toBeVisible({ timeout: TIMEOUT_MEDIUM });
         await btnEdit.click();
 

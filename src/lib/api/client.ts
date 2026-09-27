@@ -120,6 +120,13 @@ export const apiClient = {
             body: body !== undefined ? JSON.stringify(body) : undefined,
         }),
 
+    patch: <T>(endpoint: string, body?: unknown, options?: ApiClientOptions) =>
+        fetchClient<T>(endpoint, {
+            ...options,
+            method: 'PATCH',
+            body: body !== undefined ? JSON.stringify(body) : undefined,
+        }),
+
     delete: <T>(endpoint: string, options?: ApiClientOptions) =>
         fetchClient<T>(endpoint, { ...options, method: 'DELETE' }),
 };

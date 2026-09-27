@@ -73,6 +73,49 @@ describe('API Client Unit Tests', () => {
     });
 
     // =========================================
+    // 3b. HAPPY PATH — PATCH (BARU)
+    // =========================================
+    it('PATCH: harus mengirim body JSON dan method PATCH', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1, nip: '123' }));
+
+        await apiClient.patch('/pegawai/1/nip', { nip: '123', alasan: 'Perbaikan' });
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.method).toBe('PATCH');
+        expect(config.body).toBe(
+            JSON.stringify({ nip: '123', alasan: 'Perbaikan' })
+        );
+    });
+
+    it('PATCH: harus set Content-Type karena ada body', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1 }));
+
+        await apiClient.patch('/pegawai/1/nip', { nip: '123' });
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.headers.get('Content-Type')).toBe('application/json');
+    });
+
+    it('PATCH: harus set credentials="include"', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse({ id: 1 }));
+
+        await apiClient.patch('/pegawai/1/nip', { nip: '123' });
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.credentials).toBe('include');
+    });
+
+    it('PATCH: body undefined → tidak set body', async () => {
+        mockFetch.mockResolvedValueOnce(jsonResponse({ ok: true }));
+
+        await apiClient.patch('/pegawai/1/nip');
+
+        const config = mockFetch.mock.calls[0][1];
+        expect(config.method).toBe('PATCH');
+        expect(config.body).toBeUndefined();
+    });
+
+    // =========================================
     // 4. HAPPY PATH — DELETE
     // =========================================
     it('DELETE: harus request dengan method DELETE', async () => {

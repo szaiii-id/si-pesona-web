@@ -1,10 +1,12 @@
 <script lang="ts">
     import type { PageData } from './$types';
-    import { goto, invalidateAll } from '$app/navigation';
+    import { goto } from '$app/navigation';
     import { pegawaiService } from '$lib/services/pegawaiService';
     import type { Pegawai } from '$lib/types/pegawai';
+    import { user } from '$lib/stores/authStore';
 
     import PegawaiForm from '$lib/components/pegawai/PegawaiForm.svelte';
+    import EditNIPModal from '$lib/components/pegawai/EditNIPModal.svelte';
     import { confirmDialog } from '$lib/stores/confirm.svelte';
 
     // ==========================================
@@ -61,7 +63,7 @@
     });
 
     // ==========================================
-    // 2. STATE MODAL
+    // 2. STATE MODAL FORM
     // ==========================================
     let isModalOpen = $state(false);
     let modalMode = $state<'tambah' | 'edit'>('tambah');
@@ -69,7 +71,13 @@
     let isDeleting = $state(false);
 
     // ==========================================
-    // 3. HANDLER: BUKA MODAL
+    // 2b. STATE MODAL EDIT NIP
+    // ==========================================
+    let isEditNIPOpen = $state(false);
+    let editNIPPegawai = $state<Pegawai | null>(null);
+
+    // ==========================================
+    // 3. HANDLER: BUKA MODAL FORM
     // ==========================================
     function openTambah() {
         modalMode = 'tambah';
@@ -89,7 +97,26 @@
     }
 
     // ==========================================
-    // 4. HANDLER: SUKSES SIMPAN
+    // 3b. HANDLER: BUKA MODAL EDIT NIP
+    // ==========================================
+    function openEditNIP(p: Pegawai) {
+        editNIPPegawai = p;
+        isEditNIPOpen = true;
+    }
+
+    function closeEditNIP() {
+        isEditNIPOpen = false;
+        editNIPPegawai = null;
+    }
+
+    function handleEditNIPSuccess(updated: Pegawai) {
+        const idx = listPegawai.findIndex((x) => x.id === updated.id);
+        if (idx !== -1) listPegawai[idx] = updated;
+        closeEditNIP();
+    }
+
+    // ==========================================
+    // 4. HANDLER: SUKSES SIMPAN FORM
     // ==========================================
     function handleSuccess(p: Pegawai, mode: 'tambah' | 'edit') {
         if (mode === 'tambah') {
@@ -163,16 +190,13 @@
         </p>
     </div>
 
-    <!-- Baris: Search + Tombol Tambah (SEJAJAR) -->
+    <!-- Baris: Search + Tombol Tambah -->
     <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
-        <!-- Search Bar (Real-time dengan Debounce) -->
         <div class="relative flex-1 max-w-md">
-            <!-- Icon search kiri -->
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
 
-            <!-- Input search -->
             <input
                 type="text"
                 bind:value={searchInput}
@@ -181,7 +205,6 @@
                        focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
             />
 
-            <!-- Tombol clear (X) -->
             {#if searchInput}
                 <button
                     type="button"
@@ -197,7 +220,6 @@
             {/if}
         </div>
 
-        <!-- Tombol Tambah Pegawai (SEJAJAR dengan search) -->
         <button
             onclick={openTambah}
             class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg text-sm font-medium
@@ -247,7 +269,7 @@
                         <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider">Nama</th>
                         <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider">NIP</th>
                         <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
-                        <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right w-64">Aksi</th>
+                        <th class="py-3 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right w-72">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -280,7 +302,7 @@
                                 </td>
                                 <td class="py-3 px-6">
                                     <div class="flex flex-col items-end gap-1.5">
-                                        <!-- Baris 1: Golongan & Jabatan -->
+                                        <!-- Baris 1: Golongan, Jabatan, Audit NIP -->
                                         <div class="flex items-center gap-1.5">
                                             <a
                                                 href={`/pegawai/${pegawai.id}/riwayat-golongan`}
@@ -307,10 +329,40 @@
                                                 </svg>
                                                 Jabatan
                                             </a>
+
+                                            {#if $user?.role === 'admin'}
+                                                <a
+                                                    href={`/pegawai/${pegawai.id}/audit-nip`}
+                                                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium
+                                                           text-slate-700 bg-slate-50 hover:bg-slate-100
+                                                           transition-all duration-200"
+                                                    title="Riwayat Audit NIP"
+                                                >
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                    </svg>
+                                                    Audit NIP
+                                                </a>
+                                            {/if}
                                         </div>
 
-                                        <!-- Baris 2: Edit & Hapus -->
+                                        <!-- Baris 2: Edit NIP, Edit, Hapus -->
                                         <div class="flex items-center gap-1.5">
+                                            {#if $user?.role === 'admin'}
+                                                <button
+                                                    onclick={() => openEditNIP(pegawai)}
+                                                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium
+                                                           text-amber-700 bg-amber-50 hover:bg-amber-100
+                                                           transition-all duration-200"
+                                                    title="Edit NIP Pegawai"
+                                                >
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                                                    </svg>
+                                                    Edit NIP
+                                                </button>
+                                            {/if}
+
                                             <button
                                                 onclick={() => openEdit(pegawai)}
                                                 class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium
@@ -382,7 +434,7 @@
 </div>
 
 <!-- ============================================== -->
-<!-- FORM PEGAWAI -->
+<!-- MODAL FORM PEGAWAI -->
 <!-- ============================================== -->
 <PegawaiForm
     bind:isOpen={isModalOpen}
@@ -394,4 +446,14 @@
     {listSatker}
     onSuccess={handleSuccess}
     onClose={closeModal}
+/>
+
+<!-- ============================================== -->
+<!-- MODAL EDIT NIP -->
+<!-- ============================================== -->
+<EditNIPModal
+    bind:isOpen={isEditNIPOpen}
+    pegawai={editNIPPegawai}
+    onSuccess={handleEditNIPSuccess}
+    onClose={closeEditNIP}
 />

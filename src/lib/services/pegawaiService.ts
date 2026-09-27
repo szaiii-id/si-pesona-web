@@ -5,6 +5,7 @@ import type {
     UpdatePegawaiRequest,
     PegawaiListResponse
 } from '$lib/types/pegawai';
+import type { UpdateNIPRequest, AuditNIP } from '$lib/types/audit_nip';
 
 const ENDPOINT = '/pegawai';
 
@@ -41,5 +42,16 @@ export const pegawaiService = {
 
     delete: async (id: number): Promise<void> => {
         return apiClient.delete<void>(`${ENDPOINT}/${id}`);
+    },
+
+    // ==========================================
+    // F1 — Edit NIP + Audit Log
+    // ==========================================
+    updateNIP: async (id: number, data: UpdateNIPRequest): Promise<Pegawai> => {
+        return apiClient.patch<Pegawai>(`${ENDPOINT}/${id}/nip`, data);
+    },
+
+    getAuditNIP: async (id: number, customFetch?: typeof fetch): Promise<AuditNIP[]> => {
+        return apiClient.get<AuditNIP[]>(`${ENDPOINT}/${id}/audit-nip`, { customFetch });
     }
 };
