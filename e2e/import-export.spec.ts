@@ -34,31 +34,6 @@ function statCard(page: Page, label: string) {
 }
 
 // ==========================================
-// DEBUG HELPER — log response API import
-// ==========================================
-function logImportResponses(page: Page, tag: string): void {
-    page.on('response', async (res) => {
-        const url = res.url();
-        if (!url.includes('/pegawai/import')) return;
-
-        try {
-            const body = await res.json();
-            console.log(
-                `[DEBUG ${tag}] ${res.request().method()} ${url} → ${res.status()}`
-            );
-            console.log(
-                `[DEBUG ${tag}] Response body:`,
-                JSON.stringify(body, null, 2)
-            );
-        } catch {
-            console.log(
-                `[DEBUG ${tag}] ${res.request().method()} ${url} → ${res.status()} (non-JSON)`
-            );
-        }
-    });
-}
-
-// ==========================================
 // TEST SUITE
 // ==========================================
 test.describe('E2E: Pegawai — Import/Export Excel', () => {
@@ -147,8 +122,6 @@ test.describe('E2E: Pegawai — Import/Export Excel', () => {
     // 5. PREVIEW VALID
     // =========================================
     test('Upload import valid — preview 2 baris akan di-insert', async ({ page }) => {
-        logImportResponses(page, 'Preview');
-
         await openImportExportPage(page);
 
         const fileInput = page.locator('input[type="file"]');
@@ -178,6 +151,8 @@ test.describe('E2E: Pegawai — Import/Export Excel', () => {
 
         await page.getByRole('button', { name: /^Preview$/ }).click();
 
+        // ⚠️ Pakai "Baris Error:" (titik dua) supaya tidak bentrok dengan
+        // teks "⚠️ Ada 2 baris error..." di bawahnya (strict mode).
         await expect(page.getByText(/Baris Error:/i)).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
         await expect(page.getByRole('button', { name: /Konfirmasi Import/i })).toBeHidden();
@@ -208,8 +183,6 @@ test.describe('E2E: Pegawai — Import/Export Excel', () => {
     // 8. COMMIT IMPORT
     // =========================================
     test('Commit import — data berhasil di-insert', async ({ page }) => {
-        logImportResponses(page, 'Commit');
-
         await openImportExportPage(page);
 
         const fileInput = page.locator('input[type="file"]');
