@@ -7,7 +7,24 @@ import { fileURLToPath } from 'node:url';
 // ==========================================
 // KONFIGURASI
 // ==========================================
-const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
+// Di CI, tiap shard punya backend port sendiri (8081/8082/8083).
+// Di lokal, default 8080.
+//
+// Logika:
+//  - Kalau BACKEND_URL di-set eksplisit di env → pakai itu
+//  - Kalau SHARD_INDEX ada (CI sharding) → port = 8080 + shard
+//  - Kalau tidak ada → lokal, pakai localhost:8080
+//
+// Host:
+//  - CI    → 127.0.0.1 (hindari isu IPv6 ::1 di runner GitHub)
+//  - Lokal → localhost  (nyaman dibuka di browser)
+const isCI = !!process.env.CI;
+const SHARD_INDEX = Number(process.env.SHARD_INDEX ?? '0');
+const HOST = isCI ? '127.0.0.1' : 'localhost';
+const BACKEND_PORT = 8080 + SHARD_INDEX;
+const BACKEND_URL =
+  process.env.BACKEND_URL || `http://${HOST}:${BACKEND_PORT}`;
+
 const API_PREFIX = '/api/v1';
 
 // Pakai admin dari seeder (bukan register baru).
@@ -220,6 +237,8 @@ export default async function globalSetup() {
     console.log('\n[E2E] ============================================');
     console.log('[E2E] Global Setup — Seed Master Data');
     console.log(`[E2E] Backend URL: ${BACKEND_URL}`);
+    console.log(`[E2E] Shard Index: ${SHARD_INDEX || 'local'}`);
+    console.log(`[E2E] CI: ${isCI}`);
     console.log('[E2E] ============================================\n');
 
     const api = await request.newContext({ baseURL: BACKEND_URL });

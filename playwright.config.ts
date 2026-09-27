@@ -3,6 +3,15 @@ import { config as loadEnv } from 'dotenv';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+    isCI,
+    SHARD_INDEX,
+    BACKEND_PORT,
+    FRONTEND_PORT,
+    BACKEND_URL,
+    FRONTEND_URL,
+} from './e2e/config';
+
 // ==========================================
 // LOAD .ENV (untuk lokal)
 // ==========================================
@@ -13,20 +22,6 @@ import { fileURLToPath } from 'node:url';
 // (file .env tidak ada → di-skip).
 const __dirname = dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: resolve(__dirname, '..', '.env') });
-
-// ==========================================
-// ENVIRONMENT DETECTION
-// ==========================================
-const isCI = !!process.env.CI;
-
-// ==========================================
-// SHARD / DB CONFIG
-// ==========================================
-const SHARD_INDEX = Number(process.env.SHARD_INDEX ?? '0');
-const BACKEND_URL = process.env.BACKEND_URL || `http://localhost:${8080 + SHARD_INDEX}`;
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
-const BACKEND_PORT = 8080 + SHARD_INDEX;
-const FRONTEND_PORT = 5173;
 
 // ==========================================
 // WORKERS
@@ -121,6 +116,7 @@ export default defineConfig({
             },
         },
         {
+            // Kirim BACKEND_URL ke Vite dev server supaya proxy /api → backend port yang benar
             command: `BACKEND_URL=${BACKEND_URL} bun run dev --port ${FRONTEND_PORT}`,
             port: FRONTEND_PORT,
             reuseExistingServer: !isCI,
