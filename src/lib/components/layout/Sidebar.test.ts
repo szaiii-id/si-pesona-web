@@ -34,13 +34,11 @@ describe('Sidebar Component', () => {
     // =========================================
     it('harus render nama brand "SI-PESONA"', () => {
         render(Sidebar);
-
         expect(screen.getByText('SI-PESONA')).toBeInTheDocument();
     });
 
     it('harus render tagline "E-Office System"', () => {
         render(Sidebar);
-
         expect(screen.getByText('E-Office System')).toBeInTheDocument();
     });
 
@@ -92,7 +90,7 @@ describe('Sidebar Component', () => {
     });
 
     // =========================================
-    // 4. MENU PEGAWAI (SEKARANG ENABLED)
+    // 4. MENU PEGAWAI (ENABLED)
     // =========================================
     it('menu "Pegawai" harus jadi link ke /pegawai (enabled)', () => {
         render(Sidebar);
@@ -103,38 +101,46 @@ describe('Sidebar Component', () => {
     });
 
     // =========================================
-    // 5. DISABLED MENU ITEMS
+    // 5. MENU MANAJEMEN USER (BARU — ENABLED)
     // =========================================
-    it('menu "Pengguna" disabled — TIDAK boleh jadi link', () => {
+    it('menu "Manajemen User" harus jadi link ke /users', () => {
         render(Sidebar);
 
-        const penggunaLink = screen.queryByRole('link', { name: /^Pengguna$/i });
-        expect(penggunaLink).not.toBeInTheDocument();
+        const link = screen.getByRole('link', { name: /Manajemen User/i });
+        expect(link).toBeInTheDocument();
+        expect(link).toHaveAttribute('href', '/users');
     });
 
-    it('teks menu disabled tetap terlihat ("Pengguna")', () => {
+    it('menu "Manajemen User" ada di group "Sistem"', () => {
         render(Sidebar);
 
-        expect(screen.getByText('Pengguna')).toBeInTheDocument();
-    });
-
-    it('hanya ada 1 badge "Soon" (untuk menu "Pengguna")', () => {
-        render(Sidebar);
-
-        const soonBadges = screen.getAllByText('Soon');
-        expect(soonBadges.length).toBe(1);
+        expect(screen.getByText('Sistem')).toBeInTheDocument();
+        expect(screen.getByText('Manajemen User')).toBeInTheDocument();
     });
 
     // =========================================
-    // 6. MENU RIWAYAT SUDAH TIDAK ADA DI SIDEBAR
+    // 6. MENU LAMA YANG SUDAH TIDAK ADA
     // =========================================
-    it('menu "Riwayat Golongan" TIDAK ada di sidebar (akses via tabel pegawai)', () => {
+    it('menu "Pengguna" (lama) TIDAK ada lagi di sidebar', () => {
+        render(Sidebar);
+
+        expect(screen.queryByText(/^Pengguna$/i)).not.toBeInTheDocument();
+    });
+
+    it('TIDAK ada badge "Soon" — semua menu sudah enabled', () => {
+        render(Sidebar);
+
+        const soonBadges = screen.queryAllByText('Soon');
+        expect(soonBadges.length).toBe(0);
+    });
+
+    it('menu "Riwayat Golongan" TIDAK ada di sidebar', () => {
         render(Sidebar);
 
         expect(screen.queryByText('Riwayat Golongan')).not.toBeInTheDocument();
     });
 
-    it('menu "Riwayat Jabatan" TIDAK ada di sidebar (akses via tabel pegawai)', () => {
+    it('menu "Riwayat Jabatan" TIDAK ada di sidebar', () => {
         render(Sidebar);
 
         expect(screen.queryByText('Riwayat Jabatan')).not.toBeInTheDocument();
@@ -157,6 +163,22 @@ describe('Sidebar Component', () => {
         render(Sidebar);
 
         const activeLink = screen.getByRole('link', { name: /^Pegawai$/i });
+        expect(activeLink.className).toContain('text-blue-700');
+    });
+
+    it('harus tandai menu "Manajemen User" aktif saat pathname /users', () => {
+        mockPathname = '/users';
+        render(Sidebar);
+
+        const activeLink = screen.getByRole('link', { name: /Manajemen User/i });
+        expect(activeLink.className).toContain('text-blue-700');
+    });
+
+    it('harus tandai menu "Manajemen User" aktif untuk sub-path /users/123', () => {
+        mockPathname = '/users/123';
+        render(Sidebar);
+
+        const activeLink = screen.getByRole('link', { name: /Manajemen User/i });
         expect(activeLink.className).toContain('text-blue-700');
     });
 
@@ -189,13 +211,11 @@ describe('Sidebar Component', () => {
     // =========================================
     it('harus render status "Online" di footer', () => {
         render(Sidebar);
-
         expect(screen.getByText('Online')).toBeInTheDocument();
     });
 
     it('harus render versi "v1.0" di footer', () => {
         render(Sidebar);
-
         expect(screen.getByText('v1.0')).toBeInTheDocument();
     });
 
@@ -206,7 +226,17 @@ describe('Sidebar Component', () => {
         const { container } = render(Sidebar);
 
         const svgs = container.querySelectorAll('svg');
-        // Minimal: 1 logo + 8 menu icon (1 disabled + 7 enabled)
+        // Minimal: 1 logo + 8 menu icon
         expect(svgs.length).toBeGreaterThanOrEqual(8);
+    });
+
+    // =========================================
+    // 10. TOTAL MENU ENABLED
+    // =========================================
+    it('harus render total 9 link aktif (Dashboard + 6 master + Pegawai + Manajemen User)', () => {
+        render(Sidebar);
+
+        const links = screen.getAllByRole('link');
+        expect(links.length).toBe(9);
     });
 });

@@ -28,7 +28,7 @@
         {
             title: 'Sistem',
             items: [
-                { label: 'Pengguna', href: '/master-users', icon: 'settings', enabled: false }
+                { label: 'Manajemen User', href: '/users', icon: 'users', enabled: true }
             ]
         }
     ];
