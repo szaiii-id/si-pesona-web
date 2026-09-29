@@ -59,13 +59,80 @@ const SEED_GOLONGAN = [
     { kategori: 'PNS', kode_ruang: 'IV/a', nama_pangkat: 'Pembina' },
 ];
 
-const SEED_SATKER = [
-    'Dinas Pariwisata',
-    'Sekretariat',
-    'Sub Bagian Umum dan Kepegawaian',
-    'Sub Bagian Perencanaan, Keuangan dan Aset',
-    'Bidang Pemasaran Pariwisata',
-    'Bidang Pengembangan Destinasi',
+// ==========================================
+// DATA MASTER — SATUAN KERJA (HIERARKI + ALIAS)
+// ==========================================
+// Format:
+//  - nama:   nama lengkap satker
+//  - alias:  singkatan (opsional, null kalau tidak ada)
+//  - parent: nama parent (null untuk root)
+//
+// ⚠️ Parent harus di-define SEBELUM child di array ini.
+const SEED_SATKER: Array<{
+    nama: string;
+    alias: string | null;
+    parent: string | null;
+}> = [
+    // === Root ===
+    { nama: 'Dinas Pariwisata', alias: 'Dispar', parent: null },
+
+    // === Level 2: Sekretariat ===
+    { nama: 'Sekretariat', alias: 'Sekret', parent: 'Dinas Pariwisata' },
+
+    // === Level 3: Sub Bagian (parent: Sekretariat) ===
+    {
+        nama: 'Sub Bagian Umum dan Kepegawaian',
+        alias: 'Subbag Umum',
+        parent: 'Sekretariat',
+    },
+    {
+        nama: 'Sub Bagian Perencanaan, Keuangan dan Aset',
+        alias: 'Subbag Perencanaan',
+        parent: 'Sekretariat',
+    },
+
+    // === Level 2: Bidang Pemasaran ===
+    {
+        nama: 'Bidang Pemasaran Pariwisata',
+        alias: 'Bid. Pemasaran',
+        parent: 'Dinas Pariwisata',
+    },
+
+    // === Level 3: Seksi di Bidang Pemasaran ===
+    {
+        nama: 'Seksi Promosi Wisata',
+        alias: 'Seksi Promosi',
+        parent: 'Bidang Pemasaran Pariwisata',
+    },
+    {
+        nama: 'Seksi Data dan Informasi Pariwisata',
+        alias: 'Seksi Data',
+        parent: 'Bidang Pemasaran Pariwisata',
+    },
+
+    // === Level 2: Bidang Pengembangan Destinasi ===
+    {
+        nama: 'Bidang Pengembangan Destinasi',
+        alias: 'Bid. Destinasi',
+        parent: 'Dinas Pariwisata',
+    },
+
+    // === Level 3: Seksi di Bidang Pengembangan Destinasi ===
+    {
+        nama: 'Seksi Pengelolaan Kawasan Pariwisata',
+        alias: 'Seksi Kawasan',
+        parent: 'Bidang Pengembangan Destinasi',
+    },
+    {
+        nama: 'Seksi Pemberdayaan Masyarakat Wisata',
+        alias: 'Seksi Pemberdayaan',
+        parent: 'Bidang Pengembangan Destinasi',
+    },
+    {
+        nama: 'Seksi Pembinaan Usaha Pariwisata',
+        alias: 'Seksi Pembinaan',
+        parent: 'Bidang Pengembangan Destinasi',
+    },
 ];
 
 const SEED_STATUS_PEGAWAI = ['Aktif', 'Cuti', 'Pensiun'];
@@ -312,18 +379,56 @@ export default async function globalSetup() {
             );
         }
 
-        // -----------------------------------------
-        // 5. SEED SATUAN KERJA
+                // -----------------------------------------
+        // 5. SEED SATUAN KERJA (HIERARKI + ALIAS)
         // -----------------------------------------
         console.log('[E2E Seed] --- Satuan Kerja ---');
-        for (const nama of SEED_SATKER) {
-            await seedOne(
+
+        // Map nama → ID, untuk lookup parent
+        const satkerIds = new Map<string, number>();
+
+        for (const s of SEED_SATKER) {
+            // Cari parent ID (kalau ada)
+            const parentId = s.parent ? satkerIds.get(s.parent) ?? null : null;
+
+            // Kalau parent di-specify tapi tidak ketemu → warn & skip
+            if (s.parent && !parentId) {
+                console.warn(
+                    `[E2E Seed] ⚠️  Skip satker "${s.nama}" — ` +
+                    `parent "${s.parent}" tidak ditemukan`
+                );
+                continue;
+            }
+
+            const payload: Record<string, unknown> = {
+                nama_satuan_kerja: s.nama,
+            };
+
+            if (s.alias) payload.alias = s.alias;
+            if (parentId) payload.parent_id = parentId;
+
+            const id = await seedOne(
                 api,
                 `${API_PREFIX}/satker`,
-                { nama_satuan_kerja: nama },
-                `satker: ${nama}`
+                payload,
+                `satker: ${s.nama}` + (s.parent ? ` (parent: ${s.parent})` : '')
             );
-        }
+
+            if (id) {
+                satkerIds.set(s.nama, id);
+            } else {
+                // Kalau 409 (sudah ada), fetch ID-nya
+                const existingId = await fetchIdByName(
+                    api,
+                    `${API_PREFIX}/satker`,
+                    'nama_satuan_kerja',
+                    s.nama
+                );
+                if (existingId) {
+                    satkerIds.set(s.nama, existingId);
+                }
+            }
+        }   
 
         // -----------------------------------------
         // 6. SEED STATUS PEGAWAI

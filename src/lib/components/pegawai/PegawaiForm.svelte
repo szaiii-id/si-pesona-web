@@ -38,7 +38,7 @@
     }: Props = $props();
 
     let formBikinAkun = $state(false);
-    let formNIP = $state('');          // ← NIP sekarang di Data Pegawai
+    let formNIP = $state('');
     let formPassword = $state('');
     let formRole = $state<'admin' | 'pegawai' | 'pimpinan'>('pegawai');
 
@@ -64,13 +64,63 @@
     let formError = $state('');
     let formId = $state(0);
 
+    // ==========================================
+    // SORT SATKER HIERARKI (untuk dropdown)
+    // ==========================================
+    // Susun flat list jadi urutan hierarki (parent dulu, lalu children dengan indentasi).
+    type SatkerOption = Satker & { level: number; label: string };
+
+    let satkerOptions = $derived.by((): SatkerOption[] => {
+        // 1. Bikin map ID → Satker
+        const map = new Map<number, Satker>();
+        for (const s of listSatker) {
+            map.set(s.id, s);
+        }
+
+        // 2. Bikin map parent_id → children
+        const childrenMap = new Map<number | null, Satker[]>();
+        for (const s of listSatker) {
+            const key = s.parent_id ?? null;
+            if (!childrenMap.has(key)) childrenMap.set(key, []);
+            childrenMap.get(key)!.push(s);
+        }
+
+        // 3. Traverse dari root (parent_id = null)
+        const result: SatkerOption[] = [];
+
+        function traverse(parentID: number | null, level: number) {
+            const children = childrenMap.get(parentID) ?? [];
+            // Sort by alias/nama
+            children.sort((a, b) => {
+                const aName = (a.alias ?? a.nama_satuan_kerja).toLowerCase();
+                const bName = (b.alias ?? b.nama_satuan_kerja).toLowerCase();
+                return aName.localeCompare(bName);
+            });
+
+            for (const s of children) {
+                const displayLabel = s.alias
+                    ? `${s.alias} — ${s.nama_satuan_kerja}`
+                    : s.nama_satuan_kerja;
+
+                result.push({ ...s, level, label: displayLabel });
+                traverse(s.id, level + 1);
+            }
+        }
+
+        traverse(null, 0);
+        return result;
+    });
+
+    // ==========================================
+    // EFFECT: Reset form saat modal dibuka / pegawai berubah
+    // ==========================================
     $effect(() => {
         if (!isOpen) return;
 
         if (mode === 'edit' && pegawai) {
             formId = pegawai.id;
             formBikinAkun = false;
-            formNIP = pegawai.nip;        // ← tetap isi dari data
+            formNIP = pegawai.nip;
             formPassword = '';
             formRole = 'pegawai';
             formStatusId = pegawai.status_pegawai_id;
@@ -115,11 +165,9 @@
         formError = '';
     });
 
-    // ─────────────────────────────────────────────────
-    // Validasi:
-    //  - NIP WAJIB SELALU (bukan hanya saat bikinAkun)
-    //  - Password WAJIB hanya saat bikinAkun
-    // ─────────────────────────────────────────────────
+    // ==========================================
+    // VALIDASI
+    // ==========================================
     let isFormValid = $derived(
         formNIP.trim().length >= 5 &&
         formNama.trim().length >= 2 &&
@@ -135,6 +183,9 @@
             formPassword.length >= 8)
     );
 
+    // ==========================================
+    // SUBMIT
+    // ==========================================
     async function handleSubmit(event: Event) {
         event.preventDefault();
         if (isSubmitting) return;
@@ -146,7 +197,7 @@
         try {
             if (mode === 'tambah') {
                 const payload: CreatePegawaiRequest = {
-                    nip: formNIP.trim(),         // ← SELALU kirim NIP
+                    nip: formNIP.trim(),
                     status_pegawai_id: formStatusId,
                     nama: formNama.trim(),
                     gelar_depan: formGelarDepan.trim(),
@@ -217,9 +268,7 @@
             </h3>
         </div>
 
-        <!-- ─────────────────────────────────────── -->
-        <!-- NIP: SELALU TAMPIL — di luar toggle     -->
-        <!-- ─────────────────────────────────────── -->
+        <!-- NIP -->
         <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
                 NIP <span class="text-red-500">*</span>
@@ -389,9 +438,6 @@
 
                 {#if formBikinAkun}
                     <div class="mt-5 pt-5 border-t border-sky-100 space-y-4">
-
-                        <!-- NIP sudah di atas — tidak perlu di sini -->
-
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1.5">
                                 Password <span class="text-red-500">*</span>
@@ -425,7 +471,6 @@
                                 <option value="pimpinan">Pimpinan</option>
                             </select>
                         </div>
-
                     </div>
                 {/if}
             </div>
@@ -530,12 +575,15 @@
                                focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm"
                     >
                         <option value={0} disabled>-- Pilih Satuan Kerja --</option>
-{#each listSatker as s}
-    <option value={s.id}>
-        {s.alias ? `${s.alias} — ${s.nama_satuan_kerja}` : s.nama_satuan_kerja}
-    </option>
-{/each}
+                        {#each satkerOptions as s (s.id)}
+                            <option value={s.id}>
+                                {'\u00A0\u00A0'.repeat(s.level)}{s.label}
+                            </option>
+                        {/each}
                     </select>
+                    <p class="text-xs text-gray-400 mt-1">
+                        Format: <span class="font-medium">Alias — Nama Lengkap</span>, dengan indentasi hierarki.
+                    </p>
                 </div>
 
                 <div class="grid grid-cols-2 gap-4">

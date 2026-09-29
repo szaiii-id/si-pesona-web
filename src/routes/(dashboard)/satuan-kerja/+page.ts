@@ -1,20 +1,29 @@
 import { satkerService } from '$lib/services/satkerService';
 import type { PageLoad } from './$types';
 
-// Tangkap object { fetch } bawaan SvelteKit
 export const load: PageLoad = async ({ fetch }) => {
     try {
-        // Oper fetch tersebut ke dalam service
-        const satkers = await satkerService.getAll(fetch);
-        
+        // Fetch paralel: tree (untuk tampilan) + flat (untuk dropdown parent)
+        const [satkersTree, satkersFlat] = await Promise.all([
+            satkerService.getTree(fetch),
+            satkerService.getAll(fetch)
+        ]);
+
         return {
-            satkers,
+            satkersTree,
+            satkersFlat,
             error: null
         };
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message =
+            error instanceof Error
+                ? error.message
+                : 'Gagal memuat data satuan kerja';
+
         return {
-            satkers: [],
-            error: error.message || 'Gagal memuat data satuan kerja'
+            satkersTree: [],
+            satkersFlat: [],
+            error: message
         };
     }
 };

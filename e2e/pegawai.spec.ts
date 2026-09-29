@@ -49,8 +49,9 @@ async function openTambahModal(page: Page) {
     );
 }
 
+
 // ==========================================
-// HELPER — SELECT DROPDOWN
+// HELPER — SELECT DROPDOWN (GENERIK)
 // ==========================================
 async function selectOptionIfAvailable(
     page: Page,
@@ -72,6 +73,35 @@ async function selectOptionIfAvailable(
     const count = await select.locator('option').count();
     if (count <= optionIndex) return;
     await select.selectOption({ index: optionIndex });
+}
+
+// ==========================================
+// HELPER — SELECT DROPDOWN SATUAN KERJA (HIERARKI) ← TAMBAH INI
+// ==========================================
+async function selectFirstValidSatker(page: Page, dropdownIndex: number) {
+    const select = page.locator('select').nth(dropdownIndex);
+    await expect(select).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+    try {
+        await expect(select.locator('option')).not.toHaveCount(0, {
+            timeout: 5_000,
+        });
+    } catch {
+        return;
+    }
+
+    const options = select.locator('option');
+    const count = await options.count();
+
+    if (count <= 1) return;
+
+    for (let i = 1; i < count; i++) {
+        const val = await options.nth(i).getAttribute('value');
+        if (val && val !== '0') {
+            await select.selectOption(val);
+            return;
+        }
+    }
 }
 
 // ==========================================
@@ -101,19 +131,13 @@ async function fillFormPegawai(
     await page.getByPlaceholder('Nama lengkap').fill(nama);
     await page.getByPlaceholder('M.Kom.').fill(options?.gelarBelakang ?? '');
 
-    // ─────────────────────────────────────────────
-    // NIP: SELALU diisi (sekarang di section Data Pegawai)
-    // ─────────────────────────────────────────────
+    // NIP: SELALU diisi
     const nip = options?.nip ?? generateUniqueNIP();
     await page.getByPlaceholder('199001012020011001').fill(nip);
 
     await selectOptionIfAvailable(page, 0, 1); // Status Pegawai
 
-    // ─────────────────────────────────────────────
     // Akun Login: opsional
-    //  - NIP TIDAK lagi di sini (sudah di atas)
-    //  - Hanya password yang conditional
-    // ─────────────────────────────────────────────
     if (options?.bikinAkun) {
         await page.getByText('Bikin Akun Login', { exact: true }).click();
 
@@ -124,10 +148,6 @@ async function fillFormPegawai(
         await page.getByPlaceholder('Minimal 8 karakter').fill(options.password ?? '');
     }
 
-    // ─────────────────────────────────────────────
-    // ⚠️ OFFSET: dropdown "Role" muncul saat bikinAkun=true
-    //    → index dropdown Golongan/Jabatan/Satker bergeser +1
-    // ─────────────────────────────────────────────
     const offset = options?.bikinAkun ? 1 : 0;
 
     await selectOptionIfAvailable(page, 1 + offset, 1); // Golongan
@@ -137,7 +157,8 @@ async function fillFormPegawai(
     await page.getByPlaceholder('800/SK-GOL/2026').fill('E2E-SK-GOL/2020');
 
     await selectOptionIfAvailable(page, 2 + offset, 1); // Jabatan
-    await selectOptionIfAvailable(page, 3 + offset, 1); // Satuan Kerja
+
+    await selectFirstValidSatker(page, 3 + offset);
 
     await dateInputs.nth(2).fill('2020-01-15');
     await page.getByPlaceholder('800/SK-JAB/2026').fill('E2E-SK-JAB/2020');

@@ -7,6 +7,7 @@
         CreateRiwayatJabatanRequest,
         UpdateRiwayatJabatanRequest
     } from '$lib/types/riwayat_jabatan';
+    import type { Satker } from '$lib/types/satker';
 
     import Modal from '$lib/components/ui/Modal.svelte';
     import { confirmDialog } from '$lib/stores/confirm.svelte';
@@ -19,13 +20,10 @@
     let pegawai = $state(data.pegawai);
     let listRiwayat = $state<RiwayatJabatan[]>(data.listRiwayat ?? []);
     let listJabatan = $state(data.listJabatan ?? []);
-    let listSatker = $state(data.listSatker ?? []);
+    let listSatker = $state<Satker[]>(data.listSatker ?? []);
     let errorMessage = $state<string | null>(data.error ?? null);
-            
+
     $effect(() => {
-        // ⚠️ FIX: Hanya update state saat navigasi ke pegawai berbeda.
-        // Jangan timpa listRiwayat saat invalidateAll() selesai,
-        // karena optimistic update kita sudah akurat.
         if (pegawai?.id !== data.pegawai?.id) {
             pegawai = data.pegawai;
             listRiwayat = data.listRiwayat ?? [];
@@ -33,6 +31,47 @@
             listSatker = data.listSatker ?? [];
         }
         errorMessage = data.error ?? null;
+    });
+
+    // ==========================================
+    // 1b. SATKER HIERARKI UNTUK DROPDOWN
+    // ==========================================
+    type SatkerOption = Satker & { level: number; label: string };
+
+    let satkerOptions = $derived.by((): SatkerOption[] => {
+        // 1. Bikin map parent_id → children
+        const childrenMap = new Map<number | null, Satker[]>();
+        for (const s of listSatker) {
+            const key = s.parent_id ?? null;
+            if (!childrenMap.has(key)) childrenMap.set(key, []);
+            childrenMap.get(key)!.push(s);
+        }
+
+        // 2. Traverse dari root (parent_id = null)
+        const result: SatkerOption[] = [];
+
+        function traverse(parentID: number | null, level: number) {
+            const children = childrenMap.get(parentID) ?? [];
+
+            // Sort by alias/nama
+            children.sort((a, b) => {
+                const aName = (a.alias ?? a.nama_satuan_kerja).toLowerCase();
+                const bName = (b.alias ?? b.nama_satuan_kerja).toLowerCase();
+                return aName.localeCompare(bName);
+            });
+
+            for (const s of children) {
+                const displayLabel = s.alias
+                    ? `${s.alias} — ${s.nama_satuan_kerja}`
+                    : s.nama_satuan_kerja;
+
+                result.push({ ...s, level, label: displayLabel });
+                traverse(s.id, level + 1);
+            }
+        }
+
+        traverse(null, 0);
+        return result;
     });
 
     // ==========================================
@@ -91,19 +130,10 @@
     }
 
     // ==========================================
-    // 4. HELPER — APPLY STATE LOKAL (OPTIMISTIC UPDATE)
+    // 4. HELPER — APPLY STATE LOKAL
     // ==========================================
-
-    /**
-     * Terapkan perubahan ke state lokal segera setelah API sukses,
-     * supaya UI tidak menunggu `invalidateAll()` selesai.
-     *
-     * Aturan "single active": kalau item baru/updated is_active = true,
-     * matikan semua riwayat lain di state lokal.
-     */
     function applyCreate(created: RiwayatJabatan) {
         if (created.is_active) {
-            // Matikan yang lain dulu (single active rule)
             listRiwayat = listRiwayat.map((r) => ({ ...r, is_active: false }));
         }
         listRiwayat = [...listRiwayat, created];
@@ -126,7 +156,7 @@
     }
 
     // ==========================================
-    // 5. SUBMIT — BEST PRACTICE
+    // 5. SUBMIT
     // ==========================================
     async function handleSubmit(event: Event) {
         event.preventDefault();
@@ -136,8 +166,6 @@
 
         isSubmitting = true;
         formError = '';
-
-        // Snapshot untuk rollback jika API gagal
         const previousList = listRiwayat;
 
         try {
@@ -149,13 +177,8 @@
                     nomor_sk: formNomorSK.trim(),
                     is_active: formIsActive
                 };
-
                 const created = await riwayatJabatanService.create(pegawai.id, payload);
-
-                // ── OPTIMISTIC UPDATE ──
                 applyCreate(created);
-                // ──────────────────────
-
             } else {
                 const payload: UpdateRiwayatJabatanRequest = {
                     jabatan_id: formJabatanId,
@@ -164,30 +187,17 @@
                     nomor_sk: formNomorSK.trim(),
                     is_active: formIsActive
                 };
-
                 const updated = await riwayatJabatanService.update(formId, payload);
-
-                // ── OPTIMISTIC UPDATE ──
                 applyUpdate(updated);
-                // ──────────────────────
             }
 
-            // Tutup modal SEKARANG (jangan tunggu refresh)
             closeModal();
 
-            // ── BACKGROUND REFRESH ──
-            // Tidak di-await. Jalan di background untuk sinkronisasi server.
-            // Kalau gagal, tidak masalah — UI sudah akurat dari state lokal.
             invalidateAll().catch((err) => {
                 console.warn('[refresh] Gagal sinkron data dengan server:', err);
             });
-            // ────────────────────────
-
         } catch (error: unknown) {
-            // ── ROLLBACK ──
             listRiwayat = previousList;
-            // ──────────────
-
             formError =
                 error instanceof Error
                     ? error.message
@@ -198,7 +208,7 @@
     }
 
     // ==========================================
-    // 6. HAPUS — BEST PRACTICE
+    // 6. HAPUS
     // ==========================================
     async function handleDelete(id: number, nama: string) {
         const confirmed = await confirmDialog.show(
@@ -206,30 +216,20 @@
             `Apakah Anda yakin ingin menghapus riwayat "${nama}"? Data yang sudah dihapus tidak dapat dikembalikan.`
         );
 
-        if (!confirmed) return;
-        if (isDeleting) return;
+        if (!confirmed || isDeleting) return;
 
         isDeleting = true;
-        const previousList = listRiwayat;  // ← snapshot untuk rollback
+        const previousList = listRiwayat;
 
         try {
             await riwayatJabatanService.delete(id);
-
-            // ── OPTIMISTIC UPDATE ──
             applyDelete(id);
-            // ──────────────────────
 
-            // ── BACKGROUND REFRESH ──
             invalidateAll().catch((err) => {
                 console.warn('[refresh] Gagal sinkron data:', err);
             });
-            // ────────────────────────
-
         } catch (error: unknown) {
-            // ── ROLLBACK ──
             listRiwayat = previousList;
-            // ──────────────
-
             errorMessage =
                 error instanceof Error ? error.message : 'Gagal menghapus data.';
         } finally {
@@ -238,7 +238,7 @@
     }
 
     // ==========================================
-    // 7. HELPER FORMAT
+    // 7. FORMAT TANGGAL
     // ==========================================
     function formatTanggal(iso: string): string {
         if (!iso) return '-';
@@ -463,15 +463,18 @@
                 bind:value={formSatkerId}
                 onchange={() => (formError = '')}
                 class="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none bg-white
-                       focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm"
+                    focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm"
             >
                 <option value={0} disabled>-- Pilih Satuan Kerja --</option>
-{#each listSatker as s}
-    <option value={s.id}>
-        {s.alias ? `${s.alias} — ${s.nama_satuan_kerja}` : s.nama_satuan_kerja}
-    </option>
-{/each}
+                {#each satkerOptions as s (s.id)}
+                    <option value={s.id}>
+                        {'\u00A0\u00A0'.repeat(s.level)}{s.label}
+                    </option>
+                {/each}
             </select>
+            <p class="text-xs text-gray-400 mt-1">
+                Format: <span class="font-medium">Alias — Nama Satuan Kerja</span>, dengan indentasi hierarki.
+            </p>
         </div>
 
         <!-- TMT + Nomor SK -->

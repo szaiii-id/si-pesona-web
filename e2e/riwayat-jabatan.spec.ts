@@ -9,7 +9,7 @@ const TIMEOUT_MEDIUM = 10_000;
 const TIMEOUT_SHORT = 5_000;
 
 // ==========================================
-// HELPER — SELECT DROPDOWN AMAN
+// HELPER — SELECT DROPDOWN AMAN (by index)
 // ==========================================
 async function selectOptionIfAvailable(
     page: Page,
@@ -31,6 +31,38 @@ async function selectOptionIfAvailable(
     const count = await select.locator('option').count();
     if (count <= optionIndex) return;
     await select.selectOption({ index: optionIndex });
+}
+
+// ==========================================
+// HELPER — SELECT DROPDOWN SATUAN KERJA (HIERARKI) ← BARU
+// ==========================================
+// Dropdown Satuan Kerja sekarang hierarki (dengan indentasi + alias).
+// Pilih option pertama yang BUKAN placeholder (bukan "-- Pilih ... --").
+async function selectFirstValidSatker(page: Page, dropdownIndex: number) {
+    const select = page.locator('select').nth(dropdownIndex);
+    await expect(select).toBeVisible({ timeout: TIMEOUT_MEDIUM });
+
+    try {
+        await expect(select.locator('option')).not.toHaveCount(0, {
+            timeout: 5_000,
+        });
+    } catch {
+        return;
+    }
+
+    const options = select.locator('option');
+    const count = await options.count();
+
+    if (count <= 1) return; // cuma placeholder
+
+    // Cari option pertama yang BUKAN placeholder (value != "0")
+    for (let i = 1; i < count; i++) {
+        const val = await options.nth(i).getAttribute('value');
+        if (val && val !== '0') {
+            await select.selectOption(val);
+            return;
+        }
+    }
 }
 
 // ==========================================
@@ -165,12 +197,6 @@ async function countRowsAktif(page: Page): Promise<number> {
 // ==========================================
 // HELPER — GENERATE NIP UNIK (HANYA DIGIT)
 // ==========================================
-// NIP harus:
-// - Hanya digit 0-9 (DB constraint: check_nip_format)
-// - Panjang 5-30 (validator BE)
-// - Unik (untuk test create berulang)
-//
-// Format: <2 digit prefix><timestamp 13 digit><random 4 digit> = 19 digit
 function generateUniqueNIP(prefix: number = 99): string {
     const timestamp = Date.now();           // 13 digit
     const random = Math.floor(Math.random() * 10_000)
@@ -190,7 +216,7 @@ function generateUniqueNIP(prefix: number = 99): string {
 //  - Index 0: Status Pegawai
 //  - Index 1: Golongan
 //  - Index 2: Jabatan
-//  - Index 3: Satuan Kerja
+//  - Index 3: Satuan Kerja (hierarki → pakai selectFirstValidSatker)
 // ==========================================
 async function createTestPegawai(page: Page, name: string): Promise<number> {
     await page.goto('/pegawai', { waitUntil: 'domcontentloaded' });
@@ -216,7 +242,10 @@ async function createTestPegawai(page: Page, name: string): Promise<number> {
 
     // ─── Riwayat Awal (Jabatan) ───
     await selectOptionIfAvailable(page, 2, 1); // Jabatan
-    await selectOptionIfAvailable(page, 3, 1); // Satuan Kerja
+
+    // ✅ Satker: pakai helper hierarki
+    await selectFirstValidSatker(page, 3);
+
     await dateInputs.nth(2).fill('2020-01-15'); // TMT Jabatan
     await page.getByPlaceholder('800/SK-JAB/2026').fill('E2E-SK-JAB/2020');
 
@@ -341,7 +370,10 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
         await expect(page.getByRole('heading', { name: 'Tambah Riwayat Jabatan' })).toBeVisible({ timeout: TIMEOUT_MEDIUM });
 
         await selectOptionIfAvailable(page, 0, 1); // Jabatan
-        await selectOptionIfAvailable(page, 1, 1); // Satuan Kerja
+
+        // ✅ Satker: pakai helper hierarki (index 1)
+        await selectFirstValidSatker(page, 1);
+
         await page.locator('input[type="date"]').first().fill('2021-06-01');
 
         const status = await submitFormAndWaitResponse(page, '/riwayat-jabatan', 'POST');
@@ -364,9 +396,10 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
         await page.goto(`/pegawai/${pegawaiID}/riwayat-jabatan`);
         await page.waitForTimeout(1000);
 
+        // Riwayat pertama (aktif)
         await page.getByRole('button', { name: /Tambah Riwayat/i }).click();
         await selectOptionIfAvailable(page, 0, 1);
-        await selectOptionIfAvailable(page, 1, 1);
+        await selectFirstValidSatker(page, 1);
         await page.locator('input[type="date"]').first().fill('2021-01-01');
         await page.getByText('Jadikan Riwayat Aktif').click();
 
@@ -375,9 +408,10 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
 
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: TIMEOUT_MEDIUM });
 
+        // Riwayat kedua (aktif) → yang pertama jadi non-aktif
         await page.getByRole('button', { name: /Tambah Riwayat/i }).click();
         await selectOptionIfAvailable(page, 0, 1);
-        await selectOptionIfAvailable(page, 1, 1);
+        await selectFirstValidSatker(page, 1);
         await page.locator('input[type="date"]').first().fill('2022-06-01');
         await page.getByText('Jadikan Riwayat Aktif').click();
 
@@ -404,7 +438,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
 
         await page.getByRole('button', { name: /Tambah Riwayat/i }).click();
         await selectOptionIfAvailable(page, 0, 1);
-        await selectOptionIfAvailable(page, 1, 1);
+        await selectFirstValidSatker(page, 1);
         await page.locator('input[type="date"]').first().fill('2020-01-15');
 
         const status1 = await submitFormAndWaitResponse(page, '/riwayat-jabatan', 'POST');
@@ -447,7 +481,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
 
         await page.getByRole('button', { name: /Tambah Riwayat/i }).click();
         await selectOptionIfAvailable(page, 0, 1);
-        await selectOptionIfAvailable(page, 1, 1);
+        await selectFirstValidSatker(page, 1);
         await page.locator('input[type="date"]').first().fill('2020-01-15');
 
         const status1 = await submitFormAndWaitResponse(page, '/riwayat-jabatan', 'POST');
@@ -528,7 +562,7 @@ test.describe('E2E: Kepegawaian - Riwayat Jabatan', () => {
         const btnSimpan = page.getByRole('button', { name: 'Simpan' });
         await expect(btnSimpan).toBeDisabled();
 
-        await selectOptionIfAvailable(page, 1, 1);
+        await selectFirstValidSatker(page, 1);
         await expect(btnSimpan).toBeDisabled();
 
         await page.locator('input[type="date"]').first().fill('2020-01-15');
