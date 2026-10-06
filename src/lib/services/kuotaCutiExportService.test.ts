@@ -133,10 +133,20 @@ describe('KuotaCuti Export Service Unit Tests', () => {
 
             await exportKuotaCuti();
 
+            // ✅ createObjectURL dipanggil dengan blob
             expect(createObjectURLSpy).toHaveBeenCalledTimes(1);
-            expect(createObjectURLSpy.mock.calls[0][0]).toBeInstanceOf(Blob);
 
+            // ✅ Cek argumen adalah object Blob-like (bukan strict instanceof)
+            const blobArg = createObjectURLSpy.mock.calls[0][0];
+            expect(blobArg).toBeDefined();
+            expect(typeof blobArg).toBe('object');
+            expect(blobArg?.constructor?.name).toBe('Blob');
+            expect(blobArg).toHaveProperty('size');
+
+            // ✅ Cek trigger download
             expect(clickSpy).toHaveBeenCalledTimes(1);
+
+            // ✅ Cek cleanup
             expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:mock-url');
         });
 
