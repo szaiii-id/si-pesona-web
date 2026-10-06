@@ -14,6 +14,18 @@ vi.mock('$lib/api/client', () => ({
 // ==========================================
 // HELPERS — Response Builders
 // ==========================================
+//
+// ⚠️ PENTING: Gunakan string body, BUKAN `new Blob([...])`.
+//
+// Response constructor dengan Blob butuh `Blob.prototype.stream()`
+// yang TIDAK ADA di jsdom (CI environment) — tapi ada di Bun/Node lokal.
+//
+// Menggunakan string body bekerja di SEMUA environment:
+// - Node.js (semua versi)
+// - Bun
+// - jsdom
+// - Browser
+//
 function mockBlobResponse(
     content: string,
     filename: string,
@@ -25,7 +37,8 @@ function mockBlobResponse(
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     );
     headers.set('Content-Disposition', `attachment; filename="${filename}"`);
-    return new Response(new Blob([content]), { status, headers });
+    // ✅ String body — tidak butuh Blob.stream()
+    return new Response(content, { status, headers });
 }
 
 function mockBlobResponseWithoutCD(content: string, status = 200): Response {
@@ -34,7 +47,8 @@ function mockBlobResponseWithoutCD(content: string, status = 200): Response {
         'Content-Type',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     );
-    return new Response(new Blob([content]), { status, headers });
+    // ✅ String body
+    return new Response(content, { status, headers });
 }
 
 function mockErrorTextResponse(text: string, status: number): Response {
@@ -44,10 +58,6 @@ function mockErrorTextResponse(text: string, status: number): Response {
 // ==========================================
 // HELPERS — DOM Mock (Type-Safe)
 // ==========================================
-/**
- * Override document.createElement, appendChild, removeChild agar
- * tidak benar-benar memanipulasi DOM.
- */
 function mockDocumentForDownload(clickSpy: ReturnType<typeof vi.fn>): void {
     const originalCreateElement = document.createElement.bind(document);
 
@@ -81,19 +91,15 @@ describe('KuotaCuti Export Service Unit Tests', () => {
     let clickSpy: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
-        // Spy fetch
         fetchSpy = vi.spyOn(globalThis, 'fetch');
 
-        // Spy functions
         createObjectURLSpy = vi.fn(() => 'blob:mock-url');
         revokeObjectURLSpy = vi.fn();
         clickSpy = vi.fn();
 
-        // Mock URL API
         globalThis.URL.createObjectURL = createObjectURLSpy as unknown as typeof URL.createObjectURL;
         globalThis.URL.revokeObjectURL = revokeObjectURLSpy as unknown as typeof URL.revokeObjectURL;
 
-        // Mock DOM
         mockDocumentForDownload(clickSpy);
     });
 
@@ -150,8 +156,9 @@ describe('KuotaCuti Export Service Unit Tests', () => {
             );
             headers.set('Content-Disposition', 'attachment; filename="custom-name.xlsx"');
 
+            // ✅ String body
             fetchSpy.mockResolvedValueOnce(
-                new Response(new Blob(['x']), { status: 200, headers })
+                new Response('x', { status: 200, headers })
             );
 
             await exportKuotaCuti();
@@ -163,8 +170,9 @@ describe('KuotaCuti Export Service Unit Tests', () => {
             const headers = new Headers();
             headers.set('Content-Disposition', 'attachment; filename=unquoted.xlsx');
 
+            // ✅ String body
             fetchSpy.mockResolvedValueOnce(
-                new Response(new Blob(['x']), { status: 200, headers })
+                new Response('x', { status: 200, headers })
             );
 
             await exportKuotaCuti();
