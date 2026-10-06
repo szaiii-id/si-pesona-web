@@ -65,6 +65,17 @@
     let formId = $state(0);
 
     // ==========================================
+    // DERIVED: Deteksi apakah golongan terpilih = PJLP
+    // ==========================================
+    // PJLP = golongan dengan kategori 'PJLP'.
+    // Kalau PJLP → field identitas berubah jadi NIK KTP (16 digit).
+    let isPJLP = $derived.by(() => {
+        if (!formGolonganId) return false;
+        const g = listGolongan.find((x) => x.id === formGolonganId);
+        return g?.kategori === 'PJLP';
+    });
+
+    // ==========================================
     // SORT SATKER HIERARKI (untuk dropdown)
     // ==========================================
     // Susun flat list jadi urutan hierarki (parent dulu, lalu children dengan indentasi).
@@ -168,20 +179,63 @@
     // ==========================================
     // VALIDASI
     // ==========================================
-    let isFormValid = $derived(
-        formNIP.trim().length >= 5 &&
-        formNama.trim().length >= 2 &&
-        formStatusId > 0 &&
-        (mode === 'edit' ||
-            (formGolonganId > 0 &&
-                formTMTGolongan.length > 0 &&
-                formJabatanId > 0 &&
-                formSatkerId > 0 &&
-                formTMTJabatan.length > 0)) &&
-        (mode === 'edit' ||
-            !formBikinAkun ||
-            formPassword.length >= 8)
-    );
+    let isFormValid = $derived.by(() => {
+        // ─── Validasi identitas: NIK (16 digit) atau NIP (5-30 digit) ───
+        if (isPJLP) {
+            // PJLP: NIK wajib 16 digit
+            if (!/^\d{16}$/.test(formNIP.trim())) return false;
+        } else {
+            // PNS/PPPK: NIP minimal 5 digit
+            if (formNIP.trim().length < 5) return false;
+        }
+
+        // ─── Validasi dasar ───
+        if (formNama.trim().length < 2) return false;
+        if (formStatusId <= 0) return false;
+
+        // ─── Untuk mode edit, cukup validasi dasar ───
+        if (mode === 'edit') return true;
+
+        // ─── Untuk mode tambah, validasi riwayat awal ───
+        if (
+            formGolonganId <= 0 ||
+            formTMTGolongan.length === 0 ||
+            formJabatanId <= 0 ||
+            formSatkerId <= 0 ||
+            formTMTJabatan.length === 0
+        ) {
+            return false;
+        }
+
+        // ─── Validasi akun login (kalau dicentang) ───
+        if (formBikinAkun && formPassword.length < 8) return false;
+
+        return true;
+    });
+
+    // ==========================================
+    // HANDLER: Saat ganti golongan
+    // ==========================================
+    // Reset NIP/NIK saat ganti golongan (PNS ↔ PJLP).
+    // Supaya tidak ada sisa input lama yang tidak valid.
+    function handleGolonganChange(event: Event) {
+        formError = '';
+
+        const select = event.target as HTMLSelectElement;
+        const newGolonganId = Number(select.value);
+
+        // Cek kategori LAMA (sebelum di-update)
+        const oldGolongan = listGolongan.find(g => g.id === formGolonganId);
+        const newGolongan = listGolongan.find(g => g.id === newGolonganId);
+
+        const oldKategori = oldGolongan?.kategori;
+        const newKategori = newGolongan?.kategori;
+
+        // Reset NIP HANYA kalau kategori berubah antara PNS/PPPK ↔ PJLP
+        if (oldKategori && newKategori && oldKategori !== newKategori) {
+            formNIP = '';
+        }
+    }
 
     // ==========================================
     // SUBMIT
@@ -268,22 +322,35 @@
             </h3>
         </div>
 
-        <!-- NIP -->
+        <!-- NIP / NIK (kondisional) -->
         <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
-                NIP <span class="text-red-500">*</span>
+                {isPJLP ? 'NIK KTP' : 'NIP'} <span class="text-red-500">*</span>
+                {#if isPJLP}
+                    <span class="text-xs text-blue-600 font-normal ml-1">
+                        (16 digit sesuai KTP)
+                    </span>
+                {/if}
             </label>
             <input
                 type="text"
                 bind:value={formNIP}
                 oninput={() => (formError = '')}
-                placeholder="199001012020011001"
+                placeholder={isPJLP ? '3201234567890001' : '199001012020011001'}
+                maxlength={isPJLP ? 16 : 30}
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg outline-none
                        focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
             />
-            <p class="text-xs text-gray-400 mt-1">
-                Nomor Induk Pegawai — hanya digit, 5-30 karakter
-            </p>
+            {#if isPJLP}
+                <p class="text-xs text-gray-500 mt-1">
+                    Masukkan <strong>16 digit NIK</strong> sesuai KTP. NIK akan dipakai
+                    sebagai identitas PJLP.
+                </p>
+            {:else}
+                <p class="text-xs text-gray-400 mt-1">
+                    Nomor Induk Pegawai — hanya digit, 5-30 karakter
+                </p>
+            {/if}
         </div>
 
         <div class="grid grid-cols-12 gap-3">
@@ -431,7 +498,8 @@
                             </span>
                         </div>
                         <p class="text-xs text-gray-500 mt-1.5 leading-relaxed">
-                            Pegawai ini akan bisa login ke sistem menggunakan NIP & password yang Anda tentukan.
+                            Pegawai ini akan bisa login ke sistem menggunakan
+                            {isPJLP ? 'NIK' : 'NIP'} & password yang Anda tentukan.
                         </p>
                     </div>
                 </label>
@@ -502,6 +570,7 @@
                     </label>
                     <select
                         bind:value={formGolonganId}
+                        onchange={handleGolonganChange}
                         class="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none bg-white
                                focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm"
                     >

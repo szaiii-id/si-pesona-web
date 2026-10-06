@@ -11,18 +11,26 @@
         {
             title: 'Master Data',
             items: [
-                { label: 'Satuan Kerja',   href: '/satuan-kerja',          icon: 'building',  enabled: true },
-                { label: 'Jenis Jabatan',  href: '/master-jenis',          icon: 'tag',       enabled: true },
-                { label: 'Eselon',         href: '/master-eselon',         icon: 'layers',    enabled: true },
-                { label: 'Jabatan',        href: '/master-jabatan',        icon: 'briefcase', enabled: true },
-                { label: 'Golongan',       href: '/master-golongan',       icon: 'award',     enabled: true },
-                { label: 'Status Pegawai', href: '/master-status-pegawai', icon: 'userCheck', enabled: true }
+                { label: 'Satuan Kerja',      href: '/satuan-kerja',          icon: 'building',  enabled: true },
+                { label: 'Jenis Jabatan',     href: '/master-jenis',          icon: 'tag',       enabled: true },
+                { label: 'Eselon',            href: '/master-eselon',         icon: 'layers',    enabled: true },
+                { label: 'Jabatan',           href: '/master-jabatan',        icon: 'briefcase', enabled: true },
+                { label: 'Golongan',          href: '/master-golongan',       icon: 'award',     enabled: true },
+                { label: 'Status Pegawai',    href: '/master-status-pegawai', icon: 'userCheck', enabled: true },
+                { label: 'Master Jenis Cuti', href: '/master-jenis-cuti',     icon: 'tag',       enabled: true }
             ]
         },
         {
             title: 'Kepegawaian',
             items: [
                 { label: 'Pegawai', href: '/pegawai', icon: 'users', enabled: true }
+            ]
+        },
+        {
+            title: 'Cuti',
+            items: [
+                { label: 'Pengajuan Cuti', href: '/cuti',       icon: 'calendar', enabled: true },
+                { label: 'Kuota Cuti',     href: '/kuota-cuti', icon: 'award',    enabled: true }
             ]
         },
         {
@@ -43,6 +51,7 @@
         userCheck: 'M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M8.5 7a4 4 0 11-8 0 4 4 0 018 0zM17 11l2 2 4-4',
         users:     'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z',
         history:   'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
+        calendar:  'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
         settings:  'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z'
     };
 
@@ -52,12 +61,17 @@
     }
 </script>
 
-<!-- Lebar: w-80 (320px) -->
-<aside class="fixed left-0 top-0 bottom-0 z-40
-              w-80 p-4 flex flex-col pointer-events-none">
+<!--
+    ✅ FIX: Sidebar HANYA tampil di desktop (≥1024px)
+    - `hidden lg:flex` → sembunyikan di mobile, tampilkan di desktop
+    - Hapus `pointer-events-none` → tidak perlu lagi karena mobile benar-benar hidden
+    - Hapus `pointer-events-auto` di child → tidak perlu lagi
+-->
+<aside class="hidden lg:flex fixed left-0 top-0 bottom-0 z-40
+              w-80 p-4 flex-col">
 
     <!-- Logo SI-PESONA -->
-    <div class="pointer-events-auto mb-3 px-3 flex items-center gap-3">
+    <div class="mb-3 px-3 flex items-center gap-3">
         <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700
                     flex items-center justify-center shadow-lg shadow-blue-500/30 shrink-0">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -71,7 +85,7 @@
     </div>
 
     <!-- Panel Sidebar -->
-    <div class="pointer-events-auto flex-1 flex flex-col
+    <div class="flex-1 flex flex-col
                 bg-white rounded-2xl
                 border border-gray-100
                 shadow-xl shadow-gray-200/50

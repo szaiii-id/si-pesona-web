@@ -191,7 +191,7 @@
                                     <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium
                                         {golongan.kategori === 'PNS' ? 'bg-blue-100 text-blue-800' : ''}
                                         {golongan.kategori === 'PPPK' ? 'bg-green-100 text-green-800' : ''}
-                                        {golongan.kategori === 'NON-ASN' ? 'bg-gray-100 text-gray-800' : ''}
+                                        {golongan.kategori === 'PJLP' ? 'bg-gray-100 text-gray-800' : ''}
                                     ">
                                         {golongan.kategori}
                                     </span>
@@ -250,7 +250,7 @@
             >
                 <option value="PNS">PNS</option>
                 <option value="PPPK">PPPK</option>
-                <option value="NON-ASN">NON-ASN</option>
+                <option value="PJLP">PJLP</option>
             </select>
         </div>
 

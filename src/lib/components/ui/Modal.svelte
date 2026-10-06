@@ -1,33 +1,133 @@
 <script lang="ts">
     import { fade, scale } from 'svelte/transition';
     import type { Snippet } from 'svelte';
+    import { tick } from 'svelte';
 
     let {
         isOpen = false,
         title = '',
         onClose,
         canCloseByBackdrop = false,
-        maxWidth = 'max-w-lg',   // ← BARU: default 512px
+        maxWidth = 'max-w-lg',
         children
     }: {
         isOpen: boolean;
         title: string;
         onClose: () => void;
         canCloseByBackdrop?: boolean;
-        maxWidth?: string;        // ← BARU
+        maxWidth?: string;
         children: Snippet;
     } = $props();
 
     const titleId = $props.id();
 
+    let modalRef: HTMLDivElement | null = $state(null);
+    let previousFocus: HTMLElement | null = null;
+
+    // ==========================================
+    // HELPER — Ambil semua elemen yang bisa di-focus
+    // ==========================================
+    function getFocusableElements(): HTMLElement[] {
+        if (!modalRef) return [];
+
+        const selector = [
+            'a[href]',
+            'button:not([disabled])',
+            'input:not([disabled])',
+            'select:not([disabled])',
+            'textarea:not([disabled])',
+            '[tabindex]:not([tabindex="-1"])',
+        ].join(',');
+
+        return Array.from(
+            modalRef.querySelectorAll<HTMLElement>(selector)
+        ).filter((el) => {
+            // Filter elemen yang visible
+            if (el.offsetParent === null && el !== document.body) return false;
+            return true;
+        });
+    }
+
+    // ==========================================
+    // HANDLE KEYDOWN — Escape + Focus Trap
+    // ==========================================
     function handleKeydown(event: KeyboardEvent) {
-        if (event.key === 'Escape' && isOpen) {
+        if (!isOpen) return;
+
+        // ─── Escape — JANGAN ubah behavior ───
+        if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
             if (canCloseByBackdrop) onClose();
+            return;
+        }
+
+        // ─── Tab — BARU: Focus Trap ───
+        if (event.key === 'Tab') {
+            const focusable = getFocusableElements();
+            if (focusable.length === 0) {
+                // Kalau tidak ada elemen focusable, tahan di modal
+                event.preventDefault();
+                modalRef?.focus();
+                return;
+            }
+
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            const active = document.activeElement as HTMLElement;
+
+            // Kalau fokus saat ini di LUAR modal → paksa ke first
+            if (!modalRef?.contains(active)) {
+                event.preventDefault();
+                first.focus();
+                return;
+            }
+
+            if (event.shiftKey) {
+                // Shift+Tab di first → wrap ke last
+                if (active === first) {
+                    event.preventDefault();
+                    last.focus();
+                }
+            } else {
+                // Tab di last → wrap ke first
+                if (active === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            }
         }
     }
 
+    // ==========================================
+    // FOCUS MANAGEMENT — Auto-focus saat modal terbuka
+    // ==========================================
+    $effect(() => {
+        if (isOpen) {
+            // Simpan elemen yang sedang fokus sebelumnya
+            previousFocus = document.activeElement as HTMLElement;
+
+            // Auto-focus ke elemen pertama setelah render
+            tick().then(() => {
+                const focusable = getFocusableElements();
+                if (focusable.length > 0) {
+                    focusable[0].focus();
+                } else {
+                    modalRef?.focus();
+                }
+            });
+        } else {
+            // Kembalikan fokus saat modal tertutup
+            if (previousFocus && typeof previousFocus.focus === 'function') {
+                previousFocus.focus();
+            }
+            previousFocus = null;
+        }
+    });
+
+    // ==========================================
+    // BACKDROP CLICK — JANGAN ubah behavior
+    // ==========================================
     function handleBackdropClick(e: MouseEvent) {
         if (e.target !== e.currentTarget) return;
         if (canCloseByBackdrop) onClose();
@@ -45,8 +145,8 @@
         onclick={handleBackdropClick}
         data-testid="modal-backdrop"
     >
-        <!-- ← maxWidth dipakai di sini -->
         <div
+            bind:this={modalRef}
             class="relative w-full {maxWidth} bg-white rounded-xl shadow-2xl overflow-hidden mx-4"
             transition:scale={{ duration: 200, start: 0.95 }}
             role="dialog"

@@ -1,0 +1,134 @@
+/**
+ * Representasi tanggal libur per pengajuan cuti.
+ */
+export interface PengajuanCutiLibur {
+    id: number;
+    tanggal: string;
+    keterangan: string;
+}
+
+/**
+ * Representasi pengajuan cuti (response).
+ */
+export interface PengajuanCuti {
+    id: number;
+
+    // Data pegawai
+    pegawai_id: number;
+    nama_pegawai: string;
+    nip: string;
+    jabatan: string;
+    golongan: string;
+    satuan_kerja: string;
+    kategori_pegawai: string;
+    masa_kerja: string;
+
+    // Data jenis cuti
+    jenis_cuti_id: number;
+    kode_jenis_cuti: string;
+    nama_jenis_cuti: string;
+
+    // Detail cuti
+    alasan: string;
+    tanggal_mulai: string;
+    tanggal_selesai: string;
+    jumlah_hari_kerja: number;
+
+    // Alamat selama cuti
+    alamat_selama_cuti: string;
+    telepon_selama_cuti: string;
+
+    // Surat
+    nomor_urut_surat: string;
+    nomor_surat_lengkap: string;
+    tanggal_surat: string;
+
+    // Snapshot sisa kuota
+    sisa_n2: number;
+    sisa_n1: number;
+    sisa_n: number;
+
+
+    // Carry over ke tahun N
+    carry_n2: number;
+    carry_n1: number;
+
+    // Rumus total tersedia di N, mis: "12 + 6 + 6 - 4 = 20"
+    sisa_n_rumus: string;
+
+    // Status
+    status: string;
+
+    // Tanggal libur
+    tanggal_libur: PengajuanCutiLibur[];
+
+    // Audit
+    created_at: string;
+    updated_at: string;
+}
+
+/**
+ * Payload tanggal libur (untuk create & update).
+ */
+export interface PengajuanCutiLiburRequest {
+    tanggal: string;
+    keterangan: string;
+}
+
+/**
+ * Payload untuk POST (Create).
+ */
+export interface CreatePengajuanCutiRequest {
+    pegawai_id: number;
+    jenis_cuti_id: number;
+    alasan: string;
+    tanggal_mulai: string;
+    tanggal_selesai: string;
+    alamat_selama_cuti: string;
+    telepon_selama_cuti: string;
+    nomor_urut_surat: string;
+    tanggal_surat: string;
+    tanggal_libur: PengajuanCutiLiburRequest[];
+}
+
+/**
+ * Payload untuk PUT (Update).
+ */
+export interface UpdatePengajuanCutiRequest {
+    jenis_cuti_id: number;
+    alasan: string;
+    tanggal_mulai: string;
+    tanggal_selesai: string;
+    alamat_selama_cuti: string;
+    telepon_selama_cuti: string;
+    nomor_urut_surat: string;
+    tanggal_surat: string;
+    tanggal_libur: PengajuanCutiLiburRequest[];
+}
+
+/**
+ * Response list pengajuan cuti (dengan pagination).
+ */
+export interface PengajuanCutiListResponse {
+    data: PengajuanCuti[];
+    pagination: {
+        page: number;
+        limit: number;
+        total: number;
+        total_pages: number;
+    };
+}
+
+/**
+ * Filter untuk list pengajuan cuti.
+ */
+export interface PengajuanCutiFilter {
+    pegawai_id?: number;
+    jenis_cuti_id?: number;
+    status?: string;
+    tanggal_dari?: string;
+    tanggal_sampai?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+}

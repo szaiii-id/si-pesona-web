@@ -2,8 +2,11 @@
 /**
  * Generate E2E fixtures untuk test Import/Export Pegawai.
  *
- * Jalankan: bun run e2e/generate-fixtures.ts
- * Output:   frontend/e2e/fixtures/*.xlsx
+ * Bisa dijalankan:
+ *   - Langsung:  bun run e2e/fixtures-generator/pegawai.ts
+ *   - Via runner: bun run e2e/fixtures-generator/index.ts
+ *
+ * Output: frontend/e2e/fixtures/*.xlsx
  *
  * ⚠️ Nama master data (jabatan, golongan, satker, status) HARUS match
  *    dengan yang di-seed di global-setup.ts.
@@ -14,7 +17,8 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const FIXTURES_DIR = resolve(__dirname, 'fixtures');
+// ⚠️ fixtures ada 1 level di atas (e2e/fixtures-generator/ → e2e/fixtures/)
+const FIXTURES_DIR = resolve(__dirname, '..', 'fixtures');
 
 // ==========================================
 // KONSTANTA — Header Excel
@@ -70,14 +74,14 @@ async function createExcel(filename: string, rows: string[][]): Promise<void> {
     });
 
     await wb.xlsx.writeFile(filePath);
-    console.log(`  ✅ ${filename} (${rows.length} baris data)`);
+    console.log(`     ✅ ${filename} (${rows.length} baris data)`);
 }
 
 // ==========================================
-// MAIN
+// EXPORTED FUNCTION
 // ==========================================
-async function main(): Promise<void> {
-    console.log('🔧 Generate E2E fixtures...\n');
+export async function generatePegawaiFixtures(): Promise<void> {
+    console.log('   🔧 Pegawai...');
 
     if (!existsSync(FIXTURES_DIR)) {
         mkdirSync(FIXTURES_DIR, { recursive: true });
@@ -122,11 +126,19 @@ async function main(): Promise<void> {
             '2020-01-15', '', JABATAN_KEPALA, SATKER_DINAS, '2020-01-15', '',
         ],
     ]);
-
-    console.log(`\n✨ Fixtures generated di: ${FIXTURES_DIR}\n`);
 }
 
-main().catch((err) => {
-    console.error('❌ Gagal generate fixtures:', err);
-    process.exit(1);
-});
+// ==========================================
+// AUTO-RUN (kalau dijalankan langsung)
+// ==========================================
+// `import.meta.main` = true kalau file ini dijalankan langsung
+// (bun run e2e/fixtures-generator/pegawai.ts)
+// false kalau di-import dari file lain (index.ts)
+if (import.meta.main) {
+    generatePegawaiFixtures()
+        .then(() => console.log('\n✨ Selesai\n'))
+        .catch((err) => {
+            console.error('❌ Gagal:', err);
+            process.exit(1);
+        });
+}
