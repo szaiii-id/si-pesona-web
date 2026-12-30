@@ -776,6 +776,79 @@ test.describe('E2E: Cetak Cuti (Word)', () => {
 	});
 
 	// =========================================
+	// 3b. CETAK SURAT — Download .pdf
+	// =========================================
+	test('Klik PDF Surat — file .pdf ter-download', async ({ page }) => {
+		const seed = await seedPengajuanCuti(page);
+		if (!seed) {
+			test.skip();
+			return;
+		}
+
+		await page.goto(`/cuti/${seed.cutiID}`, {
+			waitUntil: 'domcontentloaded'
+		});
+		await waitForCutiDetailPage(page);
+
+		const btnPdf = page.getByRole('button', { name: /PDF Surat/i });
+		await expect(btnPdf).toBeVisible();
+
+		const [download] = await Promise.all([
+			page.waitForEvent('download', { timeout: TIMEOUT_DOWNLOAD }),
+			btnPdf.click()
+		]);
+
+		const filename = download.suggestedFilename();
+		console.log(`[Download PDF Surat] Filename: ${filename}`);
+		expect(filename).toMatch(/surat-izin-cuti.*\.pdf$/i);
+
+		const path = await download.path();
+		expect(path).toBeTruthy();
+		if (path) {
+			const fs = await import('node:fs/promises');
+			const buffer = await fs.readFile(path);
+			expect(buffer.length).toBeGreaterThan(0);
+			expect(buffer.subarray(0, 5).toString()).toBe('%PDF-');
+		}
+	});
+
+	// =========================================
+	// 3c. CETAK FORMULIR — Download .pdf
+	// =========================================
+	test('Klik PDF Formulir — file .pdf ter-download', async ({ page }) => {
+		const seed = await seedPengajuanCuti(page);
+		if (!seed) {
+			test.skip();
+			return;
+		}
+
+		await page.goto(`/cuti/${seed.cutiID}`, {
+			waitUntil: 'domcontentloaded'
+		});
+		await waitForCutiDetailPage(page);
+
+		const btnPdf = page.getByRole('button', { name: /PDF Formulir/i });
+		await expect(btnPdf).toBeVisible();
+
+		const [download] = await Promise.all([
+			page.waitForEvent('download', { timeout: TIMEOUT_DOWNLOAD }),
+			btnPdf.click()
+		]);
+
+		const filename = download.suggestedFilename();
+		console.log(`[Download PDF Formulir] Filename: ${filename}`);
+		expect(filename).toMatch(/formulir.*\.pdf$/i);
+
+		const path = await download.path();
+		expect(path).toBeTruthy();
+		if (path) {
+			const fs = await import('node:fs/promises');
+			const buffer = await fs.readFile(path);
+			expect(buffer.subarray(0, 5).toString()).toBe('%PDF-');
+		}
+	});
+
+	// =========================================
 	// 4. DEEP VERIFY — Isi DOCX
 	// =========================================
 	test('File Surat Cuti placeholder ter-replace & no leftover {{}}', async ({ page }) => {

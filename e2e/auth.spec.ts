@@ -185,7 +185,9 @@ test.describe('E2E: Authentication', () => {
 		});
 	});
 
-	test('Login sukses → cookie jwt tersimpan', async ({ page }) => {
+	test('Login sukses → refresh token tersimpan di sessionStorage (tanpa cookie)', async ({
+		page
+	}) => {
 		await loginAsAdmin(page);
 
 		await expect(page).toHaveURL(/\/dashboard/, {
@@ -193,11 +195,13 @@ test.describe('E2E: Authentication', () => {
 		});
 
 		const cookies = await page.context().cookies();
-		const jwtCookie = cookies.find((c) => c.name === 'jwt');
+		expect(cookies.find((c) => c.name === 'jwt')).toBeUndefined();
 
-		expect(jwtCookie).toBeDefined();
-		expect(jwtCookie?.httpOnly).toBe(true);
-		expect(jwtCookie?.value.length).toBeGreaterThan(20);
+		const refreshToken = await page.evaluate(() =>
+			sessionStorage.getItem('si_pesona_refresh_token')
+		);
+		expect(refreshToken).toBeTruthy();
+		expect(refreshToken!.length).toBeGreaterThan(20);
 	});
 
 	test('Login sukses → topbar menampilkan NIP user', async ({ page }) => {
@@ -239,7 +243,7 @@ test.describe('E2E: Authentication', () => {
 	// =========================================
 	// 7. LOGOUT
 	// =========================================
-	test('Logout: klik Keluar → konfirmasi → redirect /login & cookie hilang', async ({ page }) => {
+	test('Logout: klik Keluar → konfirmasi → redirect /login & token hilang', async ({ page }) => {
 		await loginAsAdmin(page);
 		await expect(page).toHaveURL(/\/dashboard/, {
 			timeout: TIMEOUT_HYDRATION
@@ -262,8 +266,11 @@ test.describe('E2E: Authentication', () => {
 		await expect(page).toHaveURL(/\/login/, { timeout: TIMEOUT_HYDRATION });
 
 		const cookies = await page.context().cookies();
-		const jwtCookie = cookies.find((c) => c.name === 'jwt');
-		expect(jwtCookie).toBeUndefined();
+		expect(cookies.find((c) => c.name === 'jwt')).toBeUndefined();
+		const refreshToken = await page.evaluate(() =>
+			sessionStorage.getItem('si_pesona_refresh_token')
+		);
+		expect(refreshToken).toBeNull();
 	});
 
 	test('Logout: klik Batal → tetap di dashboard', async ({ page }) => {
@@ -286,9 +293,10 @@ test.describe('E2E: Authentication', () => {
 
 		await expect(page).toHaveURL(/\/dashboard/, { timeout: TIMEOUT_HYDRATION });
 
-		const cookies = await page.context().cookies();
-		const jwtCookie = cookies.find((c) => c.name === 'jwt');
-		expect(jwtCookie).toBeDefined();
+		const refreshToken = await page.evaluate(() =>
+			sessionStorage.getItem('si_pesona_refresh_token')
+		);
+		expect(refreshToken).toBeTruthy();
 	});
 
 	// =========================================
@@ -311,7 +319,10 @@ test.describe('E2E: Authentication', () => {
 		});
 
 		const cookies = await page.context().cookies();
-		const jwtCookie = cookies.find((c) => c.name === 'jwt');
-		expect(jwtCookie).toBeDefined();
+		expect(cookies.find((c) => c.name === 'jwt')).toBeUndefined();
+		const refreshToken = await page.evaluate(() =>
+			sessionStorage.getItem('si_pesona_refresh_token')
+		);
+		expect(refreshToken).toBeTruthy();
 	});
 });
