@@ -208,6 +208,9 @@ export const apiClient = {
 	upload: <T>(endpoint: string, formData: FormData, options?: ApiClientOptions) =>
 		fetchClient<T>(endpoint, { ...options, method: 'POST', body: formData }),
 
+	uploadPut: <T>(endpoint: string, formData: FormData, options?: ApiClientOptions) =>
+		fetchClient<T>(endpoint, { ...options, method: 'PUT', body: formData }),
+
 	async download(endpoint: string, options?: ApiClientOptions): Promise<DownloadResult> {
 		const response = await fetchWithAuth(endpoint, { ...options, method: 'GET' });
 		if (!response.ok) {

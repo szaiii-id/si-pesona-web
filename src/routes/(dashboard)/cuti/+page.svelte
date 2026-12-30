@@ -123,7 +123,7 @@
 							<th class="px-4 py-3 text-left font-medium text-gray-500">Pegawai</th>
 							<th class="px-4 py-3 text-left font-medium text-gray-500">Jenis Cuti</th>
 							<th class="px-4 py-3 text-left font-medium text-gray-500">Periode</th>
-							<th class="px-4 py-3 text-center font-medium text-gray-500">Hari</th>
+							<th class="px-4 py-3 text-center font-medium text-gray-500">Durasi</th>
 							<th class="px-4 py-3 text-left font-medium text-gray-500">Status</th>
 							<th class="px-4 py-3 text-right font-medium text-gray-500">Aksi</th>
 						</tr>
@@ -142,7 +142,9 @@
 								<td class="px-4 py-3 text-gray-700">
 									{formatTanggal(c.tanggal_mulai)} – {formatTanggal(c.tanggal_selesai)}
 								</td>
-								<td class="px-4 py-3 text-center text-gray-700">{c.jumlah_hari_kerja}</td>
+								<td class="px-4 py-3 text-center text-gray-700"
+									>{c.durasi_label || c.jumlah_hari_kerja}</td
+								>
 								<td class="px-4 py-3">
 									<span class="rounded-full bg-green-100 px-2 py-1 text-xs text-green-700">
 										{c.status}

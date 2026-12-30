@@ -2,6 +2,8 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import { pengajuanCutiService } from '$lib/services/pengajuanCutiService';
+	import type { DataTambahan, LampiranFileInput } from '$lib/types/cuti_form';
+	import DynamicCutiForm from '$lib/components/cuti/DynamicCutiForm.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -16,17 +18,15 @@
 		tanggal_surat: data.cuti.tanggal_surat
 	});
 
+	let dataTambahan = $state<DataTambahan>({ ...(data.cuti.data_tambahan ?? {}) });
+	let lampiranFiles = $state<LampiranFileInput[]>([]);
+
 	let isSubmitting = $state(false);
 	let errorMessage = $state<string | null>(null);
 
-	// Hitung jumlah hari kalender (simple)
-	let jumlahHariKalender = $derived.by(() => {
-		if (!form.tanggal_mulai || !form.tanggal_selesai) return 0;
-		const mulai = new Date(form.tanggal_mulai);
-		const selesai = new Date(form.tanggal_selesai);
-		const diff = Math.ceil((selesai.getTime() - mulai.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-		return diff > 0 ? diff : 0;
-	});
+	let jenisCutiNama = $derived(
+		data.jenisCutiList.find((jc) => jc.id === form.jenis_cuti_id)?.nama ?? ''
+	);
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
@@ -36,17 +36,22 @@
 		errorMessage = null;
 
 		try {
-			await pengajuanCutiService.update(data.cuti.id, {
-				jenis_cuti_id: form.jenis_cuti_id,
-				alasan: form.alasan,
-				tanggal_mulai: form.tanggal_mulai,
-				tanggal_selesai: form.tanggal_selesai,
-				alamat_selama_cuti: form.alamat_selama_cuti,
-				telepon_selama_cuti: form.telepon_selama_cuti,
-				nomor_urut_surat: form.nomor_urut_surat,
-				tanggal_surat: form.tanggal_surat,
-				tanggal_libur: data.cuti.tanggal_libur // tetap
-			});
+			await pengajuanCutiService.update(
+				data.cuti.id,
+				{
+					jenis_cuti_id: form.jenis_cuti_id,
+					alasan: form.alasan,
+					tanggal_mulai: form.tanggal_mulai,
+					tanggal_selesai: form.tanggal_selesai,
+					alamat_selama_cuti: form.alamat_selama_cuti,
+					telepon_selama_cuti: form.telepon_selama_cuti,
+					nomor_urut_surat: form.nomor_urut_surat,
+					tanggal_surat: form.tanggal_surat,
+					tanggal_libur: data.cuti.tanggal_libur,
+					data_tambahan: dataTambahan
+				},
+				lampiranFiles
+			);
 
 			goto(`/cuti/${data.cuti.id}`);
 		} catch (err: any) {
@@ -149,17 +154,18 @@
 						/>
 					</div>
 				</div>
-
-				<div class="rounded-lg border border-blue-100 bg-blue-50 p-3">
-					<p class="text-sm text-blue-700">
-						Total hari kalender: <strong>{jumlahHariKalender} hari</strong>
-					</p>
-					<p class="mt-1 text-xs text-blue-600">
-						Jumlah hari kerja final akan dihitung ulang oleh sistem (mengurangi weekend & libur).
-					</p>
-				</div>
 			</div>
 		</div>
+
+		<DynamicCutiForm
+			jenisCutiId={form.jenis_cuti_id}
+			{jenisCutiNama}
+			tanggalMulai={form.tanggal_mulai}
+			tanggalSelesai={form.tanggal_selesai}
+			bind:dataTambahan
+			bind:lampiranFiles
+			existingLampiran={data.cuti.lampiran ?? []}
+		/>
 
 		<!-- Alamat Selama Cuti -->
 		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">

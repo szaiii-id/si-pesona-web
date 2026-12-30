@@ -11,13 +11,20 @@ export const load: PageLoad = async ({ params, fetch }) => {
 
 	try {
 		const cuti = await pengajuanCutiService.getById(id, fetch);
+		let schema = null;
+		try {
+			schema = await pengajuanCutiService.getFormSchema(cuti.jenis_cuti_id, fetch);
+		} catch {
+			schema = null;
+		}
 
 		if (!cuti) {
 			throw error(404, 'Pengajuan cuti tidak ditemukan');
 		}
 
 		return {
-			cuti
+			cuti,
+			schema
 		};
 	} catch (err: any) {
 		if (err?.status) throw err;

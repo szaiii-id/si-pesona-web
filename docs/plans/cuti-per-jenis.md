@@ -1,7 +1,7 @@
 # Rencana Implementasi Web: Cuti per Jenis & DynamicCutiForm
 
 Tanggal: 2026-12-30
-Status: Planned
+Status: Implemented (2026-12-31)
 Branch: `feat/cuti-per-jenis`
 
 Rencana backend lengkap ada di repo backend:
