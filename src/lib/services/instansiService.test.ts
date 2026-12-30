@@ -24,6 +24,9 @@ const instansi: Instansi = {
 	kota: 'Kota',
 	kode_klasifikasi_surat: '800',
 	kode_instansi_surat: 'Dispar',
+	pejabat_atas_jabatan: 'Gubernur Kalimantan Selatan / Sekretaris Daerah',
+	pejabat_atas_nama: '',
+	pejabat_atas_nip: '',
 	has_logo: true,
 	is_default_logo: false,
 	logo_updated_at: '2026-12-30T10:00:00Z',
@@ -50,7 +53,10 @@ describe('Instansi Service', () => {
 			email: '',
 			kota: 'Kota',
 			kode_klasifikasi_surat: '800',
-			kode_instansi_surat: 'Dispar'
+			kode_instansi_surat: 'Dispar',
+			pejabat_atas_jabatan: 'Gubernur Kalimantan Selatan / Sekretaris Daerah',
+			pejabat_atas_nama: 'Gubernur Kalsel',
+			pejabat_atas_nip: '196812251998031004'
 		};
 		vi.mocked(apiClient.put).mockResolvedValueOnce(instansi);
 		await instansiService.update(payload);

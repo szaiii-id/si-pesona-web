@@ -18,6 +18,9 @@ test.describe('E2E: Pengaturan Kop Surat', () => {
 		await expect(page.locator('#kota')).toBeVisible();
 		await expect(page.locator('#kode_klasifikasi_surat')).toBeVisible();
 		await expect(page.locator('#kode_instansi_surat')).toBeVisible();
+		await expect(page.locator('#pejabat_atas_jabatan')).toBeVisible();
+		await expect(page.locator('#pejabat_atas_nama')).toBeVisible();
+		await expect(page.locator('#pejabat_atas_nip')).toBeVisible();
 		await expect(page.getByText('Preview Kop')).toBeVisible();
 		await expect(page.locator('#logo')).toBeVisible();
 	});
