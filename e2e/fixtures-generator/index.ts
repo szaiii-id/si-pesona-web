@@ -31,56 +31,53 @@ import { generateKuotaCutiFixtures } from './fixtexture-kouta-cuti';
 //    - Punya signature: async function(): Promise<void>
 //    - Return void (tidak throw — error ditangkap per-generator di bawah)
 const generators: Array<{
-    name: string;
-    fn: () => Promise<void>;
+	name: string;
+	fn: () => Promise<void>;
 }> = [
-    { name: 'Pegawai',    fn: generatePegawaiFixtures },
-    { name: 'Kuota Cuti', fn: generateKuotaCutiFixtures },
+	{ name: 'Pegawai', fn: generatePegawaiFixtures },
+	{ name: 'Kuota Cuti', fn: generateKuotaCutiFixtures }
 
-    // ➕ Tambah fitur baru di sini:
-    // { name: 'Riwayat Golongan', fn: generateRiwayatGolonganFixtures },
-    // { name: 'Riwayat Jabatan',  fn: generateRiwayatJabatanFixtures },
+	// ➕ Tambah fitur baru di sini:
+	// { name: 'Riwayat Golongan', fn: generateRiwayatGolonganFixtures },
+	// { name: 'Riwayat Jabatan',  fn: generateRiwayatJabatanFixtures },
 ];
 
 // ==========================================
 // MAIN RUNNER
 // ==========================================
 async function main(): Promise<void> {
-    console.log('\n🔧 Generate E2E Fixtures');
-    console.log('============================================');
+	console.log('\n🔧 Generate E2E Fixtures');
+	console.log('============================================');
 
-    const startTime = Date.now();
-    let errorCount = 0;
+	const startTime = Date.now();
+	let errorCount = 0;
 
-    for (const gen of generators) {
-        try {
-            await gen.fn();
-        } catch (err) {
-            errorCount++;
-            console.error(
-                `   ❌ Gagal generate ${gen.name}:`,
-                err instanceof Error ? err.message : err
-            );
-            // Tidak throw — lanjut ke generator berikutnya.
-            // Test yang butuh fixture akan fail sendiri dengan pesan jelas.
-        }
-    }
+	for (const gen of generators) {
+		try {
+			await gen.fn();
+		} catch (err) {
+			errorCount++;
+			console.error(`   ❌ Gagal generate ${gen.name}:`, err instanceof Error ? err.message : err);
+			// Tidak throw — lanjut ke generator berikutnya.
+			// Test yang butuh fixture akan fail sendiri dengan pesan jelas.
+		}
+	}
 
-    const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
+	const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
 
-    console.log('============================================');
+	console.log('============================================');
 
-    if (errorCount > 0) {
-        console.log(`⚠️  Selesai dengan ${errorCount} error dalam ${elapsed}s\n`);
-    } else {
-        console.log(`✨ Selesai dalam ${elapsed}s\n`);
-    }
+	if (errorCount > 0) {
+		console.log(`⚠️  Selesai dengan ${errorCount} error dalam ${elapsed}s\n`);
+	} else {
+		console.log(`✨ Selesai dalam ${elapsed}s\n`);
+	}
 }
 
 // ==========================================
 // RUNNER
 // ==========================================
 main().catch((err) => {
-    console.error('❌ Fatal:', err);
-    process.exit(1);
+	console.error('❌ Fatal:', err);
+	process.exit(1);
 });

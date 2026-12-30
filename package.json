@@ -1,5 +1,5 @@
 {
-	"name": "frontend",
+	"name": "si-pesona-web",
 	"private": true,
 	"version": "0.0.1",
 	"type": "module",
@@ -17,11 +17,9 @@
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
 		"test:ui": "vitest --ui",
-
 		"e2e:fixtures": "bun run e2e/fixtures-generator/index.ts",
 		"e2e:fixtures:pegawai": "bun run e2e/fixtures-generator/pegawai.ts",
 		"e2e:fixtures:kuota": "bun run e2e/fixtures-generator/kuota-cuti.ts",
-
 		"test:e2e": "bun run e2e:fixtures && playwright test $@",
 		"test:all": "bun run test:unit && bun run test:e2e"
 	},

@@ -1,20 +1,20 @@
 <script lang="ts">
-    import { user } from '$lib/stores/authStore';
+	import { user } from '$lib/stores/authStore';
 </script>
 
 <svelte:head>
-    <title>Dashboard — SI-PESONA</title>
+	<title>Dashboard — SI-PESONA</title>
 </svelte:head>
 
-<div class="p-6 max-w-6xl mx-auto">
-    <h1 class="text-2xl font-bold text-gray-800 mb-2">Dashboard</h1>
-    <p class="text-gray-600 mb-8">
-        Selamat datang, <span class="font-medium text-blue-600">{$user?.nip || 'User'}</span>!
-    </p>
+<div class="mx-auto max-w-6xl p-6">
+	<h1 class="mb-2 text-2xl font-bold text-gray-800">Dashboard</h1>
+	<p class="mb-8 text-gray-600">
+		Selamat datang, <span class="font-medium text-blue-600">{$user?.nip || 'User'}</span>!
+	</p>
 
-    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-        <p class="text-gray-500 text-sm">
-            Dashboard masih kosong. Nanti akan diisi dengan statistik dan ringkasan.
-        </p>
-    </div>
+	<div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+		<p class="text-sm text-gray-500">
+			Dashboard masih kosong. Nanti akan diisi dengan statistik dan ringkasan.
+		</p>
+	</div>
 </div>

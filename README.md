@@ -1,42 +1,65 @@
-# sv
+# SI-PESONA Web
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Frontend SvelteKit (Svelte 5, static SPA) untuk SI-PESONA.
 
-## Creating a project
+## Arsitektur
 
-If you're seeing this, you've probably already done this step. Congrats!
+- `src/lib/api/client.ts`: HTTP client terpusat, Bearer token, refresh single-flight, upload multipart, download blob.
+- `src/lib/api/tokenStore.ts`: access token di memori, refresh token di `sessionStorage`.
+- `src/lib/services`: service per domain yang memanggil `apiClient`.
+- `src/routes`: halaman dan guard.
+- Tidak menggunakan cookie autentikasi; API dan web dapat berada di origin berbeda.
 
-```sh
-# create a new project
-npx sv create my-app
+## Konfigurasi
+
+Salin `.env.example` menjadi `.env`:
+
+```env
+VITE_API_URL=http://localhost:8080/api/v1
 ```
 
-To recreate this project with the same configuration:
+`VITE_API_URL` harus URL absolut API pada build production.
 
-```sh
-# recreate this project
-bun x sv@0.17.0 create --template minimal --types ts --add prettier eslint playwright tailwindcss="plugins:typography,forms" vitest="usages:component,unit" sveltekit-adapter="adapter:static" --install bun frontend
+## Development
+
+```bash
+bun install --frozen-lockfile
+bun run dev
 ```
 
-## Developing
+Pastikan backend berjalan dan `CORS_ALLOWED_ORIGINS` backend memuat origin web ini.
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+## Test & Build
 
-```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+```bash
+bun run check
+bun run lint
+bun run test:unit
+bun run build
 ```
 
-## Building
+## Docker
 
-To create a production version of your app:
+```bash
+docker build \
+  --build-arg VITE_API_URL=https://api.contoh.go.id/api/v1 \
+  -t si-pesona-web .
 
-```sh
-npm run build
+docker run -p 3000:80 \
+  -e API_ORIGIN=https://api.contoh.go.id \
+  si-pesona-web
 ```
 
-You can preview the production build with `npm run preview`.
+Nginx menyajikan SPA dengan fallback `index.html` dan header keamanan termasuk CSP.
+`API_ORIGIN` harus berupa origin API (tanpa path `/api/v1`) agar `connect-src` CSP benar.
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+## E2E
+
+E2E membutuhkan backend yang sudah berjalan, termigrasi, dan memiliki admin E2E
+(`NIP=196812251998031004`, password `sipesona01`).
+
+```bash
+BACKEND_URL=http://localhost:8080 bun run test:e2e
+```
+
+Playwright hanya menjalankan dev server frontend dan memakai `VITE_API_URL` absolut.

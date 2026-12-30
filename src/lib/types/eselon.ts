@@ -2,17 +2,17 @@
  * Representasi data Eselon yang dikembalikan oleh API (EselonResponse)
  */
 export interface Eselon {
-    id: number;
-    nama_eselon: string;
-    tingkat: number;
+	id: number;
+	nama_eselon: string;
+	tingkat: number;
 }
 
 /**
  * DTO untuk request pembuatan Eselon baru (POST)
  */
 export interface CreateEselonRequest {
-    nama_eselon: string;
-    tingkat: number;
+	nama_eselon: string;
+	tingkat: number;
 }
 
 /**
@@ -21,6 +21,6 @@ export interface CreateEselonRequest {
  * agar ke depannya mudah jika ada field yang hanya boleh di-update (bukan di-create).
  */
 export interface UpdateEselonRequest {
-    nama_eselon: string;
-    tingkat: number;
+	nama_eselon: string;
+	tingkat: number;
 }

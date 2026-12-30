@@ -1,452 +1,451 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { userService } from './userService';
 import { apiClient } from '../api/client';
-import type {
-    CreateUserRequest,
-    UpdateUserRequest,
-    ResetPasswordRequest
-} from '$lib/types/user';
+import type { CreateUserRequest, UpdateUserRequest, ResetPasswordRequest } from '$lib/types/user';
 
 // ==========================================
 // MOCKING DEPENDENCIES
 // ==========================================
 vi.mock('../api/client', () => ({
-    apiClient: {
-        get: vi.fn(),
-        post: vi.fn(),
-        put: vi.fn(),
-        patch: vi.fn(),
-        delete: vi.fn(),
-    }
+	apiClient: {
+		get: vi.fn(),
+		post: vi.fn(),
+		put: vi.fn(),
+		patch: vi.fn(),
+		delete: vi.fn()
+	}
 }));
 
 // ==========================================
 // FIXTURE — Payload Dasar
 // ==========================================
 const baseCreatePayload: CreateUserRequest = {
-    pegawai_id: 5,
-    role: 'pegawai',
-    password: 'rahasia123'
+	pegawai_id: 5,
+	role: 'pegawai',
+	password: 'rahasia123'
 };
 
 const baseUpdatePayload: UpdateUserRequest = {
-    role: 'operator',
-    is_active: true
+	role: 'operator',
+	is_active: true
 };
 
 const baseResetPayload: ResetPasswordRequest = {
-    new_password: 'newpass123',
-    must_change_password: true
+	new_password: 'newpass123',
+	must_change_password: true
 };
 
 describe('User Service Unit Tests', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	// =========================================
+	// 1. GET ALL (Search + Filter + Pagination)
+	// =========================================
+	it('getAll: harus memanggil apiClient.get dengan default params (Happy Path)', async () => {
+		const mockData = {
+			data: [{ id: 1, nip: '111', nama: 'Budi', role: 'admin', is_active: true }],
+			pagination: { page: 1, limit: 10, total: 1, total_pages: 1 }
+		};
+		vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
+
+		const result = await userService.getAll();
+
+		expect(apiClient.get).toHaveBeenCalledTimes(1);
+		expect(apiClient.get).toHaveBeenCalledWith('/users?search=&page=1&limit=10', {
+			customFetch: undefined
+		});
+		expect(result).toEqual(mockData);
+	});
+
+	it('getAll: harus kirim query params lengkap (search + role + is_active)', async () => {
+		vi.mocked(apiClient.get).mockResolvedValueOnce({
+			data: [],
+			pagination: { page: 1, limit: 10, total: 0, total_pages: 0 }
+		});
+
+		await userService.getAll('budi', 'admin', true, 2, 5);
+
+		const calledUrl = vi.mocked(apiClient.get).mock.calls[0][0] as string;
+		expect(calledUrl).toContain('/users?');
+		expect(calledUrl).toContain('search=budi');
+		expect(calledUrl).toContain('role=admin');
+		expect(calledUrl).toContain('is_active=true');
+		expect(calledUrl).toContain('page=2');
+		expect(calledUrl).toContain('limit=5');
+	});
+
+	it('getAll: harus TIDAK kirim role jika kosong', async () => {
+		vi.mocked(apiClient.get).mockResolvedValueOnce({
+			data: [],
+			pagination: { page: 1, limit: 10, total: 0, total_pages: 0 }
+		});
+
+		await userService.getAll('', '', null, 1, 10);
+
+		const calledUrl = vi.mocked(apiClient.get).mock.calls[0][0] as string;
+		expect(calledUrl).not.toContain('role=');
+		expect(calledUrl).not.toContain('is_active=');
+	});
+
+	it('getAll: harus kirim is_active=false jika false', async () => {
+		vi.mocked(apiClient.get).mockResolvedValueOnce({
+			data: [],
+			pagination: { page: 1, limit: 10, total: 0, total_pages: 0 }
+		});
+
+		await userService.getAll('', '', false, 1, 10);
+
+		const calledUrl = vi.mocked(apiClient.get).mock.calls[0][0] as string;
+		expect(calledUrl).toContain('is_active=false');
+	});
+
+	it('getAll: harus URL-encode search yang mengandung spasi', async () => {
+		vi.mocked(apiClient.get).mockResolvedValueOnce({
+			data: [],
+			pagination: { page: 1, limit: 10, total: 0, total_pages: 0 }
+		});
+
+		await userService.getAll('Budi Santoso', '', null, 1, 10);
+
+		const calledUrl = vi.mocked(apiClient.get).mock.calls[0][0] as string;
+		expect(calledUrl).toContain('search=Budi+Santoso');
+	});
+
+	it('getAll: harus teruskan customFetch (SSR)', async () => {
+		vi.mocked(apiClient.get).mockResolvedValueOnce({
+			data: [],
+			pagination: { page: 1, limit: 10, total: 0, total_pages: 0 }
+		});
+
+		const dummyFetch = vi.fn();
+		await userService.getAll('', '', null, 1, 10, dummyFetch);
+
+		expect(apiClient.get).toHaveBeenCalledWith(expect.stringContaining('/users?'), {
+			customFetch: dummyFetch
+		});
+	});
+
+	it('getAll: harus meneruskan error jika apiClient.get gagal (Negative Path)', async () => {
+		const mockError = new Error('Server error');
+		vi.mocked(apiClient.get).mockRejectedValueOnce(mockError);
+
+		await expect(userService.getAll()).rejects.toThrow('Server error');
+		expect(apiClient.get).toHaveBeenCalledTimes(1);
+	});
+
+	// =========================================
+	// 2. GET BY ID
+	// =========================================
+	it('getByID: harus memanggil apiClient.get dengan ID di URL', async () => {
+		const mockData = {
+			id: 5,
+			nip: '555',
+			nama: 'Budi',
+			role: 'pegawai',
+			is_active: true
+		};
+		vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
-    // =========================================
-    // 1. GET ALL (Search + Filter + Pagination)
-    // =========================================
-    it('getAll: harus memanggil apiClient.get dengan default params (Happy Path)', async () => {
-        const mockData = {
-            data: [
-                { id: 1, nip: '111', nama: 'Budi', role: 'admin', is_active: true }
-            ],
-            pagination: { page: 1, limit: 10, total: 1, total_pages: 1 }
-        };
-        vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
-
-        const result = await userService.getAll();
-
-        expect(apiClient.get).toHaveBeenCalledTimes(1);
-        expect(apiClient.get).toHaveBeenCalledWith(
-            '/users?search=&page=1&limit=10',
-            { customFetch: undefined }
-        );
-        expect(result).toEqual(mockData);
-    });
-
-    it('getAll: harus kirim query params lengkap (search + role + is_active)', async () => {
-        vi.mocked(apiClient.get).mockResolvedValueOnce({
-            data: [],
-            pagination: { page: 1, limit: 10, total: 0, total_pages: 0 }
-        });
-
-        await userService.getAll('budi', 'admin', true, 2, 5);
-
-        const calledUrl = vi.mocked(apiClient.get).mock.calls[0][0] as string;
-        expect(calledUrl).toContain('/users?');
-        expect(calledUrl).toContain('search=budi');
-        expect(calledUrl).toContain('role=admin');
-        expect(calledUrl).toContain('is_active=true');
-        expect(calledUrl).toContain('page=2');
-        expect(calledUrl).toContain('limit=5');
-    });
-
-    it('getAll: harus TIDAK kirim role jika kosong', async () => {
-        vi.mocked(apiClient.get).mockResolvedValueOnce({
-            data: [],
-            pagination: { page: 1, limit: 10, total: 0, total_pages: 0 }
-        });
-
-        await userService.getAll('', '', null, 1, 10);
-
-        const calledUrl = vi.mocked(apiClient.get).mock.calls[0][0] as string;
-        expect(calledUrl).not.toContain('role=');
-        expect(calledUrl).not.toContain('is_active=');
-    });
-
-    it('getAll: harus kirim is_active=false jika false', async () => {
-        vi.mocked(apiClient.get).mockResolvedValueOnce({
-            data: [],
-            pagination: { page: 1, limit: 10, total: 0, total_pages: 0 }
-        });
-
-        await userService.getAll('', '', false, 1, 10);
-
-        const calledUrl = vi.mocked(apiClient.get).mock.calls[0][0] as string;
-        expect(calledUrl).toContain('is_active=false');
-    });
-
-    it('getAll: harus URL-encode search yang mengandung spasi', async () => {
-        vi.mocked(apiClient.get).mockResolvedValueOnce({
-            data: [],
-            pagination: { page: 1, limit: 10, total: 0, total_pages: 0 }
-        });
-
-        await userService.getAll('Budi Santoso', '', null, 1, 10);
-
-        const calledUrl = vi.mocked(apiClient.get).mock.calls[0][0] as string;
-        expect(calledUrl).toContain('search=Budi+Santoso');
-    });
-
-    it('getAll: harus teruskan customFetch (SSR)', async () => {
-        vi.mocked(apiClient.get).mockResolvedValueOnce({
-            data: [],
-            pagination: { page: 1, limit: 10, total: 0, total_pages: 0 }
-        });
-
-        const dummyFetch = vi.fn();
-        await userService.getAll('', '', null, 1, 10, dummyFetch);
-
-        expect(apiClient.get).toHaveBeenCalledWith(
-            expect.stringContaining('/users?'),
-            { customFetch: dummyFetch }
-        );
-    });
-
-    it('getAll: harus meneruskan error jika apiClient.get gagal (Negative Path)', async () => {
-        const mockError = new Error('Server error');
-        vi.mocked(apiClient.get).mockRejectedValueOnce(mockError);
-
-        await expect(userService.getAll()).rejects.toThrow('Server error');
-        expect(apiClient.get).toHaveBeenCalledTimes(1);
-    });
+		const result = await userService.getByID(5);
 
-    // =========================================
-    // 2. GET BY ID
-    // =========================================
-    it('getByID: harus memanggil apiClient.get dengan ID di URL', async () => {
-        const mockData = {
-            id: 5, nip: '555', nama: 'Budi', role: 'pegawai', is_active: true
-        };
-        vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
+		expect(apiClient.get).toHaveBeenCalledWith('/users/5');
+		expect(result).toEqual(mockData);
+	});
 
-        const result = await userService.getByID(5);
+	it('getByID: harus meneruskan error Not Found (Negative Path)', async () => {
+		const mockError = new Error('Data tidak ditemukan');
+		vi.mocked(apiClient.get).mockRejectedValueOnce(mockError);
 
-        expect(apiClient.get).toHaveBeenCalledWith('/users/5');
-        expect(result).toEqual(mockData);
-    });
+		await expect(userService.getByID(9999)).rejects.toThrow('Data tidak ditemukan');
+		expect(apiClient.get).toHaveBeenCalledWith('/users/9999');
+	});
 
-    it('getByID: harus meneruskan error Not Found (Negative Path)', async () => {
-        const mockError = new Error('Data tidak ditemukan');
-        vi.mocked(apiClient.get).mockRejectedValueOnce(mockError);
+	// =========================================
+	// 3. CREATE
+	// =========================================
+	it('create: harus memanggil apiClient.post dengan payload lengkap', async () => {
+		const payload: CreateUserRequest = { ...baseCreatePayload };
+		const mockResponse = { id: 1, ...payload };
 
-        await expect(userService.getByID(9999)).rejects.toThrow('Data tidak ditemukan');
-        expect(apiClient.get).toHaveBeenCalledWith('/users/9999');
-    });
+		vi.mocked(apiClient.post).mockResolvedValueOnce(mockResponse);
 
-    // =========================================
-    // 3. CREATE
-    // =========================================
-    it('create: harus memanggil apiClient.post dengan payload lengkap', async () => {
-        const payload: CreateUserRequest = { ...baseCreatePayload };
-        const mockResponse = { id: 1, ...payload };
+		const result = await userService.create(payload);
 
-        vi.mocked(apiClient.post).mockResolvedValueOnce(mockResponse);
+		expect(apiClient.post).toHaveBeenCalledWith('/users', payload);
+		expect(result).toEqual(mockResponse);
+	});
 
-        const result = await userService.create(payload);
+	it('create: harus kirim role "admin" jika diisi', async () => {
+		const payload: CreateUserRequest = {
+			...baseCreatePayload,
+			role: 'admin'
+		};
 
-        expect(apiClient.post).toHaveBeenCalledWith('/users', payload);
-        expect(result).toEqual(mockResponse);
-    });
+		vi.mocked(apiClient.post).mockResolvedValueOnce({ id: 1 } as any);
 
-    it('create: harus kirim role "admin" jika diisi', async () => {
-        const payload: CreateUserRequest = {
-            ...baseCreatePayload,
-            role: 'admin'
-        };
+		await userService.create(payload);
 
-        vi.mocked(apiClient.post).mockResolvedValueOnce({ id: 1 } as any);
+		expect(apiClient.post).toHaveBeenCalledWith('/users', payload);
+	});
 
-        await userService.create(payload);
+	it('create: harus TIDAK memanggil method lain (get/put/patch/delete)', async () => {
+		vi.mocked(apiClient.post).mockResolvedValueOnce({ id: 1 } as any);
 
-        expect(apiClient.post).toHaveBeenCalledWith('/users', payload);
-    });
+		await userService.create(baseCreatePayload);
 
-    it('create: harus TIDAK memanggil method lain (get/put/patch/delete)', async () => {
-        vi.mocked(apiClient.post).mockResolvedValueOnce({ id: 1 } as any);
+		expect(apiClient.post).toHaveBeenCalledTimes(1);
+		expect(apiClient.get).not.toHaveBeenCalled();
+		expect(apiClient.put).not.toHaveBeenCalled();
+		expect(apiClient.patch).not.toHaveBeenCalled();
+		expect(apiClient.delete).not.toHaveBeenCalled();
+	});
 
-        await userService.create(baseCreatePayload);
+	it('create: harus meneruskan error validasi (Negative Path)', async () => {
+		const mockError = new Error('Validasi gagal: password minimal 8 karakter');
+		vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
 
-        expect(apiClient.post).toHaveBeenCalledTimes(1);
-        expect(apiClient.get).not.toHaveBeenCalled();
-        expect(apiClient.put).not.toHaveBeenCalled();
-        expect(apiClient.patch).not.toHaveBeenCalled();
-        expect(apiClient.delete).not.toHaveBeenCalled();
-    });
+		await expect(userService.create(baseCreatePayload)).rejects.toThrow('Validasi gagal');
+	});
 
-    it('create: harus meneruskan error validasi (Negative Path)', async () => {
-        const mockError = new Error('Validasi gagal: password minimal 8 karakter');
-        vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
+	it('create: harus meneruskan error Duplicate (pegawai sudah punya user)', async () => {
+		const mockError = new Error('Pegawai sudah memiliki akun aktif');
+		vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
 
-        await expect(userService.create(baseCreatePayload)).rejects.toThrow('Validasi gagal');
-    });
+		await expect(userService.create(baseCreatePayload)).rejects.toThrow('sudah memiliki akun');
+	});
 
-    it('create: harus meneruskan error Duplicate (pegawai sudah punya user)', async () => {
-        const mockError = new Error('Pegawai sudah memiliki akun aktif');
-        vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
+	// =========================================
+	// 4. UPDATE (role & status)
+	// =========================================
+	it('update: harus memanggil apiClient.patch dengan ID + payload', async () => {
+		const payload: UpdateUserRequest = { ...baseUpdatePayload };
+		const mockResponse = { id: 5, ...payload };
 
-        await expect(userService.create(baseCreatePayload)).rejects.toThrow('sudah memiliki akun');
-    });
+		vi.mocked(apiClient.patch).mockResolvedValueOnce(mockResponse);
 
-    // =========================================
-    // 4. UPDATE (role & status)
-    // =========================================
-    it('update: harus memanggil apiClient.patch dengan ID + payload', async () => {
-        const payload: UpdateUserRequest = { ...baseUpdatePayload };
-        const mockResponse = { id: 5, ...payload };
+		const result = await userService.update(5, payload);
 
-        vi.mocked(apiClient.patch).mockResolvedValueOnce(mockResponse);
+		expect(apiClient.patch).toHaveBeenCalledWith('/users/5', payload);
+		expect(result).toEqual(mockResponse);
+	});
 
-        const result = await userService.update(5, payload);
+	it('update: harus kirim is_active=false (nonaktifkan user)', async () => {
+		const payload: UpdateUserRequest = {
+			role: 'pegawai',
+			is_active: false
+		};
 
-        expect(apiClient.patch).toHaveBeenCalledWith('/users/5', payload);
-        expect(result).toEqual(mockResponse);
-    });
+		vi.mocked(apiClient.patch).mockResolvedValueOnce({ id: 5 } as any);
 
-    it('update: harus kirim is_active=false (nonaktifkan user)', async () => {
-        const payload: UpdateUserRequest = {
-            role: 'pegawai',
-            is_active: false
-        };
+		await userService.update(5, payload);
 
-        vi.mocked(apiClient.patch).mockResolvedValueOnce({ id: 5 } as any);
+		expect(apiClient.patch).toHaveBeenCalledWith('/users/5', payload);
+	});
 
-        await userService.update(5, payload);
+	it('update: harus TIDAK memanggil method lain (get/post/put/delete)', async () => {
+		vi.mocked(apiClient.patch).mockResolvedValueOnce({ id: 5 } as any);
 
-        expect(apiClient.patch).toHaveBeenCalledWith('/users/5', payload);
-    });
+		await userService.update(5, baseUpdatePayload);
 
-    it('update: harus TIDAK memanggil method lain (get/post/put/delete)', async () => {
-        vi.mocked(apiClient.patch).mockResolvedValueOnce({ id: 5 } as any);
+		expect(apiClient.patch).toHaveBeenCalledTimes(1);
+		expect(apiClient.get).not.toHaveBeenCalled();
+		expect(apiClient.post).not.toHaveBeenCalled();
+		expect(apiClient.put).not.toHaveBeenCalled();
+		expect(apiClient.delete).not.toHaveBeenCalled();
+	});
 
-        await userService.update(5, baseUpdatePayload);
+	it('update: harus meneruskan error admin terakhir di-demote', async () => {
+		const mockError = new Error('Tidak bisa mengubah role admin terakhir');
+		vi.mocked(apiClient.patch).mockRejectedValueOnce(mockError);
 
-        expect(apiClient.patch).toHaveBeenCalledTimes(1);
-        expect(apiClient.get).not.toHaveBeenCalled();
-        expect(apiClient.post).not.toHaveBeenCalled();
-        expect(apiClient.put).not.toHaveBeenCalled();
-        expect(apiClient.delete).not.toHaveBeenCalled();
-    });
+		await expect(userService.update(1, baseUpdatePayload)).rejects.toThrow('admin terakhir');
 
-    it('update: harus meneruskan error admin terakhir di-demote', async () => {
-        const mockError = new Error('Tidak bisa mengubah role admin terakhir');
-        vi.mocked(apiClient.patch).mockRejectedValueOnce(mockError);
+		expect(apiClient.patch).toHaveBeenCalledWith('/users/1', baseUpdatePayload);
+	});
 
-        await expect(userService.update(1, baseUpdatePayload)).rejects.toThrow('admin terakhir');
+	it('update: harus meneruskan error Not Found (Negative Path)', async () => {
+		const mockError = new Error('Data tidak ditemukan');
+		vi.mocked(apiClient.patch).mockRejectedValueOnce(mockError);
 
-        expect(apiClient.patch).toHaveBeenCalledWith('/users/1', baseUpdatePayload);
-    });
+		await expect(userService.update(9999, baseUpdatePayload)).rejects.toThrow(
+			'Data tidak ditemukan'
+		);
+	});
 
-    it('update: harus meneruskan error Not Found (Negative Path)', async () => {
-        const mockError = new Error('Data tidak ditemukan');
-        vi.mocked(apiClient.patch).mockRejectedValueOnce(mockError);
+	// =========================================
+	// 5. RESET PASSWORD
+	// =========================================
+	it('resetPassword: harus memanggil apiClient.post dengan endpoint /reset-password', async () => {
+		const payload: ResetPasswordRequest = { ...baseResetPayload };
 
-        await expect(userService.update(9999, baseUpdatePayload)).rejects.toThrow('Data tidak ditemukan');
-    });
+		vi.mocked(apiClient.post).mockResolvedValueOnce(undefined as any);
 
-    // =========================================
-    // 5. RESET PASSWORD
-    // =========================================
-    it('resetPassword: harus memanggil apiClient.post dengan endpoint /reset-password', async () => {
-        const payload: ResetPasswordRequest = { ...baseResetPayload };
+		await userService.resetPassword(5, payload);
 
-        vi.mocked(apiClient.post).mockResolvedValueOnce(undefined as any);
+		expect(apiClient.post).toHaveBeenCalledTimes(1);
+		expect(apiClient.post).toHaveBeenCalledWith('/users/5/reset-password', payload);
+	});
 
-        await userService.resetPassword(5, payload);
+	it('resetPassword: harus kirim must_change_password=false', async () => {
+		const payload: ResetPasswordRequest = {
+			new_password: 'newpass123',
+			must_change_password: false
+		};
 
-        expect(apiClient.post).toHaveBeenCalledTimes(1);
-        expect(apiClient.post).toHaveBeenCalledWith('/users/5/reset-password', payload);
-    });
+		vi.mocked(apiClient.post).mockResolvedValueOnce(undefined as any);
 
-    it('resetPassword: harus kirim must_change_password=false', async () => {
-        const payload: ResetPasswordRequest = {
-            new_password: 'newpass123',
-            must_change_password: false
-        };
+		await userService.resetPassword(5, payload);
 
-        vi.mocked(apiClient.post).mockResolvedValueOnce(undefined as any);
+		expect(apiClient.post).toHaveBeenCalledWith('/users/5/reset-password', payload);
+	});
 
-        await userService.resetPassword(5, payload);
+	it('resetPassword: harus TIDAK memanggil method lain (get/put/patch/delete)', async () => {
+		vi.mocked(apiClient.post).mockResolvedValueOnce(undefined as any);
 
-        expect(apiClient.post).toHaveBeenCalledWith('/users/5/reset-password', payload);
-    });
+		await userService.resetPassword(5, baseResetPayload);
 
-    it('resetPassword: harus TIDAK memanggil method lain (get/put/patch/delete)', async () => {
-        vi.mocked(apiClient.post).mockResolvedValueOnce(undefined as any);
+		expect(apiClient.post).toHaveBeenCalledTimes(1);
+		expect(apiClient.get).not.toHaveBeenCalled();
+		expect(apiClient.put).not.toHaveBeenCalled();
+		expect(apiClient.patch).not.toHaveBeenCalled();
+		expect(apiClient.delete).not.toHaveBeenCalled();
+	});
 
-        await userService.resetPassword(5, baseResetPayload);
+	it('resetPassword: harus meneruskan error self-reset (Forbidden)', async () => {
+		const mockError = new Error('Tidak bisa reset password sendiri');
+		vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
 
-        expect(apiClient.post).toHaveBeenCalledTimes(1);
-        expect(apiClient.get).not.toHaveBeenCalled();
-        expect(apiClient.put).not.toHaveBeenCalled();
-        expect(apiClient.patch).not.toHaveBeenCalled();
-        expect(apiClient.delete).not.toHaveBeenCalled();
-    });
+		await expect(userService.resetPassword(1, baseResetPayload)).rejects.toThrow(
+			'reset password sendiri'
+		);
+	});
 
-    it('resetPassword: harus meneruskan error self-reset (Forbidden)', async () => {
-        const mockError = new Error('Tidak bisa reset password sendiri');
-        vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
+	it('resetPassword: harus meneruskan error Not Found', async () => {
+		const mockError = new Error('Data tidak ditemukan');
+		vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
 
-        await expect(userService.resetPassword(1, baseResetPayload)).rejects.toThrow('reset password sendiri');
-    });
+		await expect(userService.resetPassword(9999, baseResetPayload)).rejects.toThrow(
+			'Data tidak ditemukan'
+		);
+	});
 
-    it('resetPassword: harus meneruskan error Not Found', async () => {
-        const mockError = new Error('Data tidak ditemukan');
-        vi.mocked(apiClient.post).mockRejectedValueOnce(mockError);
+	// =========================================
+	// 6. DELETE (soft delete)
+	// =========================================
+	it('delete: harus memanggil apiClient.delete dengan endpoint yang benar', async () => {
+		vi.mocked(apiClient.delete).mockResolvedValueOnce(undefined as any);
 
-        await expect(userService.resetPassword(9999, baseResetPayload)).rejects.toThrow('Data tidak ditemukan');
-    });
+		await userService.delete(5);
 
-    // =========================================
-    // 6. DELETE (soft delete)
-    // =========================================
-    it('delete: harus memanggil apiClient.delete dengan endpoint yang benar', async () => {
-        vi.mocked(apiClient.delete).mockResolvedValueOnce(undefined as any);
+		expect(apiClient.delete).toHaveBeenCalledWith('/users/5');
+		expect(apiClient.delete).toHaveBeenCalledTimes(1);
+	});
 
-        await userService.delete(5);
+	it('delete: harus TIDAK memanggil method lain (get/post/put/patch)', async () => {
+		vi.mocked(apiClient.delete).mockResolvedValueOnce(undefined as any);
 
-        expect(apiClient.delete).toHaveBeenCalledWith('/users/5');
-        expect(apiClient.delete).toHaveBeenCalledTimes(1);
-    });
+		await userService.delete(5);
 
-    it('delete: harus TIDAK memanggil method lain (get/post/put/patch)', async () => {
-        vi.mocked(apiClient.delete).mockResolvedValueOnce(undefined as any);
+		expect(apiClient.delete).toHaveBeenCalledTimes(1);
+		expect(apiClient.get).not.toHaveBeenCalled();
+		expect(apiClient.post).not.toHaveBeenCalled();
+		expect(apiClient.put).not.toHaveBeenCalled();
+		expect(apiClient.patch).not.toHaveBeenCalled();
+	});
 
-        await userService.delete(5);
+	it('delete: harus meneruskan error self-delete (Forbidden)', async () => {
+		const mockError = new Error('Tidak bisa menghapus akun sendiri');
+		vi.mocked(apiClient.delete).mockRejectedValueOnce(mockError);
 
-        expect(apiClient.delete).toHaveBeenCalledTimes(1);
-        expect(apiClient.get).not.toHaveBeenCalled();
-        expect(apiClient.post).not.toHaveBeenCalled();
-        expect(apiClient.put).not.toHaveBeenCalled();
-        expect(apiClient.patch).not.toHaveBeenCalled();
-    });
+		await expect(userService.delete(1)).rejects.toThrow('akun sendiri');
 
-    it('delete: harus meneruskan error self-delete (Forbidden)', async () => {
-        const mockError = new Error('Tidak bisa menghapus akun sendiri');
-        vi.mocked(apiClient.delete).mockRejectedValueOnce(mockError);
+		expect(apiClient.delete).toHaveBeenCalledWith('/users/1');
+	});
 
-        await expect(userService.delete(1)).rejects.toThrow('akun sendiri');
+	it('delete: harus meneruskan error admin terakhir', async () => {
+		const mockError = new Error('Tidak bisa menghapus admin terakhir');
+		vi.mocked(apiClient.delete).mockRejectedValueOnce(mockError);
 
-        expect(apiClient.delete).toHaveBeenCalledWith('/users/1');
-    });
+		await expect(userService.delete(1)).rejects.toThrow('admin terakhir');
+	});
 
-    it('delete: harus meneruskan error admin terakhir', async () => {
-        const mockError = new Error('Tidak bisa menghapus admin terakhir');
-        vi.mocked(apiClient.delete).mockRejectedValueOnce(mockError);
+	it('delete: harus meneruskan error Not Found (Negative Path)', async () => {
+		const mockError = new Error('Data tidak ditemukan');
+		vi.mocked(apiClient.delete).mockRejectedValueOnce(mockError);
 
-        await expect(userService.delete(1)).rejects.toThrow('admin terakhir');
-    });
+		await expect(userService.delete(9999)).rejects.toThrow('Data tidak ditemukan');
+	});
 
-    it('delete: harus meneruskan error Not Found (Negative Path)', async () => {
-        const mockError = new Error('Data tidak ditemukan');
-        vi.mocked(apiClient.delete).mockRejectedValueOnce(mockError);
+	// =========================================
+	// 7. GET AVAILABLE PEGAWAI
+	// =========================================
+	it('getAvailablePegawai: harus memanggil apiClient.get dengan default params', async () => {
+		const mockData = [
+			{ id: 5, nip: '555', nama: 'Budi' },
+			{ id: 6, nip: '666', nama: 'Ani' }
+		];
+		vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
 
-        await expect(userService.delete(9999)).rejects.toThrow('Data tidak ditemukan');
-    });
+		const result = await userService.getAvailablePegawai();
 
-    // =========================================
-    // 7. GET AVAILABLE PEGAWAI
-    // =========================================
-    it('getAvailablePegawai: harus memanggil apiClient.get dengan default params', async () => {
-        const mockData = [
-            { id: 5, nip: '555', nama: 'Budi' },
-            { id: 6, nip: '666', nama: 'Ani' }
-        ];
-        vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
+		expect(apiClient.get).toHaveBeenCalledTimes(1);
+		expect(apiClient.get).toHaveBeenCalledWith('/users/available-pegawai?search=&limit=50');
+		expect(result).toEqual(mockData);
+	});
 
-        const result = await userService.getAvailablePegawai();
+	it('getAvailablePegawai: harus kirim search + limit custom', async () => {
+		vi.mocked(apiClient.get).mockResolvedValueOnce([]);
 
-        expect(apiClient.get).toHaveBeenCalledTimes(1);
-        expect(apiClient.get).toHaveBeenCalledWith(
-            '/users/available-pegawai?search=&limit=50'
-        );
-        expect(result).toEqual(mockData);
-    });
+		await userService.getAvailablePegawai('budi', 20);
 
-    it('getAvailablePegawai: harus kirim search + limit custom', async () => {
-        vi.mocked(apiClient.get).mockResolvedValueOnce([]);
+		const calledUrl = vi.mocked(apiClient.get).mock.calls[0][0] as string;
+		expect(calledUrl).toContain('search=budi');
+		expect(calledUrl).toContain('limit=20');
+	});
 
-        await userService.getAvailablePegawai('budi', 20);
+	it('getAvailablePegawai: harus handle response array kosong', async () => {
+		vi.mocked(apiClient.get).mockResolvedValueOnce([]);
 
-        const calledUrl = vi.mocked(apiClient.get).mock.calls[0][0] as string;
-        expect(calledUrl).toContain('search=budi');
-        expect(calledUrl).toContain('limit=20');
-    });
+		const result = await userService.getAvailablePegawai();
 
-    it('getAvailablePegawai: harus handle response array kosong', async () => {
-        vi.mocked(apiClient.get).mockResolvedValueOnce([]);
+		expect(result).toEqual([]);
+		expect(result).toHaveLength(0);
+	});
 
-        const result = await userService.getAvailablePegawai();
+	it('getAvailablePegawai: harus TIDAK memanggil method lain (post/put/patch/delete)', async () => {
+		vi.mocked(apiClient.get).mockResolvedValueOnce([]);
 
-        expect(result).toEqual([]);
-        expect(result).toHaveLength(0);
-    });
+		await userService.getAvailablePegawai();
 
-    it('getAvailablePegawai: harus TIDAK memanggil method lain (post/put/patch/delete)', async () => {
-        vi.mocked(apiClient.get).mockResolvedValueOnce([]);
+		expect(apiClient.get).toHaveBeenCalledTimes(1);
+		expect(apiClient.post).not.toHaveBeenCalled();
+		expect(apiClient.put).not.toHaveBeenCalled();
+		expect(apiClient.patch).not.toHaveBeenCalled();
+		expect(apiClient.delete).not.toHaveBeenCalled();
+	});
 
-        await userService.getAvailablePegawai();
+	it('getAvailablePegawai: harus meneruskan error Server 500', async () => {
+		const mockError = new Error('Internal Server Error');
+		vi.mocked(apiClient.get).mockRejectedValueOnce(mockError);
 
-        expect(apiClient.get).toHaveBeenCalledTimes(1);
-        expect(apiClient.post).not.toHaveBeenCalled();
-        expect(apiClient.put).not.toHaveBeenCalled();
-        expect(apiClient.patch).not.toHaveBeenCalled();
-        expect(apiClient.delete).not.toHaveBeenCalled();
-    });
+		await expect(userService.getAvailablePegawai()).rejects.toThrow('Internal Server Error');
+	});
 
-    it('getAvailablePegawai: harus meneruskan error Server 500', async () => {
-        const mockError = new Error('Internal Server Error');
-        vi.mocked(apiClient.get).mockRejectedValueOnce(mockError);
+	it('getAvailablePegawai: harus mengembalikan array dengan multiple entries (urutan terjaga)', async () => {
+		const mockData = [
+			{ id: 5, nip: '555', nama: 'Budi' },
+			{ id: 6, nip: '666', nama: 'Ani' },
+			{ id: 7, nip: '777', nama: 'Cici' }
+		];
+		vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
 
-        await expect(userService.getAvailablePegawai()).rejects.toThrow('Internal Server Error');
-    });
+		const result = await userService.getAvailablePegawai();
 
-    it('getAvailablePegawai: harus mengembalikan array dengan multiple entries (urutan terjaga)', async () => {
-        const mockData = [
-            { id: 5, nip: '555', nama: 'Budi' },
-            { id: 6, nip: '666', nama: 'Ani' },
-            { id: 7, nip: '777', nama: 'Cici' }
-        ];
-        vi.mocked(apiClient.get).mockResolvedValueOnce(mockData);
-
-        const result = await userService.getAvailablePegawai();
-
-        expect(result).toHaveLength(3);
-        expect(result[0].id).toBe(5);
-        expect(result[1].id).toBe(6);
-        expect(result[2].id).toBe(7);
-    });
+		expect(result).toHaveLength(3);
+		expect(result[0].id).toBe(5);
+		expect(result[1].id).toBe(6);
+		expect(result[2].id).toBe(7);
+	});
 });

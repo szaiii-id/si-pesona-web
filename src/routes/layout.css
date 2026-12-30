@@ -3,4 +3,4 @@
 @plugin '@tailwindcss/typography';
 
 /* Scan SEMUA file Svelte & TS di project */
-@source "../**/*.{svelte,html,js,ts}";
+@source '../**/*.{svelte,html,js,ts}';
