@@ -16,7 +16,10 @@
 		email: data.instansi?.email ?? '',
 		kota: data.instansi?.kota ?? '',
 		kode_klasifikasi_surat: data.instansi?.kode_klasifikasi_surat ?? '',
-		kode_instansi_surat: data.instansi?.kode_instansi_surat ?? ''
+		kode_instansi_surat: data.instansi?.kode_instansi_surat ?? '',
+		pejabat_atas_jabatan: data.instansi?.pejabat_atas_jabatan ?? '',
+		pejabat_atas_nama: data.instansi?.pejabat_atas_nama ?? '',
+		pejabat_atas_nip: data.instansi?.pejabat_atas_nip ?? ''
 	});
 
 	let selectedFile = $state<File | null>(null);
@@ -245,6 +248,56 @@
 						maxlength="50"
 						class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
 					/>
+				</div>
+			</div>
+
+			<div class="border-t border-gray-100 pt-4">
+				<h2 class="mb-1 text-sm font-semibold tracking-wider text-gray-500 uppercase">
+					Pejabat Atas / Eksternal
+				</h2>
+				<p class="mb-3 text-xs text-gray-500">
+					Digunakan sebagai penandatangan pengajuan cuti Kepala Dinas. Nama dan NIP boleh
+					dikosongkan untuk diisi manual.
+				</p>
+				<div class="space-y-4">
+					<div>
+						<label for="pejabat_atas_jabatan" class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Jabatan Pejabat Atas</label
+						>
+						<input
+							id="pejabat_atas_jabatan"
+							bind:value={form.pejabat_atas_jabatan}
+							maxlength="200"
+							placeholder="Gubernur Kalimantan Selatan / Sekretaris Daerah"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+						<div>
+							<label for="pejabat_atas_nama" class="mb-1.5 block text-sm font-medium text-gray-700"
+								>Nama Pejabat Atas</label
+							>
+							<input
+								id="pejabat_atas_nama"
+								bind:value={form.pejabat_atas_nama}
+								maxlength="150"
+								placeholder="Kosongkan jika diisi manual"
+								class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+							/>
+						</div>
+						<div>
+							<label for="pejabat_atas_nip" class="mb-1.5 block text-sm font-medium text-gray-700"
+								>NIP Pejabat Atas</label
+							>
+							<input
+								id="pejabat_atas_nip"
+								bind:value={form.pejabat_atas_nip}
+								maxlength="50"
+								placeholder="Kosongkan jika diisi manual"
+								class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+							/>
+						</div>
+					</div>
 				</div>
 			</div>
 
