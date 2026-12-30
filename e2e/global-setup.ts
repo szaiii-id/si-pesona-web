@@ -61,64 +61,87 @@ const SEED_SATKER: Array<{
 	parent: string | null;
 }> = [
 	// === Root ===
-	{ nama: 'Dinas Pariwisata', alias: 'Dispar', parent: null },
+	{ nama: 'Dinas Pariwisata', alias: 'DISPAR', parent: null },
 
 	// === Level 2: Sekretariat ===
-	{ nama: 'Sekretariat', alias: 'Sekret', parent: 'Dinas Pariwisata' },
+	{ nama: 'Sekretariat', alias: 'SEK', parent: 'Dinas Pariwisata' },
 
-	// === Level 3: Sub Bagian (parent: Sekretariat) ===
+	// === Level 3: Sub Bagian di bawah Sekretariat ===
 	{
-		nama: 'Sub Bagian Umum dan Kepegawaian',
-		alias: 'Subbag Umum',
+		nama: 'Sub Bagian Perencanaan, Keuangan, dan Aset',
+		alias: 'PKA',
 		parent: 'Sekretariat'
 	},
 	{
-		nama: 'Sub Bagian Perencanaan, Keuangan dan Aset',
-		alias: 'Subbag Perencanaan',
+		nama: 'Sub Bagian Umum dan Kepegawaian',
+		alias: 'UMPEG',
 		parent: 'Sekretariat'
 	},
 
 	// === Level 2: Bidang Pemasaran ===
 	{
 		nama: 'Bidang Pemasaran Pariwisata',
-		alias: 'Bid. Pemasaran',
+		alias: 'BID-PAR',
 		parent: 'Dinas Pariwisata'
 	},
-
-	// === Level 3: Seksi di Bidang Pemasaran ===
 	{
 		nama: 'Seksi Promosi Wisata',
-		alias: 'Seksi Promosi',
+		alias: 'SIE-PROMOSI',
 		parent: 'Bidang Pemasaran Pariwisata'
 	},
 	{
 		nama: 'Seksi Data dan Informasi Pariwisata',
-		alias: 'Seksi Data',
+		alias: 'SIE-DATA',
+		parent: 'Bidang Pemasaran Pariwisata'
+	},
+	{
+		nama: 'Seksi Kerja Sama dan Kemitraan Pariwisata',
+		alias: 'SIE-KS',
 		parent: 'Bidang Pemasaran Pariwisata'
 	},
 
 	// === Level 2: Bidang Pengembangan Destinasi ===
 	{
 		nama: 'Bidang Pengembangan Destinasi',
-		alias: 'Bid. Destinasi',
+		alias: 'BID-DESTINASI',
 		parent: 'Dinas Pariwisata'
 	},
-
-	// === Level 3: Seksi di Bidang Pengembangan Destinasi ===
 	{
 		nama: 'Seksi Pengelolaan Kawasan Pariwisata',
-		alias: 'Seksi Kawasan',
+		alias: 'SIE-KAWASAN',
 		parent: 'Bidang Pengembangan Destinasi'
 	},
 	{
 		nama: 'Seksi Pemberdayaan Masyarakat Wisata',
-		alias: 'Seksi Pemberdayaan',
+		alias: 'SIE-PEMBERDAYAAN',
 		parent: 'Bidang Pengembangan Destinasi'
 	},
 	{
 		nama: 'Seksi Pembinaan Usaha Pariwisata',
-		alias: 'Seksi Pembinaan',
+		alias: 'SIE-USAHA',
 		parent: 'Bidang Pengembangan Destinasi'
+	},
+
+	// === Level 2: Bidang Ekonomi Kreatif ===
+	{
+		nama: 'Bidang Ekonomi Kreatif, Kelembagaan, dan Pengembangan Sumber Daya Manusia Pariwisata',
+		alias: 'BID-EKRAF',
+		parent: 'Dinas Pariwisata'
+	},
+	{
+		nama: 'Seksi Pengembangan Sumber Daya Manusia Pariwisata dan Ekonomi Kreatif',
+		alias: 'SIE-SDM',
+		parent: 'Bidang Ekonomi Kreatif, Kelembagaan, dan Pengembangan Sumber Daya Manusia Pariwisata'
+	},
+	{
+		nama: 'Seksi Kelembagaan Pariwisata dan Ekonomi Kreatif',
+		alias: 'SIE-KELEMBAGAAN',
+		parent: 'Bidang Ekonomi Kreatif, Kelembagaan, dan Pengembangan Sumber Daya Manusia Pariwisata'
+	},
+	{
+		nama: 'Seksi Pengembangan Ekonomi Kreatif',
+		alias: 'SIE-EKRAF',
+		parent: 'Bidang Ekonomi Kreatif, Kelembagaan, dan Pengembangan Sumber Daya Manusia Pariwisata'
 	}
 ];
 
@@ -134,6 +157,11 @@ const SEED_JABATAN = [
 		nama_jabatan: 'Sekretaris Dinas Pariwisata',
 		jenis: 'Struktural',
 		eselon: 'Administrator'
+	},
+	{
+		nama_jabatan: 'Kepala Sub Bagian Perencanaan, Keuangan, dan Aset',
+		jenis: 'Struktural',
+		eselon: 'Pengawas'
 	},
 	{
 		nama_jabatan: 'Kepala Sub Bagian Umum dan Kepegawaian',
