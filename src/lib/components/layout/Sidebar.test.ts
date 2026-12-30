@@ -371,11 +371,19 @@ describe('Sidebar Component', () => {
 	// =========================================
 	// 16. TOTAL LINK AKTIF
 	// =========================================
-	it('harus render total 12 link aktif', () => {
+	it('harus render total 13 link aktif', () => {
 		render(Sidebar);
 
 		const links = screen.getAllByRole('link');
-		expect(links.length).toBe(12);
+		expect(links.length).toBe(13);
+	});
+
+	it('menu "Kop Surat" harus jadi link ke /pengaturan/kop-surat', () => {
+		render(Sidebar);
+
+		const link = screen.getByRole('link', { name: /^Kop Surat$/i });
+		expect(link).toBeInTheDocument();
+		expect(link).toHaveAttribute('href', '/pengaturan/kop-surat');
 	});
 
 	it('semua link punya href yang dimulai dengan "/"', () => {

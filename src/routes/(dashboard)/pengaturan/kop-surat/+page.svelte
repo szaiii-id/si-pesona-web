@@ -1,0 +1,329 @@
+<script lang="ts">
+	import type { PageData } from './$types';
+	import { instansiService, instansiLogoUrl } from '$lib/services/instansiService';
+	import type { Instansi } from '$lib/types/instansi';
+	import { confirmDialog } from '$lib/stores/confirm.svelte';
+
+	let { data }: { data: PageData } = $props();
+
+	let instansi = $state<Instansi | null>(data.instansi);
+	let form = $state({
+		pemprov: data.instansi?.pemprov ?? '',
+		dinas: data.instansi?.dinas ?? '',
+		alamat: data.instansi?.alamat ?? '',
+		telepon: data.instansi?.telepon ?? '',
+		website: data.instansi?.website ?? '',
+		email: data.instansi?.email ?? '',
+		kota: data.instansi?.kota ?? '',
+		kode_klasifikasi_surat: data.instansi?.kode_klasifikasi_surat ?? '',
+		kode_instansi_surat: data.instansi?.kode_instansi_surat ?? ''
+	});
+
+	let selectedFile = $state<File | null>(null);
+	let localLogoPreview = $state<string | null>(null);
+	let isSaving = $state(false);
+	let isUploading = $state(false);
+	let isDeleting = $state(false);
+	let errorMessage = $state<string | null>(data.error);
+	let successMessage = $state<string | null>(null);
+
+	const logoSrc = $derived(localLogoPreview || instansiLogoUrl(instansi));
+
+	function clearMessages() {
+		errorMessage = null;
+		successMessage = null;
+	}
+
+	function handleFileChange(event: Event) {
+		clearMessages();
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0] ?? null;
+		if (localLogoPreview) URL.revokeObjectURL(localLogoPreview);
+		localLogoPreview = null;
+		selectedFile = null;
+		if (!file) return;
+		if (!['image/png', 'image/jpeg'].includes(file.type)) {
+			errorMessage = 'Logo harus berformat PNG atau JPG.';
+			input.value = '';
+			return;
+		}
+		if (file.size > 2 * 1024 * 1024) {
+			errorMessage = 'Ukuran logo maksimal 2 MB.';
+			input.value = '';
+			return;
+		}
+		selectedFile = file;
+		localLogoPreview = URL.createObjectURL(file);
+	}
+
+	async function handleSave(event: Event) {
+		event.preventDefault();
+		if (isSaving) return;
+		clearMessages();
+		isSaving = true;
+		try {
+			const updated = await instansiService.update(form);
+			instansi = updated;
+			successMessage = 'Pengaturan kop surat berhasil disimpan.';
+		} catch (error) {
+			errorMessage = error instanceof Error ? error.message : 'Gagal menyimpan pengaturan.';
+		} finally {
+			isSaving = false;
+		}
+	}
+
+	async function handleUploadLogo() {
+		if (!selectedFile || isUploading) return;
+		clearMessages();
+		isUploading = true;
+		try {
+			const updated = await instansiService.uploadLogo(selectedFile);
+			instansi = updated;
+			selectedFile = null;
+			if (localLogoPreview) URL.revokeObjectURL(localLogoPreview);
+			localLogoPreview = null;
+			successMessage = 'Logo kop surat berhasil diperbarui.';
+		} catch (error) {
+			errorMessage = error instanceof Error ? error.message : 'Gagal mengunggah logo.';
+		} finally {
+			isUploading = false;
+		}
+	}
+
+	async function handleDeleteLogo() {
+		if (!instansi?.has_logo || isDeleting) return;
+		const confirmed = await confirmDialog.show(
+			'Hapus Logo Kop Surat',
+			'Logo akan dihapus dari semua dokumen surat berikutnya. Lanjutkan?'
+		);
+		if (!confirmed) return;
+		clearMessages();
+		isDeleting = true;
+		try {
+			instansi = await instansiService.deleteLogo();
+			if (localLogoPreview) URL.revokeObjectURL(localLogoPreview);
+			localLogoPreview = null;
+			selectedFile = null;
+			successMessage = 'Logo kop surat berhasil dihapus.';
+		} catch (error) {
+			errorMessage = error instanceof Error ? error.message : 'Gagal menghapus logo.';
+		} finally {
+			isDeleting = false;
+		}
+	}
+</script>
+
+<svelte:head>
+	<title>Pengaturan Kop Surat — SI-PESONA</title>
+</svelte:head>
+
+<div class="mx-auto max-w-5xl p-4 md:p-6">
+	<div class="mb-6">
+		<h1 class="text-2xl font-bold text-gray-800">Pengaturan Kop Surat</h1>
+		<p class="mt-1 text-sm text-gray-500">
+			Atur identitas instansi dan logo yang dipakai pada surat izin cuti (Word dan PDF).
+		</p>
+	</div>
+
+	{#if errorMessage}
+		<div class="mb-4 rounded-lg border-l-4 border-red-500 bg-red-50 p-4">
+			<p class="text-sm text-red-700">{errorMessage}</p>
+		</div>
+	{/if}
+	{#if successMessage}
+		<div class="mb-4 rounded-lg border-l-4 border-emerald-500 bg-emerald-50 p-4">
+			<p class="text-sm text-emerald-700">{successMessage}</p>
+		</div>
+	{/if}
+
+	<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+		<form
+			class="space-y-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm lg:col-span-2"
+			onsubmit={handleSave}
+		>
+			<h2 class="text-sm font-semibold tracking-wider text-gray-500 uppercase">
+				Identitas Instansi
+			</h2>
+
+			<div>
+				<label for="pemprov" class="mb-1.5 block text-sm font-medium text-gray-700"
+					>Nama Pemerintah</label
+				>
+				<input
+					id="pemprov"
+					bind:value={form.pemprov}
+					required
+					maxlength="200"
+					class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+				/>
+			</div>
+
+			<div>
+				<label for="dinas" class="mb-1.5 block text-sm font-medium text-gray-700">Nama Dinas</label>
+				<input
+					id="dinas"
+					bind:value={form.dinas}
+					required
+					maxlength="200"
+					class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+				/>
+			</div>
+
+			<div>
+				<label for="alamat" class="mb-1.5 block text-sm font-medium text-gray-700">Alamat</label>
+				<textarea
+					id="alamat"
+					bind:value={form.alamat}
+					required
+					rows="2"
+					maxlength="500"
+					class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+				></textarea>
+			</div>
+
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<div>
+					<label for="telepon" class="mb-1.5 block text-sm font-medium text-gray-700">Telepon</label
+					>
+					<input
+						id="telepon"
+						bind:value={form.telepon}
+						maxlength="100"
+						class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+					/>
+				</div>
+				<div>
+					<label for="kota" class="mb-1.5 block text-sm font-medium text-gray-700">Kota</label>
+					<input
+						id="kota"
+						bind:value={form.kota}
+						required
+						maxlength="100"
+						class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+					/>
+				</div>
+				<div>
+					<label for="website" class="mb-1.5 block text-sm font-medium text-gray-700">Website</label
+					>
+					<input
+						id="website"
+						bind:value={form.website}
+						maxlength="200"
+						class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+					/>
+				</div>
+				<div>
+					<label for="email" class="mb-1.5 block text-sm font-medium text-gray-700">Email</label>
+					<input
+						id="email"
+						type="email"
+						bind:value={form.email}
+						maxlength="150"
+						class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+					/>
+				</div>
+				<div>
+					<label for="kode_klasifikasi_surat" class="mb-1.5 block text-sm font-medium text-gray-700"
+						>Kode Klasifikasi Surat</label
+					>
+					<input
+						id="kode_klasifikasi_surat"
+						bind:value={form.kode_klasifikasi_surat}
+						required
+						maxlength="50"
+						class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+					/>
+				</div>
+				<div>
+					<label for="kode_instansi_surat" class="mb-1.5 block text-sm font-medium text-gray-700"
+						>Kode Instansi Surat</label
+					>
+					<input
+						id="kode_instansi_surat"
+						bind:value={form.kode_instansi_surat}
+						required
+						maxlength="50"
+						class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+					/>
+				</div>
+			</div>
+
+			<div class="flex justify-end pt-2">
+				<button
+					type="submit"
+					disabled={isSaving}
+					class="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					{isSaving ? 'Menyimpan...' : 'Simpan Pengaturan'}
+				</button>
+			</div>
+		</form>
+
+		<div class="space-y-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="text-sm font-semibold tracking-wider text-gray-500 uppercase">Logo Kop</h2>
+
+			<div
+				class="flex min-h-36 items-center justify-center rounded-lg border border-dashed border-gray-300 bg-gray-50 p-4"
+			>
+				{#if logoSrc}
+					<img src={logoSrc} alt="Logo instansi" class="max-h-28 max-w-full object-contain" />
+				{:else}
+					<p class="text-center text-sm text-gray-400">Belum ada logo</p>
+				{/if}
+			</div>
+
+			<div>
+				<label for="logo" class="mb-1.5 block text-sm font-medium text-gray-700"
+					>Pilih Logo (PNG/JPG, maks 2 MB)</label
+				>
+				<input
+					id="logo"
+					type="file"
+					accept="image/png,image/jpeg"
+					onchange={handleFileChange}
+					class="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+				/>
+			</div>
+
+			<div class="flex flex-wrap gap-2">
+				<button
+					type="button"
+					onclick={handleUploadLogo}
+					disabled={!selectedFile || isUploading}
+					class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					{isUploading ? 'Mengunggah...' : 'Unggah Logo'}
+				</button>
+				{#if instansi?.has_logo}
+					<button
+						type="button"
+						onclick={handleDeleteLogo}
+						disabled={isDeleting}
+						class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+					>
+						{isDeleting ? 'Menghapus...' : 'Hapus Logo'}
+					</button>
+				{/if}
+			</div>
+
+			<div class="rounded-lg bg-gray-50 p-4">
+				<p class="mb-3 text-xs font-semibold tracking-wider text-gray-400 uppercase">Preview Kop</p>
+				<div class="flex items-center gap-3 border-b-2 border-gray-800 pb-2">
+					{#if logoSrc}
+						<img src={logoSrc} alt="" class="h-14 w-14 shrink-0 object-contain" />
+					{/if}
+					<div class="min-w-0 flex-1 text-center leading-tight">
+						<p class="truncate text-[11px] font-bold text-gray-800">{form.pemprov}</p>
+						<p class="truncate text-sm font-bold text-gray-900">{form.dinas}</p>
+						<p class="truncate text-[10px] text-gray-600">{form.alamat}</p>
+						<p class="truncate text-[10px] text-gray-600">
+							Telepon: {form.telepon}{form.website ? `; Laman: ${form.website}` : ''}{form.email
+								? `; Pos-el: ${form.email}`
+								: ''}
+						</p>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>

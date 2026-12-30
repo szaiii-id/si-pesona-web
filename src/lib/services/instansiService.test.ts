@@ -1,0 +1,83 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { apiClient } from '$lib/api/client';
+import { instansiService, instansiLogoUrl } from './instansiService';
+import type { Instansi } from '$lib/types/instansi';
+
+vi.mock('$lib/api/client', () => ({
+	BASE_URL: 'http://api.example/api/v1',
+	apiClient: {
+		get: vi.fn(),
+		put: vi.fn(),
+		upload: vi.fn(),
+		delete: vi.fn()
+	}
+}));
+
+const instansi: Instansi = {
+	id: 1,
+	pemprov: 'PEMERINTAH',
+	dinas: 'DINAS',
+	alamat: 'Alamat',
+	telepon: '123',
+	website: 'https://example.go.id',
+	email: 'a@example.go.id',
+	kota: 'Kota',
+	kode_klasifikasi_surat: '800',
+	kode_instansi_surat: 'Dispar',
+	has_logo: true,
+	logo_updated_at: '2026-12-30T10:00:00Z',
+	updated_at: '2026-12-30T09:00:00Z'
+};
+
+describe('Instansi Service', () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it('get memanggil endpoint pengaturan instansi', async () => {
+		vi.mocked(apiClient.get).mockResolvedValueOnce(instansi);
+		const result = await instansiService.get();
+		expect(apiClient.get).toHaveBeenCalledWith('/pengaturan/instansi');
+		expect(result).toEqual(instansi);
+	});
+
+	it('update memanggil PUT dengan data', async () => {
+		const payload = {
+			pemprov: 'PEMERINTAH',
+			dinas: 'DINAS',
+			alamat: 'Alamat',
+			telepon: '123',
+			website: '',
+			email: '',
+			kota: 'Kota',
+			kode_klasifikasi_surat: '800',
+			kode_instansi_surat: 'Dispar'
+		};
+		vi.mocked(apiClient.put).mockResolvedValueOnce(instansi);
+		await instansiService.update(payload);
+		expect(apiClient.put).toHaveBeenCalledWith('/pengaturan/instansi', payload);
+	});
+
+	it('uploadLogo mengirim multipart field logo', async () => {
+		const file = new File(['x'], 'logo.png', { type: 'image/png' });
+		vi.mocked(apiClient.upload).mockResolvedValueOnce(instansi);
+		await instansiService.uploadLogo(file);
+		const [endpoint, form] = vi.mocked(apiClient.upload).mock.calls[0];
+		expect(endpoint).toBe('/pengaturan/instansi/logo');
+		expect(form).toBeInstanceOf(FormData);
+		expect(form.get('logo')).toBeInstanceOf(File);
+	});
+
+	it('deleteLogo memanggil DELETE endpoint logo', async () => {
+		vi.mocked(apiClient.delete).mockResolvedValueOnce({ ...instansi, has_logo: false });
+		await instansiService.deleteLogo();
+		expect(apiClient.delete).toHaveBeenCalledWith('/pengaturan/instansi/logo');
+	});
+
+	it('instansiLogoUrl menyertakan versi cache busting', () => {
+		expect(instansiLogoUrl(instansi)).toBe(
+			'http://api.example/api/v1/pengaturan/instansi/logo?v=' +
+				encodeURIComponent('2026-12-30T10:00:00Z')
+		);
+		expect(instansiLogoUrl({ ...instansi, has_logo: false })).toBe('');
+		expect(instansiLogoUrl(null)).toBe('');
+	});
+});

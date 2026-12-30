@@ -13,7 +13,8 @@
 		'/master-jabatan': 'Jabatan',
 		'/master-golongan': 'Golongan',
 		'/master-status-pegawai': 'Status Pegawai',
-		'/pegawai': 'Pegawai'
+		'/pegawai': 'Pegawai',
+		'/pengaturan/kop-surat': 'Kop Surat'
 	};
 
 	const currentPath = $derived($page.url.pathname);
