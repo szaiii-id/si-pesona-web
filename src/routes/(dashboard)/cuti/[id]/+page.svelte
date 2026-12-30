@@ -3,11 +3,19 @@
 	import type { PageData } from './$types';
 	import { pengajuanCutiService } from '$lib/services/pengajuanCutiService';
 	import { apiClient, triggerDownload } from '$lib/api/client';
+	import { lampiranCutiService } from '$lib/services/lampiranCutiService';
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
+	import type { LampiranCuti } from '$lib/types/cuti_form';
 
 	let { data }: { data: PageData } = $props();
 
 	let cuti = $state(data.cuti);
+	let schema = $derived(data.schema);
+	let dataKhususFields = $derived(
+		(schema?.fields ?? [])
+			.map((field) => ({ ...field, value: (cuti.data_tambahan?.[field.key] ?? '').trim() }))
+			.filter((field) => field.value !== '')
+	);
 	let isDeleting = $state(false);
 	let isCetakSurat = $state(false);
 	let isCetakFormulir = $state(false);
@@ -69,6 +77,53 @@
 			.replace(/[^a-z0-9]+/g, '_')
 			.replace(/^_+|_+$/g, '');
 		return nama || String(cuti.id);
+	}
+
+	function formatUkuran(bytes: number): string {
+		if (bytes < 1024) return `${bytes} B`;
+		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+	}
+
+	function labelLampiran(kategori: string): string {
+		return schema?.attachments.find((a) => a.kategori === kategori)?.label ?? kategori;
+	}
+
+	function tampilkanNilaiField(field: {
+		type: string;
+		value: string;
+		options?: { value: string; label: string }[];
+	}): string {
+		if (field.type === 'date') return formatTanggal(field.value);
+		if (field.type === 'select') {
+			return field.options?.find((o) => o.value === field.value)?.label ?? field.value;
+		}
+		return field.value;
+	}
+
+	async function handleDownloadLampiran(item: LampiranCuti) {
+		errorMessage = null;
+		try {
+			const { blob, filename } = await lampiranCutiService.download(cuti.id, item.id);
+			triggerDownload(blob, filename || item.nama_asli);
+		} catch (err: any) {
+			errorMessage = err.message || 'Gagal mengunduh lampiran.';
+		}
+	}
+
+	async function handleDeleteLampiran(item: LampiranCuti) {
+		const ok = await confirmDialog.show('Hapus Lampiran', `Hapus lampiran "${item.nama_asli}"?`);
+		if (!ok) return;
+		errorMessage = null;
+		try {
+			await lampiranCutiService.delete(cuti.id, item.id);
+			cuti = {
+				...cuti,
+				lampiran: (cuti.lampiran ?? []).filter((l) => l.id !== item.id)
+			};
+		} catch (err: any) {
+			errorMessage = err.message || 'Gagal menghapus lampiran.';
+		}
 	}
 
 	async function handleCetakFormulir(format: 'docx' | 'pdf' = 'docx') {
@@ -170,8 +225,10 @@
 				<span class="text-right font-medium text-gray-800">{cuti.alasan}</span>
 			</div>
 			<div class="flex justify-between">
-				<span class="text-gray-500">Jumlah Hari</span>
-				<span class="font-medium text-gray-800">{cuti.jumlah_hari_kerja} hari kerja</span>
+				<span class="text-gray-500">Durasi</span>
+				<span class="font-medium text-gray-800">
+					{cuti.durasi_label || `${cuti.jumlah_hari_kerja} hari kerja`}
+				</span>
 			</div>
 			<div class="flex justify-between sm:col-span-2">
 				<span class="text-gray-500">Periode</span>
@@ -196,6 +253,60 @@
 					</div>
 				{/each}
 			</div>
+		</div>
+	{/if}
+
+	<!-- Data Khusus Jenis Cuti -->
+	{#if dataKhususFields.length > 0}
+		<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+				Data Khusus {cuti.nama_jenis_cuti}
+			</h2>
+			<div class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+				{#each dataKhususFields as field (field.key)}
+					<div class="flex justify-between gap-4">
+						<span class="text-gray-500">{field.label}</span>
+						<span class="text-right font-medium text-gray-800">
+							{tampilkanNilaiField(field)}
+						</span>
+					</div>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
+	<!-- Lampiran -->
+	{#if (cuti.lampiran ?? []).length > 0}
+		<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">Lampiran</h2>
+			<ul class="divide-y divide-gray-100">
+				{#each cuti.lampiran ?? [] as item (item.id)}
+					<li class="flex flex-wrap items-center justify-between gap-3 py-2">
+						<div>
+							<p class="text-sm font-medium text-gray-800">{item.nama_asli}</p>
+							<p class="text-xs text-gray-500">
+								{labelLampiran(item.kategori)} · {formatUkuran(item.ukuran)}
+							</p>
+						</div>
+						<div class="flex gap-2">
+							<button
+								type="button"
+								onclick={() => handleDownloadLampiran(item)}
+								class="rounded-md bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
+							>
+								Unduh
+							</button>
+							<button
+								type="button"
+								onclick={() => handleDeleteLampiran(item)}
+								class="rounded-md bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+							>
+								Hapus
+							</button>
+						</div>
+					</li>
+				{/each}
+			</ul>
 		</div>
 	{/if}
 

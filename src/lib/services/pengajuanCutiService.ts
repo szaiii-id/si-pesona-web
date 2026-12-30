@@ -6,6 +6,12 @@ import type {
 	CreatePengajuanCutiRequest,
 	UpdatePengajuanCutiRequest
 } from '../types/pengajuan_cuti';
+import type {
+	CutiFormSchema,
+	LampiranFileInput,
+	PreviewDurasiRequest,
+	PreviewDurasiResponse
+} from '../types/cuti_form';
 
 const ENDPOINT = '/cuti';
 
@@ -42,17 +48,49 @@ export const pengajuanCutiService = {
 	},
 
 	/**
-	 * Buat pengajuan cuti baru.
+	 * Buat pengajuan cuti baru. Jika ada lampiran gunakan multipart.
 	 */
-	create: async (data: CreatePengajuanCutiRequest): Promise<PengajuanCuti> => {
-		return apiClient.post<PengajuanCuti>(ENDPOINT, data);
+	create: async (
+		data: CreatePengajuanCutiRequest,
+		lampiran: LampiranFileInput[] = []
+	): Promise<PengajuanCuti> => {
+		if (lampiran.length === 0) {
+			return apiClient.post<PengajuanCuti>(ENDPOINT, data);
+		}
+		const formData = new FormData();
+		formData.append('data', JSON.stringify(data));
+		appendLampiran(formData, lampiran);
+		return apiClient.upload<PengajuanCuti>(ENDPOINT, formData);
 	},
 
 	/**
-	 * Update pengajuan cuti.
+	 * Update pengajuan cuti. Jika ada lampiran baru gunakan multipart.
 	 */
-	update: async (id: number, data: UpdatePengajuanCutiRequest): Promise<PengajuanCuti> => {
-		return apiClient.put<PengajuanCuti>(`${ENDPOINT}/${id}`, data);
+	update: async (
+		id: number,
+		data: UpdatePengajuanCutiRequest,
+		lampiran: LampiranFileInput[] = []
+	): Promise<PengajuanCuti> => {
+		if (lampiran.length === 0) {
+			return apiClient.put<PengajuanCuti>(`${ENDPOINT}/${id}`, data);
+		}
+		const formData = new FormData();
+		formData.append('data', JSON.stringify(data));
+		appendLampiran(formData, lampiran);
+		return apiClient.uploadPut<PengajuanCuti>(`${ENDPOINT}/${id}`, formData);
+	},
+
+	getFormSchema: async (
+		jenisCutiId: number,
+		customFetch?: typeof fetch
+	): Promise<CutiFormSchema> => {
+		return apiClient.get<CutiFormSchema>(`/jenis-cuti/${jenisCutiId}/form-schema`, {
+			customFetch
+		});
+	},
+
+	previewDurasi: async (payload: PreviewDurasiRequest): Promise<PreviewDurasiResponse> => {
+		return apiClient.post<PreviewDurasiResponse>(`${ENDPOINT}/preview-durasi`, payload);
 	},
 
 	/**
@@ -62,3 +100,9 @@ export const pengajuanCutiService = {
 		return apiClient.delete<void>(`${ENDPOINT}/${id}`);
 	}
 };
+
+function appendLampiran(formData: FormData, lampiran: LampiranFileInput[]): void {
+	for (const item of lampiran) {
+		formData.append(`lampiran_${item.kategori}`, item.file, item.file.name);
+	}
+}

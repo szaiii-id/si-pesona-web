@@ -1,3 +1,5 @@
+import type { DataTambahan, LampiranCuti } from './cuti_form';
+
 /**
  * Representasi tanggal libur per pengajuan cuti.
  */
@@ -33,6 +35,11 @@ export interface PengajuanCuti {
 	tanggal_mulai: string;
 	tanggal_selesai: string;
 	jumlah_hari_kerja: number;
+	durasi_nilai?: number;
+	satuan_durasi?: string;
+	durasi_label?: string;
+	form_schema_version?: number;
+	data_tambahan?: DataTambahan;
 
 	// Alamat selama cuti
 	alamat_selama_cuti: string;
@@ -61,6 +68,9 @@ export interface PengajuanCuti {
 	// Tanggal libur
 	tanggal_libur: PengajuanCutiLibur[];
 
+	// Lampiran
+	lampiran?: LampiranCuti[];
+
 	// Audit
 	created_at: string;
 	updated_at: string;
@@ -88,6 +98,7 @@ export interface CreatePengajuanCutiRequest {
 	nomor_urut_surat: string;
 	tanggal_surat: string;
 	tanggal_libur: PengajuanCutiLiburRequest[];
+	data_tambahan?: DataTambahan;
 }
 
 /**
@@ -103,6 +114,7 @@ export interface UpdatePengajuanCutiRequest {
 	nomor_urut_surat: string;
 	tanggal_surat: string;
 	tanggal_libur: PengajuanCutiLiburRequest[];
+	data_tambahan?: DataTambahan;
 }
 
 /**
