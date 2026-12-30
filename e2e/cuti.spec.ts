@@ -722,7 +722,7 @@ test.describe('E2E: Cetak Cuti (Word)', () => {
 		// ─── Cek filename ───
 		const filename = download.suggestedFilename();
 		console.log(`[Download Surat] Filename: ${filename}`);
-		expect(filename).toMatch(/surat-izin-cuti.*\.docx$/i);
+		expect(filename).toMatch(/surat_izin_cuti.*\.docx$/i);
 
 		// ─── Cek file ZIP header ───
 		const path = await download.path();
@@ -764,7 +764,7 @@ test.describe('E2E: Cetak Cuti (Word)', () => {
 
 		const filename = download.suggestedFilename();
 		console.log(`[Download Formulir] Filename: ${filename}`);
-		expect(filename).toMatch(/formulir.*\.docx$/i);
+		expect(filename).toMatch(/formulir_permintaan_cuti.*\.docx$/i);
 
 		const path = await download.path();
 		if (path) {
@@ -800,7 +800,7 @@ test.describe('E2E: Cetak Cuti (Word)', () => {
 
 		const filename = download.suggestedFilename();
 		console.log(`[Download PDF Surat] Filename: ${filename}`);
-		expect(filename).toMatch(/surat-izin-cuti.*\.pdf$/i);
+		expect(filename).toMatch(/surat_izin_cuti.*\.pdf$/i);
 
 		const path = await download.path();
 		expect(path).toBeTruthy();
@@ -837,7 +837,7 @@ test.describe('E2E: Cetak Cuti (Word)', () => {
 
 		const filename = download.suggestedFilename();
 		console.log(`[Download PDF Formulir] Filename: ${filename}`);
-		expect(filename).toMatch(/formulir.*\.pdf$/i);
+		expect(filename).toMatch(/formulir_permintaan_cuti.*\.pdf$/i);
 
 		const path = await download.path();
 		expect(path).toBeTruthy();

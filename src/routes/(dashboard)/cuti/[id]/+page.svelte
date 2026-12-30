@@ -54,12 +54,21 @@
 			const { blob, filename } = await apiClient.download(
 				`/cuti/${cuti.id}/cetak-surat?format=${format}`
 			);
-			triggerDownload(blob, filename || `surat-izin-cuti-${cuti.id}.${format}`);
+			triggerDownload(blob, filename || `surat_izin_cuti_${namaFileFallback()}.${format}`);
 		} catch (err: any) {
 			errorMessage = err.message || 'Gagal cetak surat.';
 		} finally {
 			isCetakSurat = false;
 		}
+	}
+
+	function namaFileFallback(): string {
+		const nama = (cuti.nama_pegawai || String(cuti.id))
+			.toLowerCase()
+			.normalize('NFD')
+			.replace(/[^a-z0-9]+/g, '_')
+			.replace(/^_+|_+$/g, '');
+		return nama || String(cuti.id);
 	}
 
 	async function handleCetakFormulir(format: 'docx' | 'pdf' = 'docx') {
@@ -71,7 +80,7 @@
 			const { blob, filename } = await apiClient.download(
 				`/cuti/${cuti.id}/cetak-formulir?format=${format}`
 			);
-			triggerDownload(blob, filename || `formulir-permintaan-cuti-${cuti.id}.${format}`);
+			triggerDownload(blob, filename || `formulir_permintaan_cuti_${namaFileFallback()}.${format}`);
 		} catch (err: any) {
 			errorMessage = err.message || 'Gagal cetak formulir.';
 		} finally {
