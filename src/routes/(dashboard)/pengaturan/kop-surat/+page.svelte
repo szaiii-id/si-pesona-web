@@ -93,8 +93,8 @@
 	async function handleDeleteLogo() {
 		if (!instansi?.has_logo || isDeleting) return;
 		const confirmed = await confirmDialog.show(
-			'Hapus Logo Kop Surat',
-			'Logo akan dihapus dari semua dokumen surat berikutnya. Lanjutkan?'
+			'Reset Logo Kop Surat',
+			'Logo kustom akan dihapus dan kop kembali memakai logo default Provinsi Kalimantan Selatan. Lanjutkan?'
 		);
 		if (!confirmed) return;
 		clearMessages();
@@ -104,7 +104,7 @@
 			if (localLogoPreview) URL.revokeObjectURL(localLogoPreview);
 			localLogoPreview = null;
 			selectedFile = null;
-			successMessage = 'Logo kop surat berhasil dihapus.';
+			successMessage = 'Logo kustom dihapus. Kop kembali memakai logo default Kalimantan Selatan.';
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : 'Gagal menghapus logo.';
 		} finally {
@@ -294,14 +294,14 @@
 				>
 					{isUploading ? 'Mengunggah...' : 'Unggah Logo'}
 				</button>
-				{#if instansi?.has_logo}
+				{#if instansi?.has_logo && !instansi?.is_default_logo}
 					<button
 						type="button"
 						onclick={handleDeleteLogo}
 						disabled={isDeleting}
 						class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
 					>
-						{isDeleting ? 'Menghapus...' : 'Hapus Logo'}
+						{isDeleting ? 'Memproses...' : 'Reset ke Logo Default'}
 					</button>
 				{/if}
 			</div>

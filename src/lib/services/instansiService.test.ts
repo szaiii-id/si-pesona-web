@@ -25,6 +25,7 @@ const instansi: Instansi = {
 	kode_klasifikasi_surat: '800',
 	kode_instansi_surat: 'Dispar',
 	has_logo: true,
+	is_default_logo: false,
 	logo_updated_at: '2026-12-30T10:00:00Z',
 	updated_at: '2026-12-30T09:00:00Z'
 };

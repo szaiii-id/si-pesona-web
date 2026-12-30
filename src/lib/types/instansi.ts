@@ -10,6 +10,7 @@ export interface Instansi {
 	kode_klasifikasi_surat: string;
 	kode_instansi_surat: string;
 	has_logo: boolean;
+	is_default_logo: boolean;
 	logo_updated_at?: string | null;
 	updated_at: string;
 }
