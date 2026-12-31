@@ -45,7 +45,9 @@ export interface PengajuanCuti {
 	alamat_selama_cuti: string;
 	telepon_selama_cuti: string;
 
-	// Surat — komponen nomor terpisah + nomor lengkap hasil gabungan
+	// Surat — komponen nomor terpisah + nomor lengkap hasil gabungan.
+	// CATATAN SEMENTARA: penyimpanan komponen di cuti akan dikonsolidasikan ke
+	// tabel pusat `surat_keluar` saat modul Surat Keluar dibuat.
 	kode_klasifikasi_surat: string;
 	nomor_surat_keluar: string;
 	nama_instansi: string;
