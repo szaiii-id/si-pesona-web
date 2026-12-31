@@ -2,15 +2,19 @@ import { error } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
 import { jenisCutiService } from '$lib/services/jenisCutiService';
 import { pegawaiService } from '$lib/services/pegawaiService';
+import { instansiService } from '$lib/services/instansiService';
 
 export const load: PageLoad = async ({ fetch, url }) => {
 	const search = url.searchParams.get('pegawai_search') ?? '';
 
 	try {
 		// ==========================================
-		// ✅ Load jenis cuti (selalu perlu)
+		// ✅ Load jenis cuti + default instansi (selalu perlu)
 		// ==========================================
-		const jenisCutiList = await jenisCutiService.getAll(fetch);
+		const [jenisCutiList, instansi] = await Promise.all([
+			jenisCutiService.getAll(fetch),
+			instansiService.get(fetch).catch(() => null)
+		]);
 
 		// ==========================================
 		// ✅ Load pegawai — HANYA kalau admin
@@ -35,6 +39,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
 			jenisCutiList,
 			pegawaiList,
 			pegawaiSearch: search,
+			instansi,
 			error: null
 		};
 	} catch (err: any) {

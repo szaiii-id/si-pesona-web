@@ -33,7 +33,9 @@ const baseCreatePayload: CreatePengajuanCutiRequest = {
 	tanggal_selesai: '2026-01-17',
 	alamat_selama_cuti: 'Jl. Contoh No. 1',
 	telepon_selama_cuti: '081234567890',
-	nomor_urut_surat: '1893',
+	kode_klasifikasi_surat: '800.1.11.4',
+	nomor_surat_keluar: '1893',
+	tahun_surat: 2026,
 	tanggal_surat: '2026-01-10',
 	tanggal_libur: [{ tanggal: '2026-01-16', keterangan: 'Cuti bersama' }]
 };
@@ -45,7 +47,9 @@ const baseUpdatePayload: UpdatePengajuanCutiRequest = {
 	tanggal_selesai: '2026-01-17',
 	alamat_selama_cuti: 'Jl. Contoh No. 1',
 	telepon_selama_cuti: '081234567890',
-	nomor_urut_surat: '1893',
+	kode_klasifikasi_surat: '800.1.11.4',
+	nomor_surat_keluar: '1893',
+	tahun_surat: 2026,
 	tanggal_surat: '2026-01-10',
 	tanggal_libur: []
 };
@@ -69,8 +73,11 @@ const basePengajuanResponse: PengajuanCuti = {
 	jumlah_hari_kerja: 3,
 	alamat_selama_cuti: 'Jl. Contoh No. 1',
 	telepon_selama_cuti: '081234567890',
-	nomor_urut_surat: '1893',
-	nomor_surat_lengkap: '800.1.11.4/ 1893/Dispar/2026',
+	kode_klasifikasi_surat: '800.1.11.4',
+	nomor_surat_keluar: '1893',
+	nama_instansi: 'DISPAR',
+	tahun_surat: 2026,
+	nomor_surat_lengkap: '800.1.11.4/1893/DISPAR/2026',
 	tanggal_surat: '2026-01-10',
 	sisa_n2: 0,
 	sisa_n1: 0,

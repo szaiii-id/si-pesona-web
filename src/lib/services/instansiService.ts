@@ -14,7 +14,10 @@ export function instansiLogoUrl(instansi: Instansi | null): string {
 }
 
 export const instansiService = {
-	get: async (): Promise<Instansi> => {
+	get: async (customFetch?: typeof fetch): Promise<Instansi> => {
+		if (customFetch) {
+			return apiClient.get<Instansi>(ENDPOINT, { customFetch });
+		}
 		return apiClient.get<Instansi>(ENDPOINT);
 	},
 
