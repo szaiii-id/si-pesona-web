@@ -51,6 +51,7 @@ const baseItem: SuratTugas = {
 
 const payload: SuratTugasPayload = {
 	tanggal_surat: '2026-02-02',
+	tahun_surat: 2026,
 	nomor_urut: null,
 	nomor_surat: '',
 	auto_nomor: true,
@@ -115,6 +116,16 @@ describe('suratTugasService', () => {
 		expect(apiClient.get).toHaveBeenCalledWith('/surat-tugas/next-nomor?tanggal=2026-10-02', {
 			customFetch: undefined
 		});
+		vi.mocked(apiClient.get).mockResolvedValueOnce({
+			tahun: 2027,
+			nomor_urut: 1100,
+			nomor_surat: '800/1100/DIS/2027'
+		});
+		await suratTugasService.nextNomor('2026-10-02', 2027);
+		expect(apiClient.get).toHaveBeenCalledWith(
+			'/surat-tugas/next-nomor?tanggal=2026-10-02&tahun=2027',
+			{ customFetch: undefined }
+		);
 
 		const defaults = {
 			ditetapkan_di: 'Banjarbaru',

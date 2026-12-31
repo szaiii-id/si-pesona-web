@@ -47,7 +47,9 @@
 
 	let nomorUrutInput = $state(initial?.nomor_urut ? String(initial.nomor_urut) : '');
 	let nomorSurat = $state(initial?.nomor_surat ?? '');
+	let tahunSuratInput = $state(String(initial?.tahun_surat ?? new Date().getFullYear()));
 	let nomorAuto = $state(mode === 'tambah');
+	let nomorSuratManual = $state(false);
 	let instansi = $state<Instansi | null>(null);
 	let parafMode = $state<'auto' | 'manual'>(mode === 'edit' ? 'manual' : 'auto');
 	let manualParaf = $state<string[]>(
@@ -84,6 +86,15 @@
 		return Number.isInteger(n) && n > 0 ? n : null;
 	});
 
+	function parseTahunSurat(value: string): number | null {
+		const raw = value.trim();
+		if (!raw) return null;
+		const n = Number(raw);
+		return Number.isInteger(n) && n >= 1900 && n <= 2200 ? n : null;
+	}
+
+	const tahunSuratParsed = $derived(parseTahunSurat(tahunSuratInput));
+
 	const previewUntuk = $derived(
 		susunParagrafUntuk({
 			untuk: form.untuk,
@@ -100,10 +111,13 @@
 			.join(' ');
 	}
 
-	async function refreshNextNomor() {
+	async function refreshNextNomor(tahunOverride?: number) {
 		if (mode !== 'tambah' || !form.tanggal_surat) return;
 		try {
-			const next = await suratTugasService.nextNomor(form.tanggal_surat);
+			const next = await suratTugasService.nextNomor(
+				form.tanggal_surat,
+				tahunOverride ?? tahunSuratParsed ?? undefined
+			);
 			if (nomorAuto) {
 				nomorUrutInput = String(next.nomor_urut);
 				nomorSurat = next.nomor_surat;
@@ -181,21 +195,39 @@
 		}
 	}
 
+	function handleTahunSuratInput(event: Event) {
+		const value = (event.currentTarget as HTMLInputElement).value;
+		tahunSuratInput = value;
+		const parsed = parseTahunSurat(value);
+		if (mode === 'tambah' && nomorAuto) {
+			void refreshNextNomor(parsed ?? undefined);
+		} else if (!nomorSuratManual && nomorUrutInput.trim() !== '' && parsed) {
+			nomorSurat = formatNomorSuratTugas(instansi, nomorUrutParsed, form.tanggal_surat, parsed);
+		}
+	}
+
 	function handleNomorUrutInput(event: Event) {
 		const value = (event.currentTarget as HTMLInputElement).value;
 		nomorAuto = false;
+		nomorSuratManual = false;
 		nomorUrutInput = value;
 		const n = Number(value);
 		if (value.trim() === '') {
 			nomorSurat = '';
 		} else if (Number.isInteger(n) && n > 0) {
-			nomorSurat = formatNomorSuratTugas(instansi, n, form.tanggal_surat);
+			nomorSurat = formatNomorSuratTugas(
+				instansi,
+				n,
+				form.tanggal_surat,
+				tahunSuratParsed ?? undefined
+			);
 		}
 	}
 
 	function handleNomorSuratInput(event: Event) {
 		const value = (event.currentTarget as HTMLInputElement).value;
 		nomorAuto = false;
+		nomorSuratManual = true;
 		nomorSurat = value;
 		if (value.trim() === '') {
 			nomorUrutInput = '';
@@ -212,12 +244,14 @@
 
 	function handleKosongkanNomor() {
 		nomorAuto = false;
+		nomorSuratManual = false;
 		nomorUrutInput = '';
 		nomorSurat = '';
 	}
 
 	function handleGunakanNomorOtomatis() {
 		nomorAuto = true;
+		nomorSuratManual = false;
 		void refreshNextNomor();
 	}
 
@@ -283,6 +317,7 @@
 
 	function validateForm(): string {
 		if (!form.tanggal_surat) return 'Tanggal surat wajib diisi.';
+		if (!tahunSuratParsed) return 'Tahun surat wajib diisi (1900-2200).';
 		if (!form.perihal.trim()) return 'Perihal wajib diisi.';
 		if (!form.untuk.trim()) return 'Uraian untuk wajib diisi.';
 		if (!form.tujuan_daerah.trim()) return 'Tujuan daerah/kota wajib diisi.';
@@ -320,6 +355,7 @@
 			}
 			const payload: SuratTugasPayload = {
 				tanggal_surat: form.tanggal_surat,
+				tahun_surat: tahunSuratParsed as number,
 				perihal: form.perihal.trim(),
 				dasar: form.dasar.map((v) => v.trim()).filter((v) => v !== ''),
 				untuk: form.untuk.trim(),
@@ -380,6 +416,25 @@
 					required
 					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
 				/>
+			</div>
+			<div>
+				<label for="spt_tahun_surat" class="mb-1 block text-sm font-medium text-gray-700"
+					>Tahun Surat <span class="text-red-500">*</span></label
+				>
+				<input
+					id="spt_tahun_surat"
+					type="number"
+					min="1900"
+					max="2200"
+					step="1"
+					value={tahunSuratInput}
+					oninput={handleTahunSuratInput}
+					required
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				/>
+				<p class="mt-1 text-xs text-gray-500">
+					Default tahun berjalan; dapat diubah untuk penomoran tahun lain.
+				</p>
 			</div>
 			<div>
 				<label for="spt_perihal" class="mb-1 block text-sm font-medium text-gray-700"
