@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { pengajuanCutiService } from '$lib/services/pengajuanCutiService';
+	import { hariLiburService } from '$lib/services/hariLiburService';
+	import { user } from '$lib/stores/authStore';
 	import type {
 		CutiFormSchema,
 		DataTambahan,
@@ -41,8 +43,12 @@
 	let previewLoading = $state(false);
 	let previewError = $state<string | null>(null);
 	let previewSeq = 0;
+	let syncReload = $state(0);
+	let syncLoading = $state(false);
+	let syncError = $state<string | null>(null);
 
 	let uploadError = $state<string | null>(null);
+	let isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 
 	$effect(() => {
 		const id = jenisCutiId;
@@ -86,6 +92,7 @@
 		const id = jenisCutiId;
 		const mulai = tanggalMulai;
 		const selesai = tanggalSelesai;
+		void syncReload;
 		const seq = ++previewSeq;
 		if (!schema || !id || !mulai || !selesai) {
 			preview = null;
@@ -118,6 +125,26 @@
 		}, 250);
 		return () => clearTimeout(timer);
 	});
+
+	async function handleSyncLibur() {
+		if (syncLoading) return;
+		syncLoading = true;
+		syncError = null;
+		try {
+			const years = preview?.tahun_tanpa_libur?.length ? preview.tahun_tanpa_libur : undefined;
+			const res = await hariLiburService.sync(years);
+			if (res.status !== 'success') {
+				syncError = res.pesan_error || 'Sinkronisasi hari libur gagal.';
+				syncReload += 1;
+				return;
+			}
+			syncReload += 1;
+		} catch (err: unknown) {
+			syncError = err instanceof Error ? err.message : 'Gagal sinkronisasi hari libur.';
+		} finally {
+			syncLoading = false;
+		}
+	}
 
 	function existingFor(kategori: string): LampiranCuti[] {
 		return existingLampiran.filter((l) => l.kategori === kategori);
@@ -210,6 +237,50 @@
 					<span class="block text-xs text-blue-600">
 						Dihitung sebagai tahun kalender inklusif, tanpa memotong hari libur.
 					</span>
+				{/if}
+			{/if}
+		</div>
+	{/if}
+
+	{#if preview && preview.valid && preview.libur_belum_tersedia}
+		<div
+			role="alert"
+			class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"
+		>
+			<p class="font-medium">
+				Data hari libur
+				{preview.tahun_tanpa_libur?.length
+					? `tahun ${preview.tahun_tanpa_libur.join(', ')}`
+					: 'tahun terkait'}
+				belum tersedia.
+			</p>
+			<p class="mt-1 text-xs text-amber-700">
+				Perhitungan hari kerja dapat berbeda sampai data hari libur dilengkapi.
+				{#if isOperator}
+					Silakan sinkronkan atau lengkapi di halaman Hari Libur.
+				{:else}
+					Silakan hubungi admin atau operator untuk melengkapi data hari libur.
+				{/if}
+			</p>
+			{#if isOperator}
+				<div class="mt-2 flex flex-wrap items-center gap-2">
+					<button
+						type="button"
+						onclick={handleSyncLibur}
+						disabled={syncLoading}
+						class="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+					>
+						{syncLoading ? 'Menyinkronkan...' : 'Sync Hari Libur'}
+					</button>
+					<a
+						href="/master-hari-libur"
+						class="text-xs font-medium text-amber-800 underline hover:text-amber-900"
+					>
+						Kelola Hari Libur
+					</a>
+				</div>
+				{#if syncError}
+					<p class="mt-1 text-xs text-red-600">{syncError}</p>
 				{/if}
 			{/if}
 		</div>

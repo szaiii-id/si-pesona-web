@@ -20,7 +20,8 @@
 					icon: 'userCheck',
 					enabled: true
 				},
-				{ label: 'Master Jenis Cuti', href: '/master-jenis-cuti', icon: 'tag', enabled: true }
+				{ label: 'Master Jenis Cuti', href: '/master-jenis-cuti', icon: 'tag', enabled: true },
+				{ label: 'Hari Libur', href: '/master-hari-libur', icon: 'calendar', enabled: true }
 			]
 		},
 		{
