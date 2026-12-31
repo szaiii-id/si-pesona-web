@@ -29,6 +29,14 @@
 			bidangHeader: 'BIDANG',
 			readOnly: true
 		},
+		sppd: {
+			title: 'SPPD',
+			subtitle: 'Daftar nomor Surat Perintah Perjalanan Dinas dari modul SPPD (hanya baca).',
+			nombreHeader: 'NO SPPD',
+			showKodeKlasifikasi: true,
+			bidangHeader: 'BIDANG',
+			readOnly: true
+		},
 		nota_dinas: {
 			title: 'Nota Dinas',
 			subtitle: 'Penomoran dan buku Nota Dinas instansi.',
@@ -72,6 +80,7 @@
 
 	const BOOK_TABS: { label: string; jenis: JenisBukuPenomoran }[] = [
 		{ label: 'SPT', jenis: 'spt' },
+		{ label: 'SPPD', jenis: 'sppd' },
 		{ label: 'Surat Keluar', jenis: 'surat_keluar' },
 		{ label: 'Nota Dinas', jenis: 'nota_dinas' },
 		{ label: 'SK', jenis: 'sk' },
@@ -156,6 +165,7 @@
 
 	function sourceLabel(item: NomorSurat): string {
 		if (item.source_type === 'surat_tugas') return 'SPT';
+		if (item.source_type === 'sppd') return 'SPPD';
 		if (item.source_type === 'pengajuan_cuti') return 'Cuti';
 		return 'Mandiri';
 	}
@@ -163,6 +173,7 @@
 	function sourceHref(item: NomorSurat): string | null {
 		if (!item.source_id) return null;
 		if (item.source_type === 'surat_tugas') return `/surat-tugas/${item.source_id}`;
+		if (item.source_type === 'sppd') return `/sppd/${item.source_id}`;
 		if (item.source_type === 'pengajuan_cuti') return `/cuti/${item.source_id}`;
 		return null;
 	}

@@ -1,5 +1,5 @@
 export type JenisBukuMandiri = 'nota_dinas' | 'surat_keluar' | 'sk' | 'order';
-export type JenisBukuPenomoran = JenisBukuMandiri | 'spt';
+export type JenisBukuPenomoran = JenisBukuMandiri | 'spt' | 'sppd';
 
 export interface JenisSurat {
 	id: number;

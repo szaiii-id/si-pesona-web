@@ -62,6 +62,12 @@
 					href: '/surat-tugas',
 					icon: 'fileText',
 					enabled: true
+				},
+				{
+					label: 'SPPD',
+					href: '/sppd',
+					icon: 'fileText',
+					enabled: true
 				}
 			]
 		},
@@ -105,7 +111,12 @@
 	];
 
 	let menuGroups = $derived(
-		baseMenuGroups.filter((group) => group.title !== 'Penomoran Surat' || $user?.role !== 'pegawai')
+		baseMenuGroups
+			.filter((group) => group.title !== 'Penomoran Surat' || $user?.role !== 'pegawai')
+			.map((group) => ({
+				...group,
+				items: group.items.filter((item) => !(item.href === '/sppd' && $user?.role === 'pegawai'))
+			}))
 	);
 
 	const icons: Record<string, string> = {

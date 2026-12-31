@@ -17,14 +17,23 @@
 		'/pengaturan/kop-surat': 'Kop Surat',
 		'/penomoran-surat': 'Penomoran Surat',
 		'/penomoran-surat/spt': 'Penomoran Surat — SPT',
+		'/penomoran-surat/sppd': 'Penomoran Surat — SPPD',
 		'/penomoran-surat/nota_dinas': 'Penomoran Surat — Nota Dinas',
 		'/penomoran-surat/surat_keluar': 'Penomoran Surat — Surat Keluar',
 		'/penomoran-surat/sk': 'Penomoran Surat — SK',
-		'/penomoran-surat/order': 'Penomoran Surat — Order'
+		'/penomoran-surat/order': 'Penomoran Surat — Order',
+		'/sppd': 'SPPD',
+		'/sppd/tambah': 'Tambah SPPD'
 	};
 
 	const currentPath = $derived($page.url.pathname);
-	const pageTitle = $derived(pageTitles[currentPath] || 'SI-PESONA');
+	const pageTitle = $derived.by(() => {
+		if (pageTitles[currentPath]) return pageTitles[currentPath];
+		if (currentPath.startsWith('/sppd/')) {
+			return currentPath.endsWith('/edit') ? 'Edit SPPD' : 'Detail SPPD';
+		}
+		return 'SI-PESONA';
+	});
 
 	async function handleLogout() {
 		const confirmed = await confirmDialog.show(
