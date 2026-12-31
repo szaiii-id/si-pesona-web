@@ -7,6 +7,12 @@ import type {
 	SppdListResponse,
 	SppdPayload
 } from '../types/sppd';
+import type {
+	BuktiPerjalanan,
+	BuktiUploadPayload,
+	RincianBiayaPayload,
+	RincianBiayaResponse
+} from '../types/perjalananDinas';
 
 const ENDPOINT = '/sppd';
 
@@ -84,5 +90,84 @@ export const sppdService = {
 		payload: GenerateSppdFromSptPayload
 	): Promise<SppdBatchResponse> => {
 		return apiClient.post<SppdBatchResponse>(`/surat-tugas/${sptId}/generate-sppd`, payload);
+	},
+
+	getRincianBiaya: async (sppdId: number): Promise<RincianBiayaResponse> => {
+		return apiClient.get<RincianBiayaResponse>(`${ENDPOINT}/${sppdId}/rincian-biaya`);
+	},
+
+	saveRincianBiaya: async (
+		sppdId: number,
+		payload: RincianBiayaPayload
+	): Promise<RincianBiayaResponse> => {
+		return apiClient.put<RincianBiayaResponse>(`${ENDPOINT}/${sppdId}/rincian-biaya`, payload);
+	},
+
+	ajukanRincianBiaya: async (sppdId: number): Promise<RincianBiayaResponse> => {
+		return apiClient.post<RincianBiayaResponse>(`${ENDPOINT}/${sppdId}/rincian-biaya/ajukan`);
+	},
+
+	setujuiRincianBiaya: async (sppdId: number): Promise<RincianBiayaResponse> => {
+		return apiClient.post<RincianBiayaResponse>(`${ENDPOINT}/${sppdId}/rincian-biaya/setujui`);
+	},
+
+	revisiRincianBiaya: async (
+		sppdId: number,
+		catatanRevisi: string
+	): Promise<RincianBiayaResponse> => {
+		return apiClient.post<RincianBiayaResponse>(`${ENDPOINT}/${sppdId}/rincian-biaya/revisi`, {
+			catatan_revisi: catatanRevisi
+		});
+	},
+
+	dokumenRincianBiaya: async (sppdId: number, format: 'docx' | 'pdf'): Promise<DownloadResult> => {
+		return apiClient.download(`${ENDPOINT}/${sppdId}/rincian-biaya/dokumen?format=${format}`);
+	},
+
+	listBukti: async (sppdId: number): Promise<BuktiPerjalanan[]> => {
+		const res = await apiClient.get<BuktiPerjalanan[]>(`${ENDPOINT}/${sppdId}/bukti`);
+		return res ?? [];
+	},
+
+	uploadBukti: async (
+		sppdIds: number[],
+		file: File,
+		payload: BuktiUploadPayload
+	): Promise<BuktiPerjalanan> => {
+		const form = new FormData();
+		form.append('file', file, file.name);
+		form.append('keterangan_bukti', payload.keterangan_bukti);
+		if (payload.tanggal_bukti) form.append('tanggal_bukti', payload.tanggal_bukti);
+		if (payload.nominal_bukti !== null && payload.nominal_bukti !== undefined) {
+			form.append('nominal_bukti', String(payload.nominal_bukti));
+		}
+		if (payload.nomor_referensi) form.append('nomor_referensi', payload.nomor_referensi);
+		if (payload.surat_tugas_id) form.append('surat_tugas_id', String(payload.surat_tugas_id));
+		if (payload.rincian_biaya_item_id) {
+			form.append('rincian_biaya_item_id', String(payload.rincian_biaya_item_id));
+		}
+		for (const id of payload.sppd_ids ?? sppdIds) {
+			form.append('sppd_ids[]', String(id));
+		}
+		return apiClient.upload<BuktiPerjalanan>('/bukti-perjalanan', form);
+	},
+
+	tautkanBukti: async (
+		buktiId: number,
+		sppdIds: number[],
+		rincianBiayaItemId?: number | null
+	): Promise<BuktiPerjalanan> => {
+		return apiClient.post<BuktiPerjalanan>(`/bukti-perjalanan/${buktiId}/tautkan`, {
+			sppd_ids: sppdIds,
+			rincian_biaya_item_id: rincianBiayaItemId ?? undefined
+		});
+	},
+
+	deleteBukti: async (buktiId: number): Promise<void> => {
+		return apiClient.delete<void>(`/bukti-perjalanan/${buktiId}`);
+	},
+
+	downloadBukti: async (buktiId: number, preview = false): Promise<DownloadResult> => {
+		return apiClient.download(`/bukti-perjalanan/${buktiId}${preview ? '?preview=1' : ''}`);
 	}
 };

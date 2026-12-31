@@ -379,11 +379,11 @@ describe('Sidebar Component', () => {
 	// =========================================
 	// 16. TOTAL LINK AKTIF
 	// =========================================
-	it('harus render total 24 link aktif', () => {
+	it('harus render total 25 link aktif', () => {
 		render(Sidebar);
 
 		const links = screen.getAllByRole('link');
-		expect(links.length).toBe(24);
+		expect(links.length).toBe(25);
 	});
 
 	it('menu "SPPD" ada di group Persuratan dan link ke /sppd', () => {
@@ -391,6 +391,13 @@ describe('Sidebar Component', () => {
 
 		const link = screen.getByRole('link', { name: /^SPPD$/i });
 		expect(link).toHaveAttribute('href', '/sppd');
+	});
+
+	it('menu "Kwitansi" ada di group Persuratan dan link ke /kwitansi', () => {
+		render(Sidebar);
+
+		const link = screen.getByRole('link', { name: /^Kwitansi$/i });
+		expect(link).toHaveAttribute('href', '/kwitansi');
 	});
 
 	it('menu "Surat Perintah Tugas" ada di group Persuratan dan link ke /surat-tugas', () => {

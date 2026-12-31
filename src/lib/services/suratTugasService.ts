@@ -7,6 +7,7 @@ import type {
 	SuratTugasListResponse,
 	SuratTugasPayload
 } from '../types/suratTugas';
+import type { LaporanPD, LaporanPDPayload } from '../types/perjalananDinas';
 
 const ENDPOINT = '/surat-tugas';
 
@@ -80,5 +81,44 @@ export const suratTugasService = {
 		);
 		const fallback = `SPT_${filter.tahun ? filter.tahun : 'semua'}.xlsx`;
 		triggerDownload(blob, filename || fallback);
+	},
+
+	getLaporan: async (sptId: number, customFetch?: typeof fetch): Promise<LaporanPD> => {
+		return apiClient.get<LaporanPD>(`${ENDPOINT}/${sptId}/laporan`, { customFetch });
+	},
+
+	saveLaporan: async (sptId: number, payload: LaporanPDPayload): Promise<LaporanPD> => {
+		return apiClient.put<LaporanPD>(`${ENDPOINT}/${sptId}/laporan`, payload);
+	},
+
+	uploadLaporanFoto: async (
+		sptId: number,
+		file: File,
+		keteranganFoto: string,
+		urutan?: number
+	): Promise<LaporanPD> => {
+		const form = new FormData();
+		form.append('file', file, file.name);
+		form.append('keterangan_foto', keteranganFoto);
+		if (urutan) form.append('urutan', String(urutan));
+		return apiClient.upload<LaporanPD>(`${ENDPOINT}/${sptId}/laporan/foto`, form);
+	},
+
+	deleteLaporanFoto: async (sptId: number, fotoId: number): Promise<LaporanPD> => {
+		return apiClient.delete<LaporanPD>(`${ENDPOINT}/${sptId}/laporan/foto/${fotoId}`);
+	},
+
+	dokumenLaporan: async (sptId: number, format: 'docx' | 'pdf'): Promise<DownloadResult> => {
+		return apiClient.download(`${ENDPOINT}/${sptId}/laporan/dokumen?format=${format}`);
+	},
+
+	downloadLaporanFoto: async (
+		sptId: number,
+		fotoId: number,
+		preview = false
+	): Promise<DownloadResult> => {
+		return apiClient.download(
+			`${ENDPOINT}/${sptId}/laporan/foto/${fotoId}${preview ? '?preview=1' : ''}`
+		);
 	}
 };
