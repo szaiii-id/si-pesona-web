@@ -17,6 +17,7 @@ vi.mock('$lib/api/client', () => ({
 const baseItem: SuratTugas = {
 	id: 1,
 	tahun_surat: 2026,
+	kode_klasifikasi_spt: '000.1.2.3',
 	nomor_urut: 1100,
 	nomor_surat: '000.1.2.3/1100/DISPAR/2026',
 	tanggal_surat: '2026-02-02',
@@ -27,7 +28,9 @@ const baseItem: SuratTugas = {
 	tempat_tujuan: 'Aula Dinas',
 	tanggal_mulai: '2026-02-03',
 	tanggal_selesai: '2026-02-04',
+	pengaju_pegawai_id: 11,
 	pengaju_nama: 'Kepala Bidang',
+	pengaju_nip: '197508222010011005',
 	ditetapkan_di: 'Banjarbaru',
 	penandatangan_label: 'KEPALA DINAS',
 	penandatangan_nama: 'Pejabat',
@@ -52,9 +55,7 @@ const baseItem: SuratTugas = {
 const payload: SuratTugasPayload = {
 	tanggal_surat: '2026-02-02',
 	tahun_surat: 2026,
-	nomor_urut: null,
-	nomor_surat: '',
-	auto_nomor: true,
+	kode_klasifikasi_spt: '000.1.2.3',
 	perihal: 'Rapat Koordinasi',
 	dasar: ['Dasar 1'],
 	untuk: 'Mengikuti rapat',
@@ -62,13 +63,8 @@ const payload: SuratTugasPayload = {
 	tempat_tujuan: 'Aula Dinas',
 	tanggal_mulai: '2026-02-03',
 	tanggal_selesai: '2026-02-04',
+	pengaju_pegawai_id: 11,
 	pengaju_nama: 'Kepala Bidang',
-	ditetapkan_di: 'Banjarbaru',
-	penandatangan_label: 'KEPALA DINAS',
-	penandatangan_nama: 'Pejabat',
-	penandatangan_pangkat: 'Pembina',
-	penandatangan_nip: '197001011990031001',
-	paraf_hierarki: null,
 	peserta: [{ pegawai_id: 11 }]
 };
 

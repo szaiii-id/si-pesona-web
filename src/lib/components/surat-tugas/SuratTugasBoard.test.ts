@@ -17,6 +17,7 @@ vi.mock('$lib/services/suratTugasService', () => ({
 const item: SuratTugas = {
 	id: 1,
 	tahun_surat: 2026,
+	kode_klasifikasi_spt: '000.1.2.3',
 	nomor_urut: 1100,
 	nomor_surat: '000.1.2.3/1100/DISPAR/2026',
 	tanggal_surat: '2026-02-02',
@@ -27,7 +28,9 @@ const item: SuratTugas = {
 	tempat_tujuan: 'Aula Dinas',
 	tanggal_mulai: '2026-02-03',
 	tanggal_selesai: '2026-02-04',
+	pengaju_pegawai_id: 11,
 	pengaju_nama: 'Kepala Bidang',
+	pengaju_nip: '197508222010011005',
 	ditetapkan_di: 'Banjarbaru',
 	penandatangan_label: 'KEPALA DINAS',
 	penandatangan_nama: 'Pejabat',

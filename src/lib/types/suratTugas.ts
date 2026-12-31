@@ -11,6 +11,7 @@ export interface SuratTugasPeserta {
 export interface SuratTugas {
 	id: number;
 	tahun_surat: number;
+	kode_klasifikasi_spt: string;
 	nomor_urut: number | null;
 	nomor_surat: string;
 	tanggal_surat: string;
@@ -21,7 +22,9 @@ export interface SuratTugas {
 	tempat_tujuan: string;
 	tanggal_mulai: string;
 	tanggal_selesai: string;
+	pengaju_pegawai_id: number | null;
 	pengaju_nama: string;
+	pengaju_nip: string;
 	ditetapkan_di: string;
 	penandatangan_label: string;
 	penandatangan_nama: string;
@@ -59,9 +62,7 @@ export interface SuratTugasPesertaPayload {
 export interface SuratTugasPayload {
 	tanggal_surat: string;
 	tahun_surat: number;
-	nomor_urut?: number | null;
-	nomor_surat?: string | null;
-	auto_nomor?: boolean;
+	kode_klasifikasi_spt?: string;
 	perihal: string;
 	dasar: string[];
 	untuk: string;
@@ -69,13 +70,8 @@ export interface SuratTugasPayload {
 	tempat_tujuan: string;
 	tanggal_mulai: string;
 	tanggal_selesai: string;
-	pengaju_nama: string;
-	ditetapkan_di: string;
-	penandatangan_label: string;
-	penandatangan_nama: string;
-	penandatangan_pangkat: string;
-	penandatangan_nip: string;
-	paraf_hierarki: string[] | null;
+	pengaju_pegawai_id: number | null;
+	pengaju_nama?: string;
 	peserta: SuratTugasPesertaPayload[];
 }
 
