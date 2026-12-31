@@ -185,6 +185,22 @@ describe('DateRangeCalendar', () => {
 		expect(minggu).toHaveClass('text-red-400');
 	});
 
+	it('mempertahankan warna merah akhir pekan di dalam rentang terpilih', async () => {
+		const { container } = await renderCalendar();
+		const cell = (iso: string) =>
+			container.querySelector<HTMLButtonElement>(`[data-date="${iso}"]`)!;
+
+		// 25 Des Jumat - 27 Des Minggu: 26 Sabtu dan 27 Minggu berada di rentang terpilih.
+		await fireEvent.click(cell('2026-12-25'));
+		await fireEvent.click(cell('2026-12-27'));
+
+		expect(cell('2026-12-25')).toHaveClass('bg-blue-600', 'text-white');
+		expect(cell('2026-12-26')).toHaveClass('bg-blue-100', 'text-red-600');
+		expect(cell('2026-12-27')).toHaveClass('bg-blue-600', 'text-red-200');
+		// Endpoint Jumat tetap putih, bukan merah.
+		expect(cell('2026-12-25')).not.toHaveClass('text-red-200');
+	});
+
 	it('mempertahankan titik indikator libur di dalam rentang terpilih', async () => {
 		vi.mocked(hariLiburService.list).mockResolvedValue([
 			buatHariLibur({

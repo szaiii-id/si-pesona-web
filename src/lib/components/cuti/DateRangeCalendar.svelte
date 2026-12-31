@@ -198,24 +198,36 @@
 	): string {
 		const base =
 			'relative flex h-10 w-full items-center justify-center rounded-lg text-sm transition-colors focus:z-10 focus:ring-2 focus:ring-blue-500 focus:outline-none ';
+		const isWeekend = cell.weekdayIndex >= 5;
+		const solidSelectedText = isWeekend ? 'text-red-200' : 'text-white';
+		const middleSelectedText = isWeekend ? 'text-red-600' : 'text-blue-800';
+		const hoverEndText = isWeekend ? 'text-red-700' : 'text-blue-900';
 		const state = getSelectionState(cell.iso);
 		if (state === 'single') {
-			return base + 'bg-blue-600 font-semibold text-white shadow-sm';
+			return base + 'bg-blue-600 font-semibold shadow-sm ' + solidSelectedText;
 		}
 		if (state === 'start') {
-			return base + 'rounded-l-lg rounded-r-none bg-blue-600 font-semibold text-white shadow-sm';
+			return (
+				base +
+				'rounded-l-lg rounded-r-none bg-blue-600 font-semibold shadow-sm ' +
+				solidSelectedText
+			);
 		}
 		if (state === 'end') {
-			return base + 'rounded-l-none rounded-r-lg bg-blue-600 font-semibold text-white shadow-sm';
+			return (
+				base +
+				'rounded-l-none rounded-r-lg bg-blue-600 font-semibold shadow-sm ' +
+				solidSelectedText
+			);
 		}
 		if (state === 'middle') {
-			return base + 'rounded-none bg-blue-100 font-medium text-blue-800';
+			return base + 'rounded-none bg-blue-100 font-medium ' + middleSelectedText;
 		}
 		if (state === 'hover-end') {
-			return base + 'rounded-l-none rounded-r-lg bg-blue-200 font-medium text-blue-900';
+			return base + 'rounded-l-none rounded-r-lg bg-blue-200 font-medium ' + hoverEndText;
 		}
 		if (state === 'hover-middle') {
-			return base + 'rounded-none bg-blue-50 font-medium text-blue-800';
+			return base + 'rounded-none bg-blue-50 font-medium ' + middleSelectedText;
 		}
 
 		const todayRing = cell.isToday ? ' ring-1 ring-blue-400 ring-inset' : '';
@@ -225,7 +237,7 @@
 			}
 			return base + 'bg-red-50 font-semibold text-red-600 hover:bg-red-100' + todayRing;
 		}
-		if (cell.weekdayIndex >= 5) {
+		if (isWeekend) {
 			return base + 'font-normal text-red-400 hover:bg-red-50/40' + todayRing;
 		}
 		if (!cell.inMonth) {
