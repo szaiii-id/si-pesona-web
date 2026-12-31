@@ -378,10 +378,10 @@ describe('Sidebar Component', () => {
 		expect(links.length).toBe(13);
 	});
 
-	it('menu "Kop Surat" harus jadi link ke /pengaturan/kop-surat', () => {
+	it('menu "Instansi & Kop Surat" harus jadi link ke /pengaturan/kop-surat', () => {
 		render(Sidebar);
 
-		const link = screen.getByRole('link', { name: /^Kop Surat$/i });
+		const link = screen.getByRole('link', { name: /^Instansi & Kop Surat$/i });
 		expect(link).toBeInTheDocument();
 		expect(link).toHaveAttribute('href', '/pengaturan/kop-surat');
 	});

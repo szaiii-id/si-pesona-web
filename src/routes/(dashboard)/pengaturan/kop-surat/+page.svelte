@@ -19,7 +19,10 @@
 		kode_instansi_surat: data.instansi?.kode_instansi_surat ?? '',
 		pejabat_atas_jabatan: data.instansi?.pejabat_atas_jabatan ?? '',
 		pejabat_atas_nama: data.instansi?.pejabat_atas_nama ?? '',
-		pejabat_atas_nip: data.instansi?.pejabat_atas_nip ?? ''
+		pejabat_atas_nip: data.instansi?.pejabat_atas_nip ?? '',
+		formulir_kepada: data.instansi?.formulir_kepada ?? '',
+		formulir_cq: data.instansi?.formulir_cq ?? '',
+		formulir_kota_tujuan: data.instansi?.formulir_kota_tujuan ?? ''
 	});
 
 	let selectedFile = $state<File | null>(null);
@@ -96,8 +99,8 @@
 	async function handleDeleteLogo() {
 		if (!instansi?.has_logo || isDeleting) return;
 		const confirmed = await confirmDialog.show(
-			'Reset Logo Kop Surat',
-			'Logo kustom akan dihapus dan kop kembali memakai logo default Provinsi Kalimantan Selatan. Lanjutkan?'
+			'Hapus Logo Kop Surat',
+			'Logo akan dihapus dari kop surat dan dokumen. Lanjutkan?'
 		);
 		if (!confirmed) return;
 		clearMessages();
@@ -107,7 +110,7 @@
 			if (localLogoPreview) URL.revokeObjectURL(localLogoPreview);
 			localLogoPreview = null;
 			selectedFile = null;
-			successMessage = 'Logo kustom dihapus. Kop kembali memakai logo default Kalimantan Selatan.';
+			successMessage = 'Logo kop surat berhasil dihapus.';
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : 'Gagal menghapus logo.';
 		} finally {
@@ -117,14 +120,15 @@
 </script>
 
 <svelte:head>
-	<title>Pengaturan Kop Surat — SI-PESONA</title>
+	<title>Pengaturan Instansi & Kop Surat — SI-PESONA</title>
 </svelte:head>
 
 <div class="mx-auto max-w-5xl p-4 md:p-6">
 	<div class="mb-6">
-		<h1 class="text-2xl font-bold text-gray-800">Pengaturan Kop Surat</h1>
+		<h1 class="text-2xl font-bold text-gray-800">Pengaturan Instansi &amp; Kop Surat</h1>
 		<p class="mt-1 text-sm text-gray-500">
-			Atur identitas instansi dan logo yang dipakai pada surat izin cuti (Word dan PDF).
+			Atur identitas instansi, logo, tujuan formulir, dan pejabat atas untuk dokumen cuti (Word dan
+			PDF).
 		</p>
 	</div>
 
@@ -253,6 +257,54 @@
 
 			<div class="border-t border-gray-100 pt-4">
 				<h2 class="mb-1 text-sm font-semibold tracking-wider text-gray-500 uppercase">
+					Tujuan Formulir Cuti
+				</h2>
+				<p class="mb-3 text-xs text-gray-500">
+					Blok tujuan pada Formulir Permintaan Cuti. Kosongkan ketiganya jika blok tujuan tidak
+					ingin ditampilkan.
+				</p>
+				<div class="space-y-4">
+					<div>
+						<label for="formulir_kepada" class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Baris Tujuan (Yth.)</label
+						>
+						<input
+							id="formulir_kepada"
+							bind:value={form.formulir_kepada}
+							maxlength="300"
+							placeholder="cth: Yth. BUPATI ..."
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<div>
+						<label for="formulir_cq" class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Baris Cq.</label
+						>
+						<input
+							id="formulir_cq"
+							bind:value={form.formulir_cq}
+							maxlength="300"
+							placeholder="cth: Cq. Kepala BKPSDM ..."
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<div>
+						<label for="formulir_kota_tujuan" class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Kota Tujuan</label
+						>
+						<input
+							id="formulir_kota_tujuan"
+							bind:value={form.formulir_kota_tujuan}
+							maxlength="150"
+							placeholder="cth: Banjarbaru"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+				</div>
+			</div>
+
+			<div class="border-t border-gray-100 pt-4">
+				<h2 class="mb-1 text-sm font-semibold tracking-wider text-gray-500 uppercase">
 					Pejabat Atas / Eksternal
 				</h2>
 				<p class="mb-3 text-xs text-gray-500">
@@ -354,7 +406,7 @@
 						disabled={isDeleting}
 						class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
 					>
-						{isDeleting ? 'Memproses...' : 'Reset ke Logo Default'}
+						{isDeleting ? 'Menghapus...' : 'Hapus Logo'}
 					</button>
 				{/if}
 			</div>
