@@ -68,6 +68,7 @@ function buatItemBaru() {
 		perihal: 'Koordinasi Sertifikasi Halal',
 		dasar: ['DPA-SKPD Dinas Pariwisata Nomor 123 Tahun 2026'],
 		untuk: 'Dalam Rangka Koordinasi dan Konsultasi',
+		untuk_items: ['Dalam Rangka Koordinasi dan Konsultasi'],
 		tujuan_daerah: 'Surabaya',
 		tempat_tujuan: 'Dinas Kebudayaan dan Pariwisata Provinsi Jawa Timur, Kota Surabaya',
 		tanggal_mulai: '2026-10-08',
@@ -237,6 +238,7 @@ test.describe('E2E: Surat Perintah Tugas', () => {
 					perihal: String(payloadTerkirim.perihal ?? ''),
 					dasar: (payloadTerkirim.dasar as string[]) ?? [],
 					untuk: String(payloadTerkirim.untuk ?? ''),
+					untuk_items: (payloadTerkirim.untuk_items as string[]) ?? [],
 					tujuan_daerah: String(payloadTerkirim.tujuan_daerah ?? ''),
 					tempat_tujuan: String(payloadTerkirim.tempat_tujuan ?? ''),
 					pengaju_nama: String(payloadTerkirim.pengaju_nama ?? '')
@@ -292,7 +294,7 @@ test.describe('E2E: Surat Perintah Tugas', () => {
 			.fill('Dinas Kebudayaan dan Pariwisata Provinsi Jawa Timur, Kota Surabaya');
 		await page.locator('#spt_tanggal_mulai').fill('2026-10-08');
 		await page.locator('#spt_tanggal_selesai').fill('2026-10-10');
-		await page.locator('#spt_untuk').fill('Dalam Rangka Koordinasi dan Konsultasi');
+		await page.locator('#spt_untuk_0').fill('Dalam Rangka Koordinasi dan Konsultasi');
 		await page.locator('#spt_pengaju_search').fill('Rizaldy');
 		await expect(page.getByRole('button', { name: /Rizaldy.*Pilih/i })).toBeVisible();
 		await page.getByRole('button', { name: /Rizaldy.*Pilih/i }).click();
@@ -312,6 +314,7 @@ test.describe('E2E: Surat Perintah Tugas', () => {
 			pengaju_pegawai_id: 11,
 			pengaju_nama: 'Rizaldy Firdaus S.Pd',
 			perihal: 'Koordinasi Sertifikasi Halal',
+			untuk_items: ['Dalam Rangka Koordinasi dan Konsultasi'],
 			tujuan_daerah: 'Surabaya',
 			peserta: [{ pegawai_id: 11 }]
 		});

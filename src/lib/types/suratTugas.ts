@@ -18,6 +18,7 @@ export interface SuratTugas {
 	perihal: string;
 	dasar: string[];
 	untuk: string;
+	untuk_items: string[];
 	tujuan_daerah: string;
 	tempat_tujuan: string;
 	tanggal_mulai: string;
@@ -66,6 +67,7 @@ export interface SuratTugasPayload {
 	perihal: string;
 	dasar: string[];
 	untuk: string;
+	untuk_items: string[];
 	tujuan_daerah: string;
 	tempat_tujuan: string;
 	tanggal_mulai: string;

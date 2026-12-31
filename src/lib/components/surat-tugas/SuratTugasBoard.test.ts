@@ -24,6 +24,7 @@ const item: SuratTugas = {
 	perihal: 'Rapat Koordinasi Bulanan',
 	dasar: ['Dasar 1'],
 	untuk: 'Mengikuti rapat koordinasi',
+	untuk_items: ['Mengikuti rapat koordinasi'],
 	tujuan_daerah: 'Surabaya',
 	tempat_tujuan: 'Aula Dinas',
 	tanggal_mulai: '2026-02-03',

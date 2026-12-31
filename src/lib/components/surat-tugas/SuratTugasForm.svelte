@@ -5,7 +5,7 @@
 	import { suratTugasService } from '$lib/services/suratTugasService';
 	import type { Pegawai } from '$lib/types/pegawai';
 	import type { SuratTugas, SuratTugasPayload } from '$lib/types/suratTugas';
-	import { susunParagrafUntuk } from '$lib/utils/suratTugas';
+	import { susunDaftarUntuk } from '$lib/utils/suratTugas';
 	import { tanggalHariIni } from '$lib/utils/tanggal';
 	import { tick } from 'svelte';
 
@@ -34,13 +34,19 @@
 		nip: string;
 	}
 
+	const initialUntukItems = initial?.untuk_items?.length
+		? [...initial.untuk_items]
+		: initial?.untuk
+			? [initial.untuk]
+			: [''];
+
 	let form = $state({
 		tanggal_surat: initial?.tanggal_surat ?? today,
 		tahun_surat: String(initial?.tahun_surat ?? currentYear),
 		kode_klasifikasi_spt: initial?.kode_klasifikasi_spt ?? '',
 		perihal: initial?.perihal ?? '',
 		dasar: initial?.dasar?.length ? [...initial.dasar] : [''],
-		untuk: initial?.untuk ?? '',
+		untuk_items: initialUntukItems,
 		tujuan_daerah: initial?.tujuan_daerah ?? '',
 		tempat_tujuan: initial?.tempat_tujuan ?? '',
 		tanggal_mulai: initial?.tanggal_mulai ?? today,
@@ -90,9 +96,9 @@
 
 	const tahunSuratParsed = $derived.by(() => parseTahunSurat(form.tahun_surat));
 
-	const previewUntuk = $derived(
-		susunParagrafUntuk({
-			untuk: form.untuk,
+	const previewUntukItems = $derived(
+		susunDaftarUntuk({
+			untuk_items: form.untuk_items,
 			tempat_tujuan: form.tempat_tujuan,
 			tanggal_mulai: form.tanggal_mulai,
 			tanggal_selesai: form.tanggal_selesai
@@ -212,6 +218,22 @@
 		form.dasar = form.dasar.filter((_, i) => i !== index);
 	}
 
+	function addUntuk() {
+		form.untuk_items = [...form.untuk_items, ''];
+	}
+
+	function removeUntuk(index: number) {
+		if (form.untuk_items.length === 1) {
+			form.untuk_items = [''];
+			return;
+		}
+		form.untuk_items = form.untuk_items.filter((_, i) => i !== index);
+	}
+
+	function daftarUntukBersih(): string[] {
+		return form.untuk_items.map((item) => item.trim()).filter((item) => item !== '');
+	}
+
 	function pilihPengaju(p: Pegawai) {
 		selectedPengaju = {
 			pegawai_id: p.id,
@@ -230,7 +252,9 @@
 		if (!form.tanggal_surat) return 'Tanggal surat wajib diisi.';
 		if (!tahunSuratParsed) return 'Tahun surat wajib diisi (1900-2200).';
 		if (!form.perihal.trim()) return 'Perihal wajib diisi.';
-		if (!form.untuk.trim()) return 'Uraian untuk wajib diisi.';
+		const untukItems = daftarUntukBersih();
+		if (untukItems.length === 0) return 'Uraian untuk wajib diisi.';
+		if (untukItems.length > 50) return 'Maksimal 50 poin untuk.';
 		if (!form.tujuan_daerah.trim()) return 'Tujuan daerah/kota wajib diisi.';
 		if (!form.tempat_tujuan.trim()) return 'Tempat/alamat tujuan wajib diisi.';
 		if (!form.tanggal_mulai) return 'Tanggal mulai wajib diisi.';
@@ -247,6 +271,7 @@
 		if (isSubmitting) return;
 		formError = validateForm();
 		if (formError) return;
+		const untukItems = daftarUntukBersih();
 		isSubmitting = true;
 		try {
 			const payload: SuratTugasPayload = {
@@ -255,7 +280,8 @@
 				kode_klasifikasi_spt: form.kode_klasifikasi_spt.trim(),
 				perihal: form.perihal.trim(),
 				dasar: form.dasar.map((v) => v.trim()).filter((v) => v !== ''),
-				untuk: form.untuk.trim(),
+				untuk: untukItems.join('; '),
+				untuk_items: untukItems,
 				tujuan_daerah: form.tujuan_daerah.trim(),
 				tempat_tujuan: form.tempat_tujuan.trim(),
 				tanggal_mulai: form.tanggal_mulai,
@@ -619,28 +645,68 @@
 			</div>
 
 			<div>
-				<label for="spt_untuk" class="mb-1 block text-sm font-medium text-gray-700"
-					>Uraian Untuk <span class="text-red-500">*</span></label
-				>
-				<textarea
-					id="spt_untuk"
-					bind:value={form.untuk}
-					rows="3"
-					maxlength="5000"
-					placeholder="cth: Dalam Rangka Koordinasi dan Konsultasi Mengenai Prosedur Pembuatan Sertifikasi"
-					required
-					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-				></textarea>
+				<div class="mb-2 flex items-center justify-between gap-2">
+					<label for="spt_untuk_0" class="block text-sm font-medium text-gray-700">
+						Uraian Untuk <span class="text-red-500">*</span>
+					</label>
+					<button
+						type="button"
+						onclick={addUntuk}
+						class="rounded-md bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
+					>
+						+ Tambah Poin
+					</button>
+				</div>
+				<div class="space-y-2">
+					{#each form.untuk_items as _, index (index)}
+						<div class="flex items-start gap-2">
+							<span class="mt-2 w-5 shrink-0 text-right text-sm text-gray-500">{index + 1}.</span>
+							<textarea
+								id={`spt_untuk_${index}`}
+								bind:value={form.untuk_items[index]}
+								rows="2"
+								maxlength="5000"
+								aria-label={`Poin Untuk ${index + 1}`}
+								placeholder={index === 0
+									? 'cth: Dalam Rangka Koordinasi dan Konsultasi Mengenai Prosedur Pembuatan Sertifikasi'
+									: 'Tambah poin uraian...'}
+								required
+								class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+							></textarea>
+							<button
+								type="button"
+								onclick={() => removeUntuk(index)}
+								class="mt-1 rounded-md bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+							>
+								Hapus
+							</button>
+						</div>
+					{/each}
+				</div>
 				<p class="mt-1 text-xs text-gray-500">
-					Tempat dan rentang tanggal ditambahkan otomatis; jangan tulis ulang di uraian.
+					Tempat dan rentang tanggal ditambahkan otomatis ke poin terakhir; jangan tulis ulang di
+					uraian.
 				</p>
 			</div>
 
 			<div class="rounded-lg border border-blue-100 bg-blue-50/60 p-3">
 				<p class="mb-1 text-xs font-semibold tracking-wider text-blue-700 uppercase">
-					Pratinjau Paragraf "Untuk"
+					Pratinjau {previewUntukItems.length > 1 ? 'Poin' : 'Paragraf'} "Untuk"
 				</p>
-				<p class="text-sm text-gray-800" data-testid="spt-untuk-preview">{previewUntuk}</p>
+				{#if previewUntukItems.length === 1}
+					<p class="text-sm text-gray-800" data-testid="spt-untuk-preview">
+						{previewUntukItems[0]}
+					</p>
+				{:else}
+					<ol
+						class="list-decimal space-y-1 pl-5 text-sm text-gray-800"
+						data-testid="spt-untuk-preview"
+					>
+						{#each previewUntukItems as item, index (index)}
+							<li>{item}</li>
+						{/each}
+					</ol>
+				{/if}
 			</div>
 		</div>
 	</section>
