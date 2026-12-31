@@ -32,6 +32,7 @@
 			title: 'Cuti',
 			items: [
 				{ label: 'Pengajuan Cuti', href: '/cuti', icon: 'calendar', enabled: true },
+				{ label: 'Kalender Cuti', href: '/cuti/kalender', icon: 'calendar', enabled: true },
 				{ label: 'Kuota Cuti', href: '/kuota-cuti', icon: 'award', enabled: true }
 			]
 		},

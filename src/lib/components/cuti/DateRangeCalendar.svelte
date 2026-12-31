@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { hariLiburService } from '$lib/services/hariLiburService';
 	import type { HariLibur } from '$lib/types/hari_libur';
 	import type { SatuanDurasi } from '$lib/types/cuti_form';
+	import { createHolidayCache } from '$lib/utils/holidayCache.svelte';
 	import {
 		BULAN_NAMA,
 		HARI_SINGKAT,
@@ -49,11 +49,9 @@
 	let selectingEnd = $state(Boolean(parseLocalDate(start) && !parseLocalDate(end)));
 	let hoverDate = $state<string | null>(null);
 
-	// Cache hari libur per tahun, hanya di state komponen ini.
-	let holidaysByYear = $state<Record<number, HariLibur[]>>({});
-	const inFlight: Record<number, Promise<void>> = {};
+	// Cache hari libur per tahun, di state komponen ini.
+	const holidayCache = createHolidayCache();
 	let lastRefreshKey = -1;
-	let cacheGeneration = 0;
 
 	let defaultInitialized = false;
 	$effect(() => {
@@ -84,36 +82,14 @@
 		const version = refreshKey;
 		if (version !== lastRefreshKey) {
 			lastRefreshKey = version;
-			cacheGeneration += 1;
-			holidaysByYear = {};
-			for (const key of Object.keys(inFlight)) delete inFlight[Number(key)];
+			holidayCache.invalidate();
 		}
-		const generation = cacheGeneration;
-
-		for (const year of years) {
-			if (year in holidaysByYear || year in inFlight) continue;
-			let request: Promise<void>;
-			request = hariLiburService
-				.list({ tahun: year, is_aktif: true })
-				.then((list) => {
-					if (generation !== cacheGeneration) return;
-					holidaysByYear = { ...holidaysByYear, [year]: Array.isArray(list) ? list : [] };
-				})
-				.catch(() => {
-					if (generation !== cacheGeneration) return;
-					// Fetch gagal tidak boleh memblokir input tanggal.
-					holidaysByYear = { ...holidaysByYear, [year]: [] };
-				})
-				.finally(() => {
-					if (year in inFlight && inFlight[year] === request) delete inFlight[year];
-				});
-			inFlight[year] = request;
-		}
+		holidayCache.load(years);
 	});
 
 	let holidayByDate = $derived.by(() => {
 		const map: Record<string, HariLibur> = {};
-		for (const list of Object.values(holidaysByYear)) {
+		for (const list of Object.values(holidayCache.byYear)) {
 			for (const holiday of list) {
 				if (holiday.is_aktif === false) continue;
 				map[holiday.tanggal] = holiday;

@@ -379,11 +379,11 @@ describe('Sidebar Component', () => {
 	// =========================================
 	// 16. TOTAL LINK AKTIF
 	// =========================================
-	it('harus render total 14 link aktif', () => {
+	it('harus render total 15 link aktif', () => {
 		render(Sidebar);
 
 		const links = screen.getAllByRole('link');
-		expect(links.length).toBe(14);
+		expect(links.length).toBe(15);
 	});
 
 	it('menu "Instansi & Kop Surat" harus jadi link ke /pengaturan/kop-surat', () => {
@@ -423,6 +423,7 @@ describe('Sidebar Component', () => {
 			{ name: /^Hari Libur$/i, href: '/master-hari-libur' },
 			{ name: /^Pegawai$/i, href: '/pegawai' },
 			{ name: /^Pengajuan Cuti$/i, href: '/cuti' },
+			{ name: /^Kalender Cuti$/i, href: '/cuti/kalender' },
 			{ name: /^Kuota Cuti$/i, href: '/kuota-cuti' },
 			{ name: /^Manajemen User$/i, href: '/users' }
 		];
