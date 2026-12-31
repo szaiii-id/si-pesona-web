@@ -22,6 +22,17 @@ export interface Instansi {
 	spt_penandatangan_nama: string;
 	spt_penandatangan_pangkat: string;
 	spt_penandatangan_nip: string;
+	judul_sppd?: string;
+	tampilkan_pangkat_pa_sppd?: boolean;
+	teks_perhatian_sppd?: string;
+	pa_label?: string;
+	ppk_label?: string;
+	bendahara_pegawai_id?: number | null;
+	bendahara_nama?: string;
+	bendahara_nip?: string;
+	pptk_pegawai_id?: number | null;
+	pptk_nama?: string;
+	pptk_nip?: string;
 	has_logo: boolean;
 	is_default_logo: boolean;
 	logo_updated_at?: string | null;
@@ -51,4 +62,15 @@ export interface UpdateInstansiRequest {
 	spt_penandatangan_nama: string;
 	spt_penandatangan_pangkat: string;
 	spt_penandatangan_nip: string;
+	judul_sppd: string;
+	tampilkan_pangkat_pa_sppd: boolean;
+	teks_perhatian_sppd: string;
+	pa_label: string;
+	ppk_label: string;
+	bendahara_pegawai_id: number | null;
+	bendahara_nama: string;
+	bendahara_nip: string;
+	pptk_pegawai_id: number | null;
+	pptk_nama: string;
+	pptk_nip: string;
 }

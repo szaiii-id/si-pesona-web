@@ -379,11 +379,11 @@ describe('Sidebar Component', () => {
 	// =========================================
 	// 16. TOTAL LINK AKTIF
 	// =========================================
-	it('harus render total 18 link aktif', () => {
+	it('harus render total 22 link aktif', () => {
 		render(Sidebar);
 
 		const links = screen.getAllByRole('link');
-		expect(links.length).toBe(18);
+		expect(links.length).toBe(22);
 	});
 
 	it('menu "Surat Perintah Tugas" ada di group Persuratan dan link ke /surat-tugas', () => {

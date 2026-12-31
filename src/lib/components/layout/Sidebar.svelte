@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/stores';
+	import { user } from '$lib/stores/authStore';
 
-	const menuGroups = [
+	const baseMenuGroups = [
 		{
 			title: 'Utama',
 			items: [{ label: 'Dashboard', href: '/dashboard', icon: 'home', enabled: true }]
@@ -65,6 +66,25 @@
 			]
 		},
 		{
+			title: 'Penomoran Surat',
+			items: [
+				{
+					label: 'Nota Dinas',
+					href: '/penomoran-surat/nota_dinas',
+					icon: 'fileText',
+					enabled: true
+				},
+				{
+					label: 'Surat Keluar',
+					href: '/penomoran-surat/surat_keluar',
+					icon: 'fileText',
+					enabled: true
+				},
+				{ label: 'SK', href: '/penomoran-surat/sk', icon: 'fileText', enabled: true },
+				{ label: 'Order', href: '/penomoran-surat/order', icon: 'fileText', enabled: true }
+			]
+		},
+		{
 			title: 'Sistem',
 			items: [
 				{ label: 'Manajemen User', href: '/users', icon: 'users', enabled: true },
@@ -77,6 +97,10 @@
 			]
 		}
 	];
+
+	let menuGroups = $derived(
+		baseMenuGroups.filter((group) => group.title !== 'Penomoran Surat' || $user?.role !== 'pegawai')
+	);
 
 	const icons: Record<string, string> = {
 		home: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6',

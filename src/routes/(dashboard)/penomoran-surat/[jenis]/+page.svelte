@@ -1,0 +1,978 @@
+<script lang="ts">
+	import { page } from '$app/stores';
+	import { user } from '$lib/stores/authStore';
+	import { confirmDialog } from '$lib/stores/confirm.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
+	import { nomorSuratService } from '$lib/services/nomorSuratService';
+	import type {
+		JenisBukuMandiri,
+		JenisSurat,
+		NextNomorSurat,
+		NomorSurat,
+		NomorSuratPayload
+	} from '$lib/types/nomorSurat';
+
+	interface BookConfig {
+		title: string;
+		subtitle: string;
+		nombreHeader: string;
+		showKodeKlasifikasi: boolean;
+		bidangHeader: string;
+	}
+	const BOOKS: Record<JenisBukuMandiri, BookConfig> = {
+		nota_dinas: {
+			title: 'Nota Dinas',
+			subtitle: 'Penomoran dan buku Nota Dinas instansi.',
+			nombreHeader: 'NO NOTA DINAS',
+			showKodeKlasifikasi: false,
+			bidangHeader: 'BIDANG (DIVISI)'
+		},
+		surat_keluar: {
+			title: 'Surat Keluar',
+			subtitle: 'Penomoran dan buku Surat Keluar instansi.',
+			nombreHeader: 'NO SURAT KELUAR',
+			showKodeKlasifikasi: true,
+			bidangHeader: 'DIVISI (BIDANG)'
+		},
+		sk: {
+			title: 'SK',
+			subtitle: 'Penomoran dan buku Surat Keputusan instansi.',
+			nombreHeader: 'NO SK',
+			showKodeKlasifikasi: false,
+			bidangHeader: 'BIDANG'
+		},
+		order: {
+			title: 'Order',
+			subtitle: 'Penomoran dan buku Order instansi.',
+			nombreHeader: 'NO ORDER',
+			showKodeKlasifikasi: false,
+			bidangHeader: 'BIDANG'
+		}
+	};
+
+	const PAGE_SIZE = 10;
+	const FILE_ACCEPT = '.pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png';
+	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
+
+	const jenisParam = $derived(($page.params.jenis ?? '').toLowerCase());
+	const isKnownBook = $derived(jenisParam in BOOKS);
+	const config = $derived(isKnownBook ? BOOKS[jenisParam as JenisBukuMandiri] : null);
+
+	let jenisList = $state.raw<JenisSurat[]>([]);
+	let jenisInfo = $derived(jenisList.find((j) => j.kode === jenisParam) ?? null);
+	let isManual = $derived(jenisInfo?.mode_penomoran === 'manual');
+	let nextInfo = $state<NextNomorSurat | null>(null);
+
+	let items = $state.raw<NomorSurat[]>([]);
+	let pagination = $state.raw<{
+		page: number;
+		limit: number;
+		total: number;
+		total_pages: number;
+	} | null>(null);
+	let loading = $state(false);
+	let errorMessage = $state<string | null>(null);
+	let successMessage = $state<string | null>(null);
+
+	let filterTahun = $state(String(new Date().getFullYear()));
+	let filterBulan = $state('');
+	let filterStatus = $state('');
+	let filterQ = $state('');
+	let reloadKey = $state(0);
+
+	let isModalOpen = $state(false);
+	let modalMode = $state<'tambah' | 'edit'>('tambah');
+	let editing = $state<NomorSurat | null>(null);
+	let formError = $state('');
+	let isSubmitting = $state(false);
+	let form = $state({
+		tanggal_surat: new Date().toISOString().slice(0, 10),
+		tahun: String(new Date().getFullYear()),
+		nomor_urut: '',
+		nomor_sisipan: '',
+		kode_klasifikasi: '',
+		perihal: '',
+		bidang_nama: '',
+		pengaju_nama: '',
+		keterangan: '',
+		status: 'draft' as 'draft' | 'terbit'
+	});
+
+	let cancelTarget = $state<NomorSurat | null>(null);
+	let cancelReason = $state('');
+	let cancelError = $state('');
+	let cancelSubmitting = $state(false);
+	let uploadingId = $state<number | null>(null);
+	let fileInput = $state<HTMLInputElement | null>(null);
+	let uploadTargetId = $state<number | null>(null);
+	let deletingId = $state<number | null>(null);
+	let exporting = $state(false);
+	let includeBatal = $state(true);
+	let nextSeq = 0;
+
+	function formatDate(value: string): string {
+		if (!value) return '-';
+		const d = new Date(value);
+		return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+	}
+
+	function statusBadge(status: string): string {
+		if (status === 'terbit') return 'bg-emerald-100 text-emerald-700';
+		if (status === 'batal') return 'bg-red-100 text-red-700';
+		return 'bg-amber-100 text-amber-700';
+	}
+
+	function kodeKlasifikasiFor(item: NomorSurat): string {
+		return item.kode_klasifikasi || '-';
+	}
+
+	function firstNomor(item: NomorSurat): string {
+		return item.nomor_lengkap || (item.nomor_urut ? String(item.nomor_urut) : '-');
+	}
+
+	$effect(() => {
+		const jenis = jenisParam;
+		if (!isKnownBook) {
+			items = [];
+			pagination = null;
+			errorMessage = 'Jenis buku Penomoran Surat tidak dikenal.';
+			return;
+		}
+		void reloadKey;
+		const tahun = filterTahun.trim();
+		const bulan = filterBulan.trim();
+		const status = filterStatus.trim();
+		const q = filterQ.trim();
+		let active = true;
+		loading = true;
+		errorMessage = null;
+		Promise.all([
+			nomorSuratService.listJenis(),
+			nomorSuratService.list(jenis, {
+				tahun: tahun || undefined,
+				bulan: bulan || undefined,
+				status: status || undefined,
+				q: q || undefined,
+				page: 1,
+				limit: PAGE_SIZE
+			})
+		])
+			.then(([jenisData, res]) => {
+				if (!active) return;
+				jenisList = jenisData;
+				items = res.data;
+				pagination = res.pagination;
+			})
+			.catch((err: unknown) => {
+				if (!active) return;
+				items = [];
+				pagination = null;
+				errorMessage = err instanceof Error ? err.message : 'Gagal memuat data Penomoran Surat.';
+			})
+			.finally(() => {
+				if (active) loading = false;
+			});
+		return () => {
+			active = false;
+		};
+	});
+
+	async function loadPage(pageNumber: number) {
+		if (!isKnownBook) return;
+		loading = true;
+		errorMessage = null;
+		try {
+			const res = await nomorSuratService.list(jenisParam, {
+				tahun: filterTahun.trim() || undefined,
+				bulan: filterBulan.trim() || undefined,
+				status: filterStatus.trim() || undefined,
+				q: filterQ.trim() || undefined,
+				page: pageNumber,
+				limit: PAGE_SIZE
+			});
+			items = res.data;
+			pagination = res.pagination;
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal memuat data.';
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function loadNextNumber() {
+		if (!isKnownBook || !isModalOpen || isManual) {
+			nextInfo = null;
+			return;
+		}
+		const seq = ++nextSeq;
+		try {
+			const res = await nomorSuratService.nextNumber(
+				jenisParam,
+				Number(form.tahun) || undefined,
+				form.nomor_sisipan.trim() || undefined
+			);
+			if (seq === nextSeq) nextInfo = res;
+		} catch {
+			if (seq === nextSeq) nextInfo = null;
+		}
+	}
+
+	$effect(() => {
+		if (!isModalOpen) return;
+		void form.tahun;
+		void form.nomor_sisipan;
+		void isManual;
+		void loadNextNumber();
+	});
+
+	function resetForm() {
+		const today = new Date();
+		const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+		form = {
+			tanggal_surat: iso,
+			tahun: String(today.getFullYear()),
+			nomor_urut: '',
+			nomor_sisipan: '',
+			kode_klasifikasi: jenisInfo?.kode_klasifikasi_default ?? '',
+			perihal: '',
+			bidang_nama: '',
+			pengaju_nama: '',
+			keterangan: '',
+			status: 'draft'
+		};
+		nextInfo = null;
+		formError = '';
+	}
+
+	function openCreate() {
+		modalMode = 'tambah';
+		editing = null;
+		resetForm();
+		isModalOpen = true;
+	}
+
+	function openEdit(item: NomorSurat) {
+		modalMode = 'edit';
+		editing = item;
+		formError = '';
+		form = {
+			tanggal_surat: item.tanggal_surat,
+			tahun: String(item.tahun),
+			nomor_urut: item.nomor_urut ? String(item.nomor_urut) : '',
+			nomor_sisipan: item.nomor_sisipan ?? '',
+			kode_klasifikasi: item.kode_klasifikasi,
+			perihal: item.perihal,
+			bidang_nama: item.bidang_nama,
+			pengaju_nama: item.pengaju_nama,
+			keterangan: item.keterangan,
+			status: item.status === 'terbit' ? 'terbit' : 'draft'
+		};
+		isModalOpen = true;
+	}
+
+	function closeModal() {
+		if (isSubmitting) return;
+		isModalOpen = false;
+		editing = null;
+		formError = '';
+	}
+
+	function validateForm(): string {
+		if (!form.tanggal_surat) return 'Tanggal surat wajib diisi.';
+		const tahun = Number(form.tahun);
+		if (!Number.isInteger(tahun) || tahun < 1900 || tahun > 2200) return 'Tahun harus 1900-2200.';
+		if (!form.perihal.trim()) return 'Perihal wajib diisi.';
+		if (isManual && modalMode === 'tambah' && form.status === 'terbit' && !form.nomor_urut.trim())
+			return 'Mode manual wajib mengisi nomor urut.';
+		if (
+			isManual &&
+			form.nomor_urut.trim() &&
+			(!Number.isInteger(Number(form.nomor_urut)) || Number(form.nomor_urut) < 1)
+		)
+			return 'Nomor urut minimal 1.';
+		return '';
+	}
+
+	async function handleSubmit(event: Event) {
+		event.preventDefault();
+		if (isSubmitting) return;
+		formError = validateForm();
+		if (formError) return;
+		const payload: NomorSuratPayload = {
+			tahun: Number(form.tahun),
+			nomor_urut: form.nomor_urut.trim() ? Number(form.nomor_urut) : null,
+			nomor_sisipan: form.nomor_sisipan.trim(),
+			kode_klasifikasi: form.kode_klasifikasi.trim(),
+			tanggal_surat: form.tanggal_surat,
+			perihal: form.perihal.trim(),
+			bidang_nama: form.bidang_nama.trim(),
+			pengaju_nama: form.pengaju_nama.trim(),
+			keterangan: form.keterangan.trim()
+		};
+		if (modalMode === 'tambah') payload.status = form.status;
+		isSubmitting = true;
+		try {
+			if (modalMode === 'tambah') {
+				await nomorSuratService.create(jenisParam, payload);
+				successMessage = 'Nomor surat berhasil dibuat.';
+			} else if (editing) {
+				await nomorSuratService.update(jenisParam, editing.id, payload);
+				successMessage = 'Nomor surat berhasil diperbarui.';
+			}
+			isModalOpen = false;
+			editing = null;
+			reloadKey += 1;
+		} catch (err: unknown) {
+			formError = err instanceof Error ? err.message : 'Gagal menyimpan nomor surat.';
+		} finally {
+			isSubmitting = false;
+		}
+	}
+
+	async function handlePublish(item: NomorSurat) {
+		errorMessage = null;
+		try {
+			await nomorSuratService.publish(jenisParam, item.id);
+			successMessage = 'Nomor surat berhasil diterbitkan.';
+			reloadKey += 1;
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal menerbitkan nomor surat.';
+		}
+	}
+
+	function openCancel(item: NomorSurat) {
+		cancelTarget = item;
+		cancelReason = '';
+		cancelError = '';
+	}
+
+	async function submitCancel(event: Event) {
+		event.preventDefault();
+		if (!cancelTarget || cancelSubmitting) return;
+		if (!cancelReason.trim()) {
+			cancelError = 'Alasan batal wajib diisi.';
+			return;
+		}
+		cancelSubmitting = true;
+		cancelError = '';
+		try {
+			await nomorSuratService.cancel(jenisParam, cancelTarget.id, cancelReason.trim());
+			successMessage = 'Nomor surat berhasil dibatalkan.';
+			cancelTarget = null;
+			reloadKey += 1;
+		} catch (err: unknown) {
+			cancelError = err instanceof Error ? err.message : 'Gagal membatalkan nomor surat.';
+		} finally {
+			cancelSubmitting = false;
+		}
+	}
+
+	async function handleDelete(item: NomorSurat) {
+		if (deletingId !== null) return;
+		const ok = await confirmDialog.show(
+			'Hapus Draft Nomor Surat',
+			`Hapus draft nomor surat "${item.perihal || item.nomor_lengkap || item.id}"?`
+		);
+		if (!ok) return;
+		deletingId = item.id;
+		errorMessage = null;
+		try {
+			await nomorSuratService.delete(jenisParam, item.id);
+			successMessage = 'Draft nomor surat berhasil dihapus.';
+			reloadKey += 1;
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal menghapus draft.';
+		} finally {
+			deletingId = null;
+		}
+	}
+
+	function triggerUpload(item: NomorSurat) {
+		uploadTargetId = item.id;
+		fileInput?.click();
+	}
+
+	async function handleFileChange(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0] ?? null;
+		input.value = '';
+		if (!file || uploadTargetId === null) return;
+		const id = uploadTargetId;
+		uploadTargetId = null;
+		uploadingId = id;
+		errorMessage = null;
+		try {
+			await nomorSuratService.uploadLampiran(jenisParam, id, file);
+			successMessage = 'Lampiran berhasil diunggah.';
+			reloadKey += 1;
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal mengunggah lampiran.';
+		} finally {
+			uploadingId = null;
+		}
+	}
+
+	async function handleDownload(item: NomorSurat) {
+		errorMessage = null;
+		try {
+			const { blob, filename } = await nomorSuratService.downloadLampiran(jenisParam, item.id);
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = filename || item.lampiran_nama_asli || `lampiran_${item.id}`;
+			document.body.appendChild(a);
+			a.click();
+			a.remove();
+			URL.revokeObjectURL(url);
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal mengunduh lampiran.';
+		}
+	}
+
+	async function handleDeleteLampiran(item: NomorSurat) {
+		const ok = await confirmDialog.show(
+			'Hapus Lampiran',
+			`Hapus lampiran "${item.lampiran_nama_asli ?? ''}"?`
+		);
+		if (!ok) return;
+		errorMessage = null;
+		try {
+			await nomorSuratService.deleteLampiran(jenisParam, item.id);
+			successMessage = 'Lampiran berhasil dihapus.';
+			reloadKey += 1;
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal menghapus lampiran.';
+		}
+	}
+
+	async function handleExport() {
+		if (exporting) return;
+		const tahun = Number(filterTahun) || new Date().getFullYear();
+		exporting = true;
+		errorMessage = null;
+		try {
+			await nomorSuratService.exportExcel(jenisParam, tahun, includeBatal);
+			successMessage = 'Export Excel berhasil diunduh.';
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal export Excel.';
+		} finally {
+			exporting = false;
+		}
+	}
+
+	function applyFilter(event: Event) {
+		event.preventDefault();
+		reloadKey += 1;
+	}
+</script>
+
+<svelte:head>
+	<title>{config?.title ?? 'Penomoran Surat'} — SI-PESONA</title>
+</svelte:head>
+
+<div class="mx-auto max-w-7xl p-4 md:p-6">
+	<div class="mb-6 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+		<div>
+			<h1 class="text-2xl font-bold text-gray-800">
+				Penomoran Surat — {config?.title ?? jenisParam}
+			</h1>
+			<p class="mt-1 text-sm text-gray-500">{config?.subtitle ?? 'Pilih buku Penomoran Surat.'}</p>
+		</div>
+		{#if isOperator && config}
+			<div class="flex flex-wrap gap-2">
+				<label class="flex items-center gap-2 text-xs text-gray-600">
+					<input type="checkbox" bind:checked={includeBatal} />
+					Sertakan batal
+				</label>
+				<button
+					type="button"
+					onclick={handleExport}
+					disabled={exporting}
+					class="rounded-lg bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+				>
+					{exporting ? 'Mengekspor...' : 'Export Excel'}
+				</button>
+				<button
+					type="button"
+					onclick={openCreate}
+					class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+				>
+					+ Tambah
+				</button>
+			</div>
+		{/if}
+	</div>
+
+	{#if errorMessage}
+		<div
+			class="mb-4 rounded-lg border-l-4 border-red-500 bg-red-50 p-4 text-sm text-red-700"
+			role="alert"
+		>
+			{errorMessage}
+		</div>
+	{/if}
+	{#if successMessage}
+		<div
+			class="mb-4 rounded-lg border-l-4 border-emerald-500 bg-emerald-50 p-4 text-sm text-emerald-700"
+		>
+			{successMessage}
+		</div>
+	{/if}
+
+	{#if isKnownBook && config}
+		<form
+			onsubmit={applyFilter}
+			class="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm md:grid-cols-6"
+		>
+			<div>
+				<label for="filter_tahun" class="mb-1 block text-xs font-medium text-gray-500">Tahun</label>
+				<input
+					id="filter_tahun"
+					type="number"
+					min="1900"
+					max="2200"
+					bind:value={filterTahun}
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				/>
+			</div>
+			<div>
+				<label for="filter_bulan" class="mb-1 block text-xs font-medium text-gray-500">Bulan</label>
+				<select
+					id="filter_bulan"
+					bind:value={filterBulan}
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				>
+					<option value="">Semua</option>
+					{#each ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] as nama, i}
+						<option value={String(i + 1)}>{nama}</option>
+					{/each}
+				</select>
+			</div>
+			<div>
+				<label for="filter_status" class="mb-1 block text-xs font-medium text-gray-500"
+					>Status</label
+				>
+				<select
+					id="filter_status"
+					bind:value={filterStatus}
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				>
+					<option value="">Semua</option>
+					<option value="draft">Draft</option>
+					<option value="terbit">Terbit</option>
+					<option value="batal">Batal</option>
+				</select>
+			</div>
+			<div class="md:col-span-2">
+				<label for="filter_q" class="mb-1 block text-xs font-medium text-gray-500">Pencarian</label>
+				<input
+					id="filter_q"
+					type="search"
+					bind:value={filterQ}
+					placeholder="Nomor, perihal, bidang, pengaju, keterangan..."
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				/>
+			</div>
+			<div class="flex items-end">
+				<button
+					type="submit"
+					class="w-full rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-white hover:bg-gray-900"
+				>
+					Terapkan Filter
+				</button>
+			</div>
+		</form>
+
+		<div class="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
+			<div class="overflow-x-auto">
+				<table class="w-full text-sm">
+					<thead class="bg-gray-50">
+						<tr>
+							<th class="px-4 py-3 text-left font-medium whitespace-nowrap text-gray-500"
+								>{config.nombreHeader}</th
+							>
+							{#if config.showKodeKlasifikasi}
+								<th class="px-4 py-3 text-left font-medium text-gray-500">KODE KLASIFIKASI</th>
+							{/if}
+							<th class="px-4 py-3 text-left font-medium text-gray-500">PERIHAL</th>
+							<th class="px-4 py-3 text-left font-medium text-gray-500">{config.bidangHeader}</th>
+							<th class="px-4 py-3 text-left font-medium text-gray-500">KETERANGAN</th>
+							<th class="px-4 py-3 text-left font-medium text-gray-500">STATUS</th>
+							<th class="px-4 py-3 text-right font-medium text-gray-500">AKSI</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-gray-100">
+						{#if loading}
+							<tr
+								><td colspan="8" class="px-4 py-10 text-center text-gray-500">Memuat data...</td
+								></tr
+							>
+						{:else if items.length === 0}
+							<tr
+								><td colspan="8" class="px-4 py-10 text-center text-gray-400">Belum ada data.</td
+								></tr
+							>
+						{:else}
+							{#each items as item (item.id)}
+								<tr
+									class={item.status === 'batal' ? 'bg-gray-50 text-gray-500' : 'hover:bg-gray-50'}
+								>
+									<td class="px-4 py-3 font-medium whitespace-nowrap text-gray-800"
+										>{firstNomor(item)}</td
+									>
+									{#if config.showKodeKlasifikasi}
+										<td class="px-4 py-3 font-mono text-xs text-gray-700"
+											>{kodeKlasifikasiFor(item)}</td
+										>
+									{/if}
+									<td class="px-4 py-3 text-gray-800">
+										<div class="font-medium">{item.perihal || '-'}</div>
+										<div class="text-xs text-gray-400">{formatDate(item.tanggal_surat)}</div>
+									</td>
+									<td class="px-4 py-3 text-gray-700">{item.bidang_nama || '-'}</td>
+									<td class="px-4 py-3 whitespace-pre-line text-gray-600">
+										{#if item.status === 'batal'}<span class="mr-1 font-semibold text-red-600"
+												>[BATAL]</span
+											>{/if}{item.keterangan || '-'}
+									</td>
+									<td class="px-4 py-3">
+										<span class="rounded-full px-2 py-1 text-xs {statusBadge(item.status)}"
+											>{item.status}</span
+										>
+									</td>
+									<td class="px-4 py-3">
+										<div class="flex flex-wrap justify-end gap-1.5">
+											{#if isOperator}
+												{#if item.status === 'draft'}
+													<button
+														type="button"
+														onclick={() => openEdit(item)}
+														class="rounded-md bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
+														>Edit</button
+													>
+													<button
+														type="button"
+														onclick={() => handlePublish(item)}
+														class="rounded-md bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+														>Terbitkan</button
+													>
+													<button
+														type="button"
+														onclick={() => handleDelete(item)}
+														disabled={deletingId === item.id}
+														class="rounded-md bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+														>{deletingId === item.id ? 'Menghapus...' : 'Hapus Draft'}</button
+													>
+												{:else if item.status === 'terbit'}
+													<button
+														type="button"
+														onclick={() => openEdit(item)}
+														class="rounded-md bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
+														>Edit</button
+													>
+													<button
+														type="button"
+														onclick={() => openCancel(item)}
+														class="rounded-md bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+														>Batalkan</button
+													>
+												{/if}
+												<button
+													type="button"
+													onclick={() => triggerUpload(item)}
+													disabled={uploadingId === item.id}
+													class="rounded-md bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-100 disabled:opacity-50"
+													>{uploadingId === item.id
+														? 'Mengunggah...'
+														: item.lampiran_ada
+															? 'Ganti Lampiran'
+															: 'Unggah Lampiran'}</button
+												>
+												{#if item.lampiran_ada}
+													<button
+														type="button"
+														onclick={() => handleDownload(item)}
+														class="rounded-md bg-gray-100 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200"
+														>Unduh Lampiran</button
+													>
+													<button
+														type="button"
+														onclick={() => handleDeleteLampiran(item)}
+														class="rounded-md bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+														>Hapus Lampiran</button
+													>
+												{/if}
+											{:else if item.lampiran_ada}
+												<button
+													type="button"
+													onclick={() => handleDownload(item)}
+													class="rounded-md bg-gray-100 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200"
+													>Unduh Lampiran</button
+												>
+											{/if}
+										</div>
+									</td>
+								</tr>
+							{/each}
+						{/if}
+					</tbody>
+				</table>
+			</div>
+		</div>
+		<input
+			bind:this={fileInput}
+			type="file"
+			accept={FILE_ACCEPT}
+			onchange={handleFileChange}
+			class="hidden"
+		/>
+		<p class="mt-2 text-xs text-gray-500">
+			Lampiran: PDF, DOCX, XLSX, PPTX, JPG, atau PNG maksimal 10 MB.
+		</p>
+
+		{#if pagination && pagination.total_pages > 1}
+			<div class="mt-4 flex items-center justify-between text-sm text-gray-600">
+				<span
+					>Halaman {pagination.page} dari {pagination.total_pages} ({pagination.total} data)</span
+				>
+				<div class="flex gap-2">
+					<button
+						type="button"
+						disabled={pagination.page <= 1}
+						onclick={() => loadPage(pagination!.page - 1)}
+						class="rounded-lg border border-gray-200 px-3 py-1.5 disabled:opacity-40"
+						>Sebelumnya</button
+					>
+					<button
+						type="button"
+						disabled={pagination.page >= pagination.total_pages}
+						onclick={() => loadPage(pagination!.page + 1)}
+						class="rounded-lg border border-gray-200 px-3 py-1.5 disabled:opacity-40"
+						>Berikutnya</button
+					>
+				</div>
+			</div>
+		{/if}
+	{/if}
+</div>
+
+<Modal
+	isOpen={isModalOpen}
+	title={modalMode === 'tambah' ? `Tambah ${config?.title ?? ''}` : `Edit ${config?.title ?? ''}`}
+	onClose={closeModal}
+	maxWidth="max-w-2xl"
+>
+	<form onsubmit={handleSubmit} class="space-y-4">
+		{#if formError}<div
+				class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+				role="alert"
+			>
+				{formError}
+			</div>{/if}
+		{#if modalMode === 'tambah' && !isManual && nextInfo}
+			<div class="rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">
+				Pratinjau nomor berikutnya: <span class="font-mono font-semibold"
+					>{nextInfo.nomor_lengkap}</span
+				>
+			</div>
+		{/if}
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div>
+				<label for="ns_tanggal_surat" class="mb-1 block text-sm font-medium text-gray-700"
+					>Tanggal Surat <span class="text-red-500">*</span></label
+				>
+				<input
+					id="ns_tanggal_surat"
+					type="date"
+					bind:value={form.tanggal_surat}
+					required
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				/>
+			</div>
+			<div>
+				<label for="ns_tahun" class="mb-1 block text-sm font-medium text-gray-700"
+					>Tahun <span class="text-red-500">*</span></label
+				>
+				<input
+					id="ns_tahun"
+					type="number"
+					min="1900"
+					max="2200"
+					bind:value={form.tahun}
+					required
+					disabled={editing?.status === 'terbit'}
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:bg-gray-100"
+				/>
+			</div>
+			{#if isManual}
+				<div>
+					<label for="ns_nomor_urut" class="mb-1 block text-sm font-medium text-gray-700"
+						>Nomor Urut {#if form.status === 'terbit'}<span class="text-red-500">*</span
+							>{/if}</label
+					>
+					<input
+						id="ns_nomor_urut"
+						type="number"
+						min="1"
+						bind:value={form.nomor_urut}
+						disabled={editing?.status === 'terbit'}
+						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:bg-gray-100"
+					/>
+				</div>
+			{/if}
+			<div>
+				<label for="ns_kode_klasifikasi" class="mb-1 block text-sm font-medium text-gray-700"
+					>Kode Klasifikasi</label
+				>
+				<input
+					id="ns_kode_klasifikasi"
+					type="text"
+					bind:value={form.kode_klasifikasi}
+					maxlength="100"
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				/>
+			</div>
+			<div>
+				<label for="ns_nomor_sisipan" class="mb-1 block text-sm font-medium text-gray-700"
+					>Nomor Sisipan</label
+				>
+				<input
+					id="ns_nomor_sisipan"
+					type="text"
+					bind:value={form.nomor_sisipan}
+					maxlength="50"
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				/>
+			</div>
+			<div class="sm:col-span-2">
+				<label for="ns_perihal" class="mb-1 block text-sm font-medium text-gray-700"
+					>Perihal <span class="text-red-500">*</span></label
+				>
+				<textarea
+					id="ns_perihal"
+					bind:value={form.perihal}
+					rows="3"
+					required
+					maxlength="5000"
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				></textarea>
+			</div>
+			<div>
+				<label for="ns_bidang_nama" class="mb-1 block text-sm font-medium text-gray-700"
+					>Bidang</label
+				>
+				<input
+					id="ns_bidang_nama"
+					type="text"
+					bind:value={form.bidang_nama}
+					maxlength="255"
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				/>
+			</div>
+			<div>
+				<label for="ns_pengaju_nama" class="mb-1 block text-sm font-medium text-gray-700"
+					>Pengaju / Penanggung Jawab</label
+				>
+				<input
+					id="ns_pengaju_nama"
+					type="text"
+					bind:value={form.pengaju_nama}
+					maxlength="200"
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				/>
+			</div>
+			<div class="sm:col-span-2">
+				<label for="ns_keterangan" class="mb-1 block text-sm font-medium text-gray-700"
+					>Keterangan</label
+				>
+				<textarea
+					id="ns_keterangan"
+					bind:value={form.keterangan}
+					rows="3"
+					maxlength="5000"
+					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				></textarea>
+			</div>
+			{#if modalMode === 'tambah'}
+				<div>
+					<label for="ns_status" class="mb-1 block text-sm font-medium text-gray-700"
+						>Status Awal</label
+					>
+					<select
+						id="ns_status"
+						bind:value={form.status}
+						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+					>
+						<option value="draft">Draft</option>
+						<option value="terbit">Terbit</option>
+					</select>
+				</div>
+			{/if}
+		</div>
+		{#if editing?.status === 'terbit'}<p class="text-xs text-amber-700">
+				Nomor urut dan tahun terkunci karena nomor sudah terbit.
+			</p>{/if}
+		<div class="flex justify-end gap-3 border-t border-gray-100 pt-4">
+			<button
+				type="button"
+				onclick={closeModal}
+				disabled={isSubmitting}
+				class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+				>Batal</button
+			>
+			<button
+				type="submit"
+				disabled={isSubmitting}
+				class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+				>{isSubmitting ? 'Menyimpan...' : 'Simpan'}</button
+			>
+		</div>
+	</form>
+</Modal>
+
+<Modal
+	isOpen={cancelTarget !== null}
+	title="Batalkan Nomor Surat"
+	onClose={() => (cancelTarget = null)}
+	maxWidth="max-w-lg"
+>
+	<form onsubmit={submitCancel} class="space-y-4">
+		{#if cancelError}<div
+				class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+				role="alert"
+			>
+				{cancelError}
+			</div>{/if}
+		<p class="text-sm text-gray-600">
+			Nomor yang dibatalkan tetap tersimpan dan tidak dipakai ulang.
+		</p>
+		<div>
+			<label for="ns_alasan_batal" class="mb-1 block text-sm font-medium text-gray-700"
+				>Alasan Batal <span class="text-red-500">*</span></label
+			>
+			<textarea
+				id="ns_alasan_batal"
+				bind:value={cancelReason}
+				rows="3"
+				required
+				maxlength="2000"
+				class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+			></textarea>
+		</div>
+		<div class="flex justify-end gap-3">
+			<button
+				type="button"
+				onclick={() => (cancelTarget = null)}
+				disabled={cancelSubmitting}
+				class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+				>Batal</button
+			>
+			<button
+				type="submit"
+				disabled={cancelSubmitting}
+				class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+				>{cancelSubmitting ? 'Memproses...' : 'Batalkan Nomor'}</button
+			>
+		</div>
+	</form>
+</Modal>
