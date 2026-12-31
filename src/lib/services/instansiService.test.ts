@@ -37,6 +37,17 @@ const instansi: Instansi = {
 	spt_penandatangan_nama: 'Pejabat Contoh',
 	spt_penandatangan_pangkat: 'Pembina',
 	spt_penandatangan_nip: '197001011990031001',
+	judul_sppd: 'SPD',
+	tampilkan_pangkat_pa_sppd: false,
+	teks_perhatian_sppd: '',
+	pa_label: 'Pengguna Anggaran',
+	ppk_label: 'PPK-SKPD',
+	bendahara_pegawai_id: null,
+	bendahara_nama: '',
+	bendahara_nip: '',
+	pptk_pegawai_id: null,
+	pptk_nama: '',
+	pptk_nip: '',
 	has_logo: true,
 	is_default_logo: false,
 	logo_updated_at: '2026-12-30T10:00:00Z',
@@ -76,7 +87,18 @@ describe('Instansi Service', () => {
 			spt_penandatangan_label: 'KEPALA DINAS',
 			spt_penandatangan_nama: 'Pejabat Contoh',
 			spt_penandatangan_pangkat: 'Pembina',
-			spt_penandatangan_nip: '197001011990031001'
+			spt_penandatangan_nip: '197001011990031001',
+			judul_sppd: 'SPD',
+			tampilkan_pangkat_pa_sppd: false,
+			teks_perhatian_sppd: '',
+			pa_label: 'Pengguna Anggaran',
+			ppk_label: 'PPK-SKPD',
+			bendahara_pegawai_id: null,
+			bendahara_nama: '',
+			bendahara_nip: '',
+			pptk_pegawai_id: null,
+			pptk_nama: '',
+			pptk_nip: ''
 		};
 		vi.mocked(apiClient.put).mockResolvedValueOnce(instansi);
 		await instansiService.update(payload);

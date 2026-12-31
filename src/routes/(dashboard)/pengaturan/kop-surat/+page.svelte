@@ -28,7 +28,18 @@
 		spt_penandatangan_label: data.instansi?.spt_penandatangan_label ?? '',
 		spt_penandatangan_nama: data.instansi?.spt_penandatangan_nama ?? '',
 		spt_penandatangan_pangkat: data.instansi?.spt_penandatangan_pangkat ?? '',
-		spt_penandatangan_nip: data.instansi?.spt_penandatangan_nip ?? ''
+		spt_penandatangan_nip: data.instansi?.spt_penandatangan_nip ?? '',
+		judul_sppd: data.instansi?.judul_sppd ?? 'SPD',
+		tampilkan_pangkat_pa_sppd: data.instansi?.tampilkan_pangkat_pa_sppd ?? false,
+		teks_perhatian_sppd: data.instansi?.teks_perhatian_sppd ?? '',
+		pa_label: data.instansi?.pa_label ?? 'Pengguna Anggaran',
+		ppk_label: data.instansi?.ppk_label ?? 'PPK-SKPD',
+		bendahara_pegawai_id: data.instansi?.bendahara_pegawai_id ?? null,
+		bendahara_nama: data.instansi?.bendahara_nama ?? '',
+		bendahara_nip: data.instansi?.bendahara_nip ?? '',
+		pptk_pegawai_id: data.instansi?.pptk_pegawai_id ?? null,
+		pptk_nama: data.instansi?.pptk_nama ?? '',
+		pptk_nip: data.instansi?.pptk_nip ?? ''
 	});
 
 	let sptNomorAwal = $state(data.instansi?.spt_nomor_awal?.toString() ?? '');
@@ -370,6 +381,128 @@
 							/>
 						</div>
 					</div>
+				</div>
+			</div>
+
+			<div class="border-t border-gray-100 pt-4">
+				<h2 class="mb-1 text-sm font-semibold tracking-wider text-gray-500 uppercase">
+					Pengaturan SPPD &amp; Penandatangan
+				</h2>
+				<p class="mb-3 text-xs text-gray-500">
+					Dipakai sebagai nilai default dokumen SPPD dan buku penomoran surat.
+				</p>
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<div>
+						<label for="judul_sppd" class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Judul SPPD</label
+						>
+						<input
+							id="judul_sppd"
+							type="text"
+							bind:value={form.judul_sppd}
+							maxlength="100"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<div>
+						<label for="pa_label" class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Label PA</label
+						>
+						<input
+							id="pa_label"
+							type="text"
+							bind:value={form.pa_label}
+							maxlength="200"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<div>
+						<label for="ppk_label" class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Label PPK</label
+						>
+						<input
+							id="ppk_label"
+							type="text"
+							bind:value={form.ppk_label}
+							maxlength="200"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<label class="flex items-center gap-2 pt-6 text-sm text-gray-700">
+						<input
+							id="tampilkan_pangkat_pa_sppd"
+							type="checkbox"
+							bind:checked={form.tampilkan_pangkat_pa_sppd}
+						/>
+						Tampilkan pangkat PA pada SPPD
+					</label>
+					<div class="sm:col-span-2">
+						<label for="teks_perhatian_sppd" class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Teks Perhatian SPPD</label
+						>
+						<textarea
+							id="teks_perhatian_sppd"
+							bind:value={form.teks_perhatian_sppd}
+							rows="2"
+							maxlength="5000"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						></textarea>
+					</div>
+					{#each [{ prefix: 'bendahara', label: 'Bendahara' }, { prefix: 'pptk', label: 'PPTK' }] as item}
+						<div class="sm:col-span-2">
+							<p class="mb-2 text-xs font-semibold tracking-wider text-gray-400 uppercase">
+								{item.label}
+							</p>
+							<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+								<div>
+									<label
+										for={`${item.prefix}_nama`}
+										class="mb-1 block text-xs font-medium text-gray-600">Nama</label
+									>
+									<input
+										id={`${item.prefix}_nama`}
+										type="text"
+										bind:value={form[`${item.prefix}_nama` as 'bendahara_nama' | 'pptk_nama']}
+										maxlength="200"
+										class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+									/>
+								</div>
+								<div>
+									<label
+										for={`${item.prefix}_nip`}
+										class="mb-1 block text-xs font-medium text-gray-600">NIP</label
+									>
+									<input
+										id={`${item.prefix}_nip`}
+										type="text"
+										bind:value={form[`${item.prefix}_nip` as 'bendahara_nip' | 'pptk_nip']}
+										maxlength="100"
+										class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+									/>
+								</div>
+								<div>
+									<label
+										for={`${item.prefix}_pegawai_id`}
+										class="mb-1 block text-xs font-medium text-gray-600"
+										>ID Pegawai (opsional)</label
+									>
+									<input
+										id={`${item.prefix}_pegawai_id`}
+										type="number"
+										min="1"
+										value={form[
+											`${item.prefix}_pegawai_id` as 'bendahara_pegawai_id' | 'pptk_pegawai_id'
+										] ?? ''}
+										oninput={(event) =>
+											(form[
+												`${item.prefix}_pegawai_id` as 'bendahara_pegawai_id' | 'pptk_pegawai_id'
+											] = event.currentTarget.value ? Number(event.currentTarget.value) : null)}
+										class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+									/>
+								</div>
+							</div>
+						</div>
+					{/each}
 				</div>
 			</div>
 

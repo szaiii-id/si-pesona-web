@@ -14,7 +14,12 @@
 		'/master-golongan': 'Golongan',
 		'/master-status-pegawai': 'Status Pegawai',
 		'/pegawai': 'Pegawai',
-		'/pengaturan/kop-surat': 'Kop Surat'
+		'/pengaturan/kop-surat': 'Kop Surat',
+		'/penomoran-surat': 'Penomoran Surat',
+		'/penomoran-surat/nota_dinas': 'Penomoran Surat — Nota Dinas',
+		'/penomoran-surat/surat_keluar': 'Penomoran Surat — Surat Keluar',
+		'/penomoran-surat/sk': 'Penomoran Surat — SK',
+		'/penomoran-surat/order': 'Penomoran Surat — Order'
 	};
 
 	const currentPath = $derived($page.url.pathname);
