@@ -26,27 +26,43 @@ export function formatRentangTanggalIndo(mulai: string, selesai: string): string
 }
 
 export interface UntukPreviewInput {
-	untuk: string;
+	untuk?: string;
+	untuk_items?: string[];
 	tempat_tujuan: string;
 	tanggal_mulai: string;
 	tanggal_selesai: string;
 }
 
-/** Susun pratinjau paragraf "Untuk" tanpa menggandakan tempat/tanggal. */
-export function susunParagrafUntuk(input: UntukPreviewInput): string {
-	const base = input.untuk.trim().replace(/[.\s]+$/, '');
-	const baseText = base || 'Melaksanakan tugas';
-	const lower = baseText.toLowerCase();
+function bersihkanPoinUntuk(value: string): string {
+	return value.trim().replace(/[.\s]+$/, '');
+}
+
+/** Susun daftar poin "Untuk" dengan fallback ke field legacy satu uraian. */
+export function susunDaftarUntuk(input: UntukPreviewInput): string[] {
+	const items = (input.untuk_items ?? [])
+		.map((item) => bersihkanPoinUntuk(item))
+		.filter((item) => item !== '');
+	if (items.length === 0) {
+		items.push(bersihkanPoinUntuk(input.untuk ?? '') || 'Melaksanakan tugas');
+	}
+	const lowerAll = items.join(' ').toLowerCase();
 	let suffix = '';
 	const range = formatRentangTanggalIndo(input.tanggal_mulai, input.tanggal_selesai);
-	if (range && !lower.includes(range.toLowerCase())) {
+	if (range && !lowerAll.includes(range.toLowerCase())) {
 		suffix += ` pada Tanggal ${range}`;
 	}
 	const tempat = input.tempat_tujuan.trim().replace(/[.\s]+$/, '');
-	if (tempat && !lower.includes(tempat.toLowerCase())) {
+	if (tempat && !lowerAll.includes(tempat.toLowerCase())) {
 		suffix += ` di ${tempat}`;
 	}
-	return `${baseText}${suffix}.`;
+	items[items.length - 1] += suffix;
+	return items.map((item) => (item.endsWith('.') ? item : `${item}.`));
+}
+
+/** Susun pratinjau paragraf "Untuk" (satu uraian) tanpa menggandakan tempat/tanggal. */
+export function susunParagrafUntuk(input: UntukPreviewInput): string {
+	const items = susunDaftarUntuk(input);
+	return items.length === 1 ? items[0] : items.join(' ');
 }
 
 export interface InstansiNomorSPT {

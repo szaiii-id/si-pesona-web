@@ -98,6 +98,7 @@ const existing: SuratTugas = {
 	perihal: 'Rapat Lama',
 	dasar: ['Dasar Lama'],
 	untuk: 'Mengikuti rapat lama',
+	untuk_items: ['Mengikuti rapat lama'],
 	tujuan_daerah: 'Surabaya',
 	tempat_tujuan: 'Aula Dinas',
 	tanggal_mulai: '2026-10-08',
@@ -228,6 +229,14 @@ describe('SuratTugasForm', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /AHMADIN.*Pilih/i }));
 		expect(screen.getByTestId('pengaju-terpilih')).toHaveTextContent('AHMADIN SE');
 
+		// Tambah poin Untuk kedua dan pastikan pratinjau menjadi daftar bernomor.
+		await fireEvent.click(screen.getByRole('button', { name: /\+ Tambah Poin/i }));
+		await fireEvent.input(screen.getByLabelText(/Poin Untuk 2/i), {
+			target: { value: 'Konsultasi pelaksanaan' }
+		});
+		expect(screen.getByTestId('spt-untuk-preview').tagName).toBe('OL');
+		expect(screen.getByTestId('spt-untuk-preview').querySelectorAll('li')).toHaveLength(2);
+
 		await fireEvent.click(screen.getByRole('button', { name: 'Simpan SPT' }));
 		await waitFor(() => expect(suratTugasService.create).toHaveBeenCalledTimes(1));
 		const payload = vi.mocked(suratTugasService.create).mock.calls[0][0];
@@ -236,7 +245,8 @@ describe('SuratTugasForm', () => {
 			tahun_surat: new Date().getFullYear(),
 			kode_klasifikasi_spt: '000.1.2.3',
 			perihal: 'Koordinasi Sertifikasi',
-			untuk: 'Dalam Rangka Koordinasi',
+			untuk: 'Dalam Rangka Koordinasi; Konsultasi pelaksanaan',
+			untuk_items: ['Dalam Rangka Koordinasi', 'Konsultasi pelaksanaan'],
 			tujuan_daerah: 'Surabaya',
 			tempat_tujuan: 'Dinas Pariwisata Jawa Timur',
 			tanggal_mulai: '2026-10-08',

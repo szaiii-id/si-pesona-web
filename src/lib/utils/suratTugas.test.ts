@@ -3,6 +3,7 @@ import {
 	formatNIPIndo,
 	formatNomorSuratTugas,
 	formatRentangTanggalIndo,
+	susunDaftarUntuk,
 	susunParagrafUntuk
 } from './suratTugas';
 
@@ -38,6 +39,33 @@ describe('utils surat tugas', () => {
 		expect(sudahLengkap).toBe('Rapat pada Tanggal 8 s.d. 10 Oktober 2026 di Aula Dinas.');
 		expect(sudahLengkap.match(/8 s\.d\. 10 Oktober 2026/g)).toHaveLength(1);
 		expect(sudahLengkap.match(/Aula Dinas/g)).toHaveLength(1);
+	});
+
+	it('menyusun beberapa poin Untuk dan menambahkan tempat/tanggal ke poin terakhir', () => {
+		const daftar = susunDaftarUntuk({
+			untuk_items: ['Koordinasi program', 'Konsultasi pelaksanaan'],
+			untuk: 'Diabaikan karena untuk_items diisi',
+			tempat_tujuan: 'Aula Dinas',
+			tanggal_mulai: '2026-10-08',
+			tanggal_selesai: '2026-10-10'
+		});
+		expect(daftar).toEqual([
+			'Koordinasi program.',
+			'Konsultasi pelaksanaan pada Tanggal 8 s.d. 10 Oktober 2026 di Aula Dinas.'
+		]);
+		expect(daftar.join(' ').match(/8 s\.d\. 10 Oktober 2026/g)).toHaveLength(1);
+	});
+
+	it('fallback ke uraian lama bila untuk_items kosong', () => {
+		expect(
+			susunDaftarUntuk({
+				untuk: 'Uraian lama',
+				untuk_items: [],
+				tempat_tujuan: '',
+				tanggal_mulai: '',
+				tanggal_selesai: ''
+			})
+		).toEqual(['Uraian lama.']);
 	});
 
 	it('memformat nomor SPT dari pengaturan instansi', () => {

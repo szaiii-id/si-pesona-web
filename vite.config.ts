@@ -61,7 +61,8 @@ export default defineConfig({
 					include: [
 						'src/lib/api/**/*.test.ts',
 						'src/lib/services/**/*.test.ts',
-						'src/lib/stores/**/*.test.ts'
+						'src/lib/stores/**/*.test.ts',
+						'src/lib/utils/**/*.test.ts'
 					]
 				}
 			},

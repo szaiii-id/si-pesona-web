@@ -5,11 +5,7 @@
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
 	import { suratTugasService } from '$lib/services/suratTugasService';
 	import { triggerDownload } from '$lib/api/client';
-	import {
-		formatNIPIndo,
-		formatRentangTanggalIndo,
-		susunParagrafUntuk
-	} from '$lib/utils/suratTugas';
+	import { formatNIPIndo, formatRentangTanggalIndo, susunDaftarUntuk } from '$lib/utils/suratTugas';
 	import { formatTanggalPendek } from '$lib/utils/tanggal';
 
 	let { data }: { data: PageData } = $props();
@@ -21,9 +17,10 @@
 	let isDeleting = $state(false);
 
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
-	const paragrafUntuk = $derived(
-		susunParagrafUntuk({
+	const daftarUntuk = $derived(
+		susunDaftarUntuk({
 			untuk: spt.untuk,
+			untuk_items: spt.untuk_items,
 			tempat_tujuan: spt.tempat_tujuan,
 			tanggal_mulai: spt.tanggal_mulai,
 			tanggal_selesai: spt.tanggal_selesai
@@ -223,7 +220,15 @@
 
 	<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
 		<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">Uraian Untuk</h2>
-		<p class="text-sm leading-relaxed text-gray-800">{paragrafUntuk}</p>
+		{#if daftarUntuk.length === 1}
+			<p class="text-sm leading-relaxed text-gray-800">{daftarUntuk[0]}</p>
+		{:else}
+			<ol class="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-gray-800">
+				{#each daftarUntuk as item, index (index)}
+					<li>{item}</li>
+				{/each}
+			</ol>
+		{/if}
 	</div>
 
 	<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
