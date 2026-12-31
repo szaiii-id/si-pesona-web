@@ -22,8 +22,16 @@
 		pejabat_atas_nip: data.instansi?.pejabat_atas_nip ?? '',
 		formulir_kepada: data.instansi?.formulir_kepada ?? '',
 		formulir_cq: data.instansi?.formulir_cq ?? '',
-		formulir_kota_tujuan: data.instansi?.formulir_kota_tujuan ?? ''
+		formulir_kota_tujuan: data.instansi?.formulir_kota_tujuan ?? '',
+		kode_klasifikasi_spt: data.instansi?.kode_klasifikasi_spt ?? '',
+		spt_ditetapkan_di: data.instansi?.spt_ditetapkan_di ?? '',
+		spt_penandatangan_label: data.instansi?.spt_penandatangan_label ?? '',
+		spt_penandatangan_nama: data.instansi?.spt_penandatangan_nama ?? '',
+		spt_penandatangan_pangkat: data.instansi?.spt_penandatangan_pangkat ?? '',
+		spt_penandatangan_nip: data.instansi?.spt_penandatangan_nip ?? ''
 	});
+
+	let sptNomorAwal = $state(data.instansi?.spt_nomor_awal?.toString() ?? '');
 
 	let selectedFile = $state<File | null>(null);
 	let localLogoPreview = $state<string | null>(null);
@@ -66,9 +74,17 @@
 		event.preventDefault();
 		if (isSaving) return;
 		clearMessages();
+		const nomorAwal = sptNomorAwal.trim();
+		if (nomorAwal !== '' && (!Number.isInteger(Number(nomorAwal)) || Number(nomorAwal) < 1)) {
+			errorMessage = 'Nomor urut awal SPT harus bilangan bulat minimal 1 atau dikosongkan.';
+			return;
+		}
 		isSaving = true;
 		try {
-			const updated = await instansiService.update(form);
+			const updated = await instansiService.update({
+				...form,
+				spt_nomor_awal: nomorAwal === '' ? null : Number(nomorAwal)
+			});
 			instansi = updated;
 			successMessage = 'Pengaturan kop surat berhasil disimpan.';
 		} catch (error) {
@@ -127,8 +143,8 @@
 	<div class="mb-6">
 		<h1 class="text-2xl font-bold text-gray-800">Pengaturan Instansi &amp; Kop Surat</h1>
 		<p class="mt-1 text-sm text-gray-500">
-			Atur identitas instansi, logo, tujuan formulir, dan pejabat atas untuk dokumen cuti (Word dan
-			PDF).
+			Atur identitas instansi, logo, tujuan formulir, pejabat atas dokumen cuti, serta default
+			penandatangan dan penomoran Surat Perintah Tugas (Word, PDF, dan Excel).
 		</p>
 	</div>
 
@@ -349,6 +365,109 @@
 								class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
 							/>
 						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="border-t border-gray-100 pt-4">
+				<h2 class="mb-1 text-sm font-semibold tracking-wider text-gray-500 uppercase">
+					Default Surat Perintah Tugas (SPT)
+				</h2>
+				<p class="mb-3 text-xs text-gray-500">
+					Nilai default untuk form dan dokumen SPT. Semua field dapat di-override per SPT. Penomoran
+					berlanjut lintas bulan dan hanya reset saat berganti tahun kalender.
+				</p>
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<div>
+						<label for="kode_klasifikasi_spt" class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Kode Klasifikasi SPT</label
+						>
+						<input
+							id="kode_klasifikasi_spt"
+							bind:value={form.kode_klasifikasi_spt}
+							maxlength="100"
+							placeholder="cth: 000.1.2.3"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<div>
+						<label for="spt_nomor_awal" class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Nomor Urut Awal per Tahun</label
+						>
+						<input
+							id="spt_nomor_awal"
+							type="number"
+							min="1"
+							step="1"
+							value={sptNomorAwal}
+							oninput={(event) => (sptNomorAwal = event.currentTarget.value)}
+							placeholder="Kosong = 1"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<div>
+						<label for="spt_ditetapkan_di" class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Ditetapkan Di</label
+						>
+						<input
+							id="spt_ditetapkan_di"
+							bind:value={form.spt_ditetapkan_di}
+							maxlength="200"
+							placeholder="cth: Banjarbaru"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<div>
+						<label
+							for="spt_penandatangan_label"
+							class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Label Jabatan Penandatangan</label
+						>
+						<input
+							id="spt_penandatangan_label"
+							bind:value={form.spt_penandatangan_label}
+							maxlength="200"
+							placeholder="cth: PENGGUNA ANGGARAN"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<div>
+						<label
+							for="spt_penandatangan_nama"
+							class="mb-1.5 block text-sm font-medium text-gray-700">Nama Penandatangan</label
+						>
+						<input
+							id="spt_penandatangan_nama"
+							bind:value={form.spt_penandatangan_nama}
+							maxlength="200"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<div>
+						<label
+							for="spt_penandatangan_nip"
+							class="mb-1.5 block text-sm font-medium text-gray-700">NIP Penandatangan</label
+						>
+						<input
+							id="spt_penandatangan_nip"
+							bind:value={form.spt_penandatangan_nip}
+							maxlength="100"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
+					</div>
+					<div class="sm:col-span-2">
+						<label
+							for="spt_penandatangan_pangkat"
+							class="mb-1.5 block text-sm font-medium text-gray-700"
+							>Pangkat / Golongan Penandatangan</label
+						>
+						<input
+							id="spt_penandatangan_pangkat"
+							bind:value={form.spt_penandatangan_pangkat}
+							maxlength="200"
+							placeholder="cth: Pembina Utama Madya/IV.d"
+							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+						/>
 					</div>
 				</div>
 			</div>

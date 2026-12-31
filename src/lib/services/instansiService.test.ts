@@ -30,6 +30,13 @@ const instansi: Instansi = {
 	formulir_kepada: 'Yth. GUBERNUR KALIMANTAN SELATAN',
 	formulir_cq: 'Cq. Kepala BKD Prov. Kalsel',
 	formulir_kota_tujuan: 'Banjarbaru',
+	kode_klasifikasi_spt: '000.1.2.3',
+	spt_nomor_awal: 1000,
+	spt_ditetapkan_di: 'Banjarbaru',
+	spt_penandatangan_label: 'KEPALA DINAS',
+	spt_penandatangan_nama: 'Pejabat Contoh',
+	spt_penandatangan_pangkat: 'Pembina',
+	spt_penandatangan_nip: '197001011990031001',
 	has_logo: true,
 	is_default_logo: false,
 	logo_updated_at: '2026-12-30T10:00:00Z',
@@ -62,7 +69,14 @@ describe('Instansi Service', () => {
 			pejabat_atas_nip: '196812251998031004',
 			formulir_kepada: 'Yth. GUBERNUR KALIMANTAN SELATAN',
 			formulir_cq: 'Cq. Kepala BKD Prov. Kalsel',
-			formulir_kota_tujuan: 'Banjarbaru'
+			formulir_kota_tujuan: 'Banjarbaru',
+			kode_klasifikasi_spt: '000.1.2.3',
+			spt_nomor_awal: 1000,
+			spt_ditetapkan_di: 'Banjarbaru',
+			spt_penandatangan_label: 'KEPALA DINAS',
+			spt_penandatangan_nama: 'Pejabat Contoh',
+			spt_penandatangan_pangkat: 'Pembina',
+			spt_penandatangan_nip: '197001011990031001'
 		};
 		vi.mocked(apiClient.put).mockResolvedValueOnce(instansi);
 		await instansiService.update(payload);
