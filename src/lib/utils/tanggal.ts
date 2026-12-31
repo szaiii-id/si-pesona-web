@@ -76,6 +76,13 @@ export function addMonthsClamped(value: string, months: number): string {
 	return formatLocalDate(new Date(targetYear, targetMonthIndex, day));
 }
 
+/** Geser tanggal YYYY-MM-DD sebanyak offset hari memakai kalender lokal. */
+export function addDaysLocal(value: string, days: number): string {
+	const date = parseLocalDate(value);
+	if (!date) return value;
+	return formatLocalDate(new Date(date.getFullYear(), date.getMonth(), date.getDate() + days));
+}
+
 export function formatTanggalPendek(value: string): string {
 	const date = parseLocalDate(value);
 	if (!date) return value;

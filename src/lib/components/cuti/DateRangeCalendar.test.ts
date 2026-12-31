@@ -5,6 +5,7 @@ import DateRangeCalendar from './DateRangeCalendar.svelte';
 import { hariLiburService } from '$lib/services/hariLiburService';
 import type { HariLibur } from '$lib/types/hari_libur';
 import {
+	addDaysLocal,
 	addMonthsClamped,
 	formatLocalDate,
 	formatTanggalPendek,
@@ -344,7 +345,7 @@ describe('DateRangeCalendar', () => {
 		});
 		expect(screen.getByRole('button', { name: '+1 Bulan' })).toBeInTheDocument();
 		await fireEvent.click(screen.getByRole('button', { name: '+1 Bulan' }));
-		expect(screen.getByTestId('range-summary')).toHaveTextContent('31 Jan 2026 – 28 Feb 2026');
+		expect(screen.getByTestId('range-summary')).toHaveTextContent('31 Jan 2026 – 27 Feb 2026');
 
 		await rerender({
 			start: '2024-02-29',
@@ -354,8 +355,38 @@ describe('DateRangeCalendar', () => {
 		});
 		expect(screen.getByRole('button', { name: '+1 Tahun' })).toBeInTheDocument();
 		await fireEvent.click(screen.getByRole('button', { name: '+1 Tahun' }));
-		expect(screen.getByTestId('range-summary')).toHaveTextContent('29 Feb 2024 – 28 Feb 2025');
+		expect(screen.getByTestId('range-summary')).toHaveTextContent('29 Feb 2024 – 27 Feb 2025');
 		expect(addMonthsClamped('2026-01-31', 1)).toBe('2026-02-28');
+		expect(addDaysLocal('2026-02-28', -1)).toBe('2026-02-27');
+	});
+
+	it('shortcut +6 Bulan dari 24 Des 2026 berakhir 23 Jun 2027 (bukan 24 Jun)', async () => {
+		const { rerender } = await renderCalendar({
+			start: '2026-12-24',
+			end: '2026-12-24',
+			mode: 'edit',
+			satuanDurasi: 'bulan'
+		});
+		await fireEvent.click(screen.getByRole('button', { name: '+6 Bulan' }));
+		expect(screen.getByTestId('range-summary')).toHaveTextContent('24 Des 2026 – 23 Jun 2027');
+
+		await rerender({
+			start: '2026-12-24',
+			end: '2026-12-24',
+			mode: 'edit',
+			satuanDurasi: 'bulan'
+		});
+		await fireEvent.click(screen.getByRole('button', { name: '+3 Bulan' }));
+		expect(screen.getByTestId('range-summary')).toHaveTextContent('24 Des 2026 – 23 Mar 2027');
+
+		await rerender({
+			start: '2027-01-01',
+			end: '2027-01-01',
+			mode: 'edit',
+			satuanDurasi: 'tahun'
+		});
+		await fireEvent.click(screen.getByRole('button', { name: '+1 Tahun' }));
+		expect(screen.getByTestId('range-summary')).toHaveTextContent('1 Jan 2027 – 31 Des 2027');
 	});
 
 	it('menampilkan error validasi per field', async () => {

@@ -5,6 +5,7 @@
 	import {
 		BULAN_NAMA,
 		HARI_SINGKAT,
+		addDaysLocal,
 		addMonthsClamped,
 		buildMonthGrid,
 		formatLocalDate,
@@ -293,7 +294,9 @@
 
 	function applyShortcut(months: number) {
 		const baseIso = parseLocalDate(start) ? start : tanggalHariIni();
-		const resultIso = addMonthsClamped(baseIso, months);
+		// Backend menghitung bulan/tahun secara inklusif; kurangi 1 hari agar
+		// rentang tepat N bulan/tahun penuh (mis. 24 Des + 6 bulan = 23 Jun).
+		const resultIso = addDaysLocal(addMonthsClamped(baseIso, months), -1);
 		start = baseIso;
 		end = resultIso;
 		selectingEnd = false;
