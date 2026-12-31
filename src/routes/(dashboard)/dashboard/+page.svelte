@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { user } from '$lib/stores/authStore';
+	import HolidayStatusBanner from '$lib/components/holiday/HolidayStatusBanner.svelte';
 </script>
 
 <svelte:head>
@@ -11,6 +12,8 @@
 	<p class="mb-8 text-gray-600">
 		Selamat datang, <span class="font-medium text-blue-600">{$user?.nip || 'User'}</span>!
 	</p>
+
+	<HolidayStatusBanner />
 
 	<div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
 		<p class="text-sm text-gray-500">

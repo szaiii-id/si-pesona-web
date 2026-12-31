@@ -226,6 +226,14 @@ describe('Sidebar Component', () => {
 		expect(activeLink.className).toContain('text-blue-700');
 	});
 
+	it('harus tandai menu "Hari Libur" aktif saat pathname /master-hari-libur', () => {
+		mockPathname = '/master-hari-libur';
+		render(Sidebar);
+
+		const activeLink = screen.getByRole('link', { name: /^Hari Libur$/i });
+		expect(activeLink.className).toContain('text-blue-700');
+	});
+
 	// =========================================
 	// 9. ACTIVE STATE — Kepegawaian
 	// =========================================
@@ -371,11 +379,11 @@ describe('Sidebar Component', () => {
 	// =========================================
 	// 16. TOTAL LINK AKTIF
 	// =========================================
-	it('harus render total 13 link aktif', () => {
+	it('harus render total 14 link aktif', () => {
 		render(Sidebar);
 
 		const links = screen.getAllByRole('link');
-		expect(links.length).toBe(13);
+		expect(links.length).toBe(14);
 	});
 
 	it('menu "Instansi & Kop Surat" harus jadi link ke /pengaturan/kop-surat', () => {
@@ -412,6 +420,7 @@ describe('Sidebar Component', () => {
 			{ name: /^Golongan$/i, href: '/master-golongan' },
 			{ name: /^Status Pegawai$/i, href: '/master-status-pegawai' },
 			{ name: /^Master Jenis Cuti$/i, href: '/master-jenis-cuti' },
+			{ name: /^Hari Libur$/i, href: '/master-hari-libur' },
 			{ name: /^Pegawai$/i, href: '/pegawai' },
 			{ name: /^Pengajuan Cuti$/i, href: '/cuti' },
 			{ name: /^Kuota Cuti$/i, href: '/kuota-cuti' },

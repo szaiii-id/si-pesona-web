@@ -3,11 +3,19 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import DynamicCutiForm from './DynamicCutiForm.svelte';
 import { pengajuanCutiService } from '$lib/services/pengajuanCutiService';
 import type { CutiFormSchema } from '$lib/types/cuti_form';
+import { hariLiburService } from '$lib/services/hariLiburService';
+import { setUser, clear } from '$lib/stores/authStore';
 
 vi.mock('$lib/services/pengajuanCutiService', () => ({
 	pengajuanCutiService: {
 		getFormSchema: vi.fn(),
 		previewDurasi: vi.fn()
+	}
+}));
+
+vi.mock('$lib/services/hariLiburService', () => ({
+	hariLiburService: {
+		sync: vi.fn()
 	}
 }));
 
@@ -54,7 +62,10 @@ describe('DynamicCutiForm', () => {
 		});
 	});
 
-	afterEach(() => cleanup());
+	afterEach(() => {
+		cleanup();
+		clear();
+	});
 
 	it('memuat schema dan menampilkan field khusus jenis cuti', async () => {
 		vi.mocked(pengajuanCutiService.getFormSchema).mockResolvedValueOnce(schema);
@@ -107,5 +118,107 @@ describe('DynamicCutiForm', () => {
 		render(DynamicCutiForm, { props: { jenisCutiId: 1 } });
 		await waitFor(() => expect(pengajuanCutiService.getFormSchema).toHaveBeenCalledWith(1));
 		expect(screen.queryByText(/Data Khusus/)).not.toBeInTheDocument();
+	});
+
+	it('menampilkan peringatan tahun tanpa libur untuk pegawai tanpa tombol sync', async () => {
+		setUser({
+			id: 1,
+			pegawai_id: 1,
+			nip: '199001012020011001',
+			nama: 'Pegawai',
+			role: 'pegawai',
+			is_active: true,
+			must_change_password: false
+		});
+		vi.mocked(pengajuanCutiService.getFormSchema).mockResolvedValueOnce({
+			...schema,
+			jenis_cuti_id: 1,
+			kode: 'TAHUNAN',
+			nama: 'Cuti Tahunan',
+			satuan_durasi: 'hari_kerja',
+			fields: [],
+			attachments: []
+		});
+		vi.mocked(pengajuanCutiService.previewDurasi).mockResolvedValue({
+			jumlah_hari_kerja: 2,
+			durasi_nilai: 2,
+			satuan_durasi: 'hari_kerja',
+			label: '2 (DUA) HARI KERJA',
+			valid: true,
+			libur_belum_tersedia: true,
+			tahun_tanpa_libur: [2027]
+		});
+
+		render(DynamicCutiForm, {
+			props: {
+				jenisCutiId: 1,
+				tanggalMulai: '2027-02-01',
+				tanggalSelesai: '2027-02-03'
+			}
+		});
+
+		await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+		expect(screen.getByText(/tahun 2027/)).toBeTruthy();
+		expect(screen.getByText(/hubungi admin atau operator/)).toBeTruthy();
+		expect(screen.queryByRole('button', { name: /Sync Hari Libur/ })).not.toBeInTheDocument();
+	});
+
+	it('menampilkan tombol sync dan tautan kelola untuk operator', async () => {
+		setUser({
+			id: 2,
+			pegawai_id: 2,
+			nip: '198001012020011001',
+			nama: 'Operator',
+			role: 'operator',
+			is_active: true,
+			must_change_password: false
+		});
+		vi.mocked(pengajuanCutiService.getFormSchema).mockResolvedValueOnce({
+			...schema,
+			jenis_cuti_id: 1,
+			kode: 'TAHUNAN',
+			nama: 'Cuti Tahunan',
+			satuan_durasi: 'hari_kerja',
+			fields: [],
+			attachments: []
+		});
+		vi.mocked(pengajuanCutiService.previewDurasi).mockResolvedValue({
+			jumlah_hari_kerja: 2,
+			durasi_nilai: 2,
+			satuan_durasi: 'hari_kerja',
+			label: '2 (DUA) HARI KERJA',
+			valid: true,
+			libur_belum_tersedia: true,
+			tahun_tanpa_libur: [2027]
+		});
+		vi.mocked(hariLiburService.sync).mockResolvedValue({
+			id: 1,
+			status: 'success',
+			sumber_url: 'https://example.com/feed',
+			tahun_target: [2027],
+			jumlah_baru: 1,
+			jumlah_diperbarui: 0,
+			jumlah_dinonaktifkan: 0,
+			jumlah_dilewati_manual: 0,
+			pesan_error: '',
+			started_at: '',
+			finished_at: ''
+		});
+
+		render(DynamicCutiForm, {
+			props: {
+				jenisCutiId: 1,
+				tanggalMulai: '2027-02-01',
+				tanggalSelesai: '2027-02-03'
+			}
+		});
+
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: /Sync Hari Libur/ })).toBeTruthy()
+		);
+		const link = screen.getByRole('link', { name: /Kelola Hari Libur/ });
+		expect(link).toHaveAttribute('href', '/master-hari-libur');
+		await fireEvent.click(screen.getByRole('button', { name: /Sync Hari Libur/ }));
+		await waitFor(() => expect(hariLiburService.sync).toHaveBeenCalledWith([2027]));
 	});
 });

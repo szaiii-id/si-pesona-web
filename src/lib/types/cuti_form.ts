@@ -46,6 +46,8 @@ export interface PreviewDurasiResponse {
 	label: string;
 	valid: boolean;
 	error?: string;
+	libur_belum_tersedia?: boolean;
+	tahun_tanpa_libur?: number[];
 }
 
 export interface LampiranCuti {
