@@ -39,7 +39,7 @@
 			items: [
 				{ label: 'Manajemen User', href: '/users', icon: 'users', enabled: true },
 				{
-					label: 'Kop Surat',
+					label: 'Instansi & Kop Surat',
 					href: '/pengaturan/kop-surat',
 					icon: 'settings',
 					enabled: true

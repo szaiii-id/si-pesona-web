@@ -27,6 +27,9 @@ const instansi: Instansi = {
 	pejabat_atas_jabatan: 'Gubernur Kalimantan Selatan / Sekretaris Daerah',
 	pejabat_atas_nama: '',
 	pejabat_atas_nip: '',
+	formulir_kepada: 'Yth. GUBERNUR KALIMANTAN SELATAN',
+	formulir_cq: 'Cq. Kepala BKD Prov. Kalsel',
+	formulir_kota_tujuan: 'Banjarbaru',
 	has_logo: true,
 	is_default_logo: false,
 	logo_updated_at: '2026-12-30T10:00:00Z',
@@ -56,7 +59,10 @@ describe('Instansi Service', () => {
 			kode_instansi_surat: 'Dispar',
 			pejabat_atas_jabatan: 'Gubernur Kalimantan Selatan / Sekretaris Daerah',
 			pejabat_atas_nama: 'Gubernur Kalsel',
-			pejabat_atas_nip: '196812251998031004'
+			pejabat_atas_nip: '196812251998031004',
+			formulir_kepada: 'Yth. GUBERNUR KALIMANTAN SELATAN',
+			formulir_cq: 'Cq. Kepala BKD Prov. Kalsel',
+			formulir_kota_tujuan: 'Banjarbaru'
 		};
 		vi.mocked(apiClient.put).mockResolvedValueOnce(instansi);
 		await instansiService.update(payload);

@@ -5,7 +5,9 @@ test.describe('E2E: Pengaturan Kop Surat', () => {
 	test.beforeEach(async ({ page }) => {
 		await loginAsAdmin(page);
 		await page.goto('/pengaturan/kop-surat', { waitUntil: 'domcontentloaded' });
-		await expect(page.getByRole('heading', { name: 'Pengaturan Kop Surat' })).toBeVisible({
+		await expect(
+			page.getByRole('heading', { name: 'Pengaturan Instansi & Kop Surat' })
+		).toBeVisible({
 			timeout: 15_000
 		});
 	});
@@ -21,6 +23,9 @@ test.describe('E2E: Pengaturan Kop Surat', () => {
 		await expect(page.locator('#pejabat_atas_jabatan')).toBeVisible();
 		await expect(page.locator('#pejabat_atas_nama')).toBeVisible();
 		await expect(page.locator('#pejabat_atas_nip')).toBeVisible();
+		await expect(page.locator('#formulir_kepada')).toBeVisible();
+		await expect(page.locator('#formulir_cq')).toBeVisible();
+		await expect(page.locator('#formulir_kota_tujuan')).toBeVisible();
 		await expect(page.getByText('Preview Kop')).toBeVisible();
 		await expect(page.locator('#logo')).toBeVisible();
 	});
