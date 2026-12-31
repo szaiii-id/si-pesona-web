@@ -16,6 +16,7 @@
 		'/pegawai': 'Pegawai',
 		'/pengaturan/kop-surat': 'Kop Surat',
 		'/penomoran-surat': 'Penomoran Surat',
+		'/penomoran-surat/spt': 'Penomoran Surat — SPT',
 		'/penomoran-surat/nota_dinas': 'Penomoran Surat — Nota Dinas',
 		'/penomoran-surat/surat_keluar': 'Penomoran Surat — Surat Keluar',
 		'/penomoran-surat/sk': 'Penomoran Surat — SK',
