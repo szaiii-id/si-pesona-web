@@ -5,6 +5,7 @@
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
 	import { suratTugasService } from '$lib/services/suratTugasService';
 	import { sppdService } from '$lib/services/sppdService';
+	import LaporanPDPanel from '$lib/components/surat-tugas/LaporanPDPanel.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { triggerDownload } from '$lib/api/client';
 	import { formatNIPIndo, formatRentangTanggalIndo, susunDaftarUntuk } from '$lib/utils/suratTugas';
@@ -17,6 +18,7 @@
 	let successMessage = $state<string | null>(null);
 	let downloading = $state<'docx' | 'pdf' | null>(null);
 	let isDeleting = $state(false);
+	let activeTab = $state<'detail' | 'laporan'>('detail');
 
 	let generateOpen = $state(false);
 	let generateLoading = $state(false);
@@ -238,157 +240,180 @@
 		</div>
 	{/if}
 
-	<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-		<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-			Identitas Surat
-		</h2>
-		<div class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Kode Klasifikasi SPT</span>
-				<span class="text-right font-medium text-gray-800">
-					{spt.kode_klasifikasi_spt || '-'}
-				</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Nomor Surat</span>
-				<span class="text-right font-medium text-gray-800">
-					{spt.nomor_surat || 'Belum bernomor'}
-				</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Nomor Urut</span>
-				<span class="font-medium text-gray-800">{spt.nomor_urut ?? '-'}</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Tanggal Surat</span>
-				<span class="font-medium text-gray-800">{formatTanggalPendek(spt.tanggal_surat)}</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Perihal</span>
-				<span class="text-right font-medium text-gray-800">{spt.perihal}</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Pengaju / Penanggung Jawab</span>
-				<span class="text-right font-medium text-gray-800">{spt.pengaju_nama || '-'}</span>
+	<nav class="mb-4 flex flex-wrap gap-2" aria-label="Tab Detail SPT">
+		<button
+			type="button"
+			onclick={() => (activeTab = 'detail')}
+			class="rounded-lg px-3 py-1.5 text-sm font-medium {activeTab === 'detail'
+				? 'bg-blue-600 text-white'
+				: 'bg-white text-gray-600 hover:bg-gray-100'}">Detail</button
+		>
+		<button
+			type="button"
+			onclick={() => (activeTab = 'laporan')}
+			class="rounded-lg px-3 py-1.5 text-sm font-medium {activeTab === 'laporan'
+				? 'bg-blue-600 text-white'
+				: 'bg-white text-gray-600 hover:bg-gray-100'}">Laporan &amp; Foto</button
+		>
+	</nav>
+
+	{#if activeTab === 'laporan'}
+		<LaporanPDPanel sptId={spt.id} canMutate={isOperator} />
+	{:else}
+		<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+				Identitas Surat
+			</h2>
+			<div class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Kode Klasifikasi SPT</span>
+					<span class="text-right font-medium text-gray-800">
+						{spt.kode_klasifikasi_spt || '-'}
+					</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Nomor Surat</span>
+					<span class="text-right font-medium text-gray-800">
+						{spt.nomor_surat || 'Belum bernomor'}
+					</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Nomor Urut</span>
+					<span class="font-medium text-gray-800">{spt.nomor_urut ?? '-'}</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Tanggal Surat</span>
+					<span class="font-medium text-gray-800">{formatTanggalPendek(spt.tanggal_surat)}</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Perihal</span>
+					<span class="text-right font-medium text-gray-800">{spt.perihal}</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Pengaju / Penanggung Jawab</span>
+					<span class="text-right font-medium text-gray-800">{spt.pengaju_nama || '-'}</span>
+				</div>
 			</div>
 		</div>
-	</div>
 
-	<div class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">Dasar</h2>
-			{#if spt.dasar.length > 0}
-				<ol class="space-y-2 text-sm text-gray-700">
-					{#each spt.dasar as dasar (dasar)}
-						<li class="flex gap-2">
-							<span class="text-gray-400">-</span>
-							<span class="whitespace-pre-line">{dasar}</span>
-						</li>
+		<div class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+			<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+				<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">Dasar</h2>
+				{#if spt.dasar.length > 0}
+					<ol class="space-y-2 text-sm text-gray-700">
+						{#each spt.dasar as dasar (dasar)}
+							<li class="flex gap-2">
+								<span class="text-gray-400">-</span>
+								<span class="whitespace-pre-line">{dasar}</span>
+							</li>
+						{/each}
+					</ol>
+				{:else}
+					<p class="text-sm text-gray-400 italic">Tidak ada dasar.</p>
+				{/if}
+			</div>
+			<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+				<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+					Tujuan &amp; Waktu
+				</h2>
+				<dl class="space-y-3 text-sm">
+					<div>
+						<dt class="text-gray-500">Tujuan Daerah / Kota</dt>
+						<dd class="font-medium text-gray-800">{spt.tujuan_daerah}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Tempat / Alamat Tujuan</dt>
+						<dd class="whitespace-pre-line text-gray-800">{spt.tempat_tujuan}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Tanggal Pelaksanaan</dt>
+						<dd class="font-medium text-gray-800">
+							{formatRentangTanggalIndo(spt.tanggal_mulai, spt.tanggal_selesai)}
+						</dd>
+					</div>
+				</dl>
+			</div>
+		</div>
+
+		<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+				Uraian Untuk
+			</h2>
+			{#if daftarUntuk.length === 1}
+				<p class="text-sm leading-relaxed text-gray-800">{daftarUntuk[0]}</p>
+			{:else}
+				<ol class="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-gray-800">
+					{#each daftarUntuk as item, index (index)}
+						<li>{item}</li>
 					{/each}
 				</ol>
-			{:else}
-				<p class="text-sm text-gray-400 italic">Tidak ada dasar.</p>
 			{/if}
 		</div>
-		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-				Tujuan &amp; Waktu
-			</h2>
-			<dl class="space-y-3 text-sm">
-				<div>
-					<dt class="text-gray-500">Tujuan Daerah / Kota</dt>
-					<dd class="font-medium text-gray-800">{spt.tujuan_daerah}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Tempat / Alamat Tujuan</dt>
-					<dd class="whitespace-pre-line text-gray-800">{spt.tempat_tujuan}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Tanggal Pelaksanaan</dt>
-					<dd class="font-medium text-gray-800">
-						{formatRentangTanggalIndo(spt.tanggal_mulai, spt.tanggal_selesai)}
-					</dd>
-				</div>
-			</dl>
-		</div>
-	</div>
 
-	<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-		<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">Uraian Untuk</h2>
-		{#if daftarUntuk.length === 1}
-			<p class="text-sm leading-relaxed text-gray-800">{daftarUntuk[0]}</p>
-		{:else}
-			<ol class="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-gray-800">
-				{#each daftarUntuk as item, index (index)}
-					<li>{item}</li>
+		<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+				Peserta ({spt.peserta.length})
+			</h2>
+			<ol class="space-y-3">
+				{#each spt.peserta as peserta (peserta.id)}
+					<li class="rounded-lg border border-gray-100 bg-gray-50 p-3 text-sm">
+						<p class="font-medium text-gray-800">{peserta.urutan}. {peserta.nama}</p>
+						<p class="mt-0.5 font-mono text-xs text-gray-500">NIP. {formatNIPIndo(peserta.nip)}</p>
+						<p class="mt-0.5 text-xs text-gray-600">{peserta.jabatan || '-'}</p>
+						{#if peserta.pangkat_golongan}
+							<p class="mt-0.5 text-xs text-gray-500">{peserta.pangkat_golongan}</p>
+						{/if}
+					</li>
 				{/each}
 			</ol>
-		{/if}
-	</div>
-
-	<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-		<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-			Peserta ({spt.peserta.length})
-		</h2>
-		<ol class="space-y-3">
-			{#each spt.peserta as peserta (peserta.id)}
-				<li class="rounded-lg border border-gray-100 bg-gray-50 p-3 text-sm">
-					<p class="font-medium text-gray-800">{peserta.urutan}. {peserta.nama}</p>
-					<p class="mt-0.5 font-mono text-xs text-gray-500">NIP. {formatNIPIndo(peserta.nip)}</p>
-					<p class="mt-0.5 text-xs text-gray-600">{peserta.jabatan || '-'}</p>
-					{#if peserta.pangkat_golongan}
-						<p class="mt-0.5 text-xs text-gray-500">{peserta.pangkat_golongan}</p>
-					{/if}
-				</li>
-			{/each}
-		</ol>
-	</div>
-
-	<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-				Penandatangan
-			</h2>
-			<dl class="space-y-2 text-sm">
-				<div class="flex justify-between gap-3">
-					<dt class="text-gray-500">Ditetapkan di</dt>
-					<dd class="text-right font-medium text-gray-800">{spt.ditetapkan_di || '-'}</dd>
-				</div>
-				<div class="flex justify-between gap-3">
-					<dt class="text-gray-500">Label Jabatan</dt>
-					<dd class="text-right font-medium text-gray-800">{spt.penandatangan_label || '-'}</dd>
-				</div>
-				<div class="flex justify-between gap-3">
-					<dt class="text-gray-500">Nama</dt>
-					<dd class="text-right font-medium text-gray-800">{spt.penandatangan_nama || '-'}</dd>
-				</div>
-				<div class="flex justify-between gap-3">
-					<dt class="text-gray-500">Pangkat / Golongan</dt>
-					<dd class="text-right font-medium text-gray-800">{spt.penandatangan_pangkat || '-'}</dd>
-				</div>
-				<div class="flex justify-between gap-3">
-					<dt class="text-gray-500">NIP</dt>
-					<dd class="text-right font-mono text-gray-800">
-						{spt.penandatangan_nip ? formatNIPIndo(spt.penandatangan_nip) : '-'}
-					</dd>
-				</div>
-			</dl>
 		</div>
-		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-				Paraf Hierarki
-			</h2>
-			{#if spt.paraf_hierarki.length > 0}
-				<ol class="space-y-2 text-sm text-gray-800">
-					{#each spt.paraf_hierarki as jabatan, index (index)}
-						<li class="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">{jabatan}</li>
-					{/each}
-				</ol>
-			{:else}
-				<p class="text-sm text-gray-400 italic">Tidak ada paraf hierarki.</p>
-			{/if}
+
+		<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+			<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+				<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+					Penandatangan
+				</h2>
+				<dl class="space-y-2 text-sm">
+					<div class="flex justify-between gap-3">
+						<dt class="text-gray-500">Ditetapkan di</dt>
+						<dd class="text-right font-medium text-gray-800">{spt.ditetapkan_di || '-'}</dd>
+					</div>
+					<div class="flex justify-between gap-3">
+						<dt class="text-gray-500">Label Jabatan</dt>
+						<dd class="text-right font-medium text-gray-800">{spt.penandatangan_label || '-'}</dd>
+					</div>
+					<div class="flex justify-between gap-3">
+						<dt class="text-gray-500">Nama</dt>
+						<dd class="text-right font-medium text-gray-800">{spt.penandatangan_nama || '-'}</dd>
+					</div>
+					<div class="flex justify-between gap-3">
+						<dt class="text-gray-500">Pangkat / Golongan</dt>
+						<dd class="text-right font-medium text-gray-800">{spt.penandatangan_pangkat || '-'}</dd>
+					</div>
+					<div class="flex justify-between gap-3">
+						<dt class="text-gray-500">NIP</dt>
+						<dd class="text-right font-mono text-gray-800">
+							{spt.penandatangan_nip ? formatNIPIndo(spt.penandatangan_nip) : '-'}
+						</dd>
+					</div>
+				</dl>
+			</div>
+			<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+				<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+					Paraf Hierarki
+				</h2>
+				{#if spt.paraf_hierarki.length > 0}
+					<ol class="space-y-2 text-sm text-gray-800">
+						{#each spt.paraf_hierarki as jabatan, index (index)}
+							<li class="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">{jabatan}</li>
+						{/each}
+					</ol>
+				{:else}
+					<p class="text-sm text-gray-400 italic">Tidak ada paraf hierarki.</p>
+				{/if}
+			</div>
 		</div>
-	</div>
+	{/if}
 </div>
 
 <Modal

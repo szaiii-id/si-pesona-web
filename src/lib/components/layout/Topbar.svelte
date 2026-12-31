@@ -23,7 +23,9 @@
 		'/penomoran-surat/sk': 'Penomoran Surat — SK',
 		'/penomoran-surat/order': 'Penomoran Surat — Order',
 		'/sppd': 'SPPD',
-		'/sppd/tambah': 'Tambah SPPD'
+		'/sppd/tambah': 'Tambah SPPD',
+		'/kwitansi': 'Kwitansi & BKU',
+		'/kwitansi/tambah': 'Tambah Kwitansi'
 	};
 
 	const currentPath = $derived($page.url.pathname);
@@ -31,6 +33,14 @@
 		if (pageTitles[currentPath]) return pageTitles[currentPath];
 		if (currentPath.startsWith('/sppd/')) {
 			return currentPath.endsWith('/edit') ? 'Edit SPPD' : 'Detail SPPD';
+		}
+		if (currentPath.startsWith('/kwitansi/')) {
+			return currentPath.endsWith('/edit') ? 'Edit Kwitansi' : 'Detail Kwitansi';
+		}
+		if (currentPath.startsWith('/surat-tugas/')) {
+			return currentPath.endsWith('/edit')
+				? 'Edit Surat Perintah Tugas'
+				: 'Detail Surat Perintah Tugas';
 		}
 		return 'SI-PESONA';
 	});

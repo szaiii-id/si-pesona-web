@@ -5,6 +5,9 @@
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { sppdService } from '$lib/services/sppdService';
+	import RincianBiayaPanel from '$lib/components/sppd/RincianBiayaPanel.svelte';
+	import BuktiRiilPanel from '$lib/components/sppd/BuktiRiilPanel.svelte';
+	import KwitansiSppdPanel from '$lib/components/sppd/KwitansiSppdPanel.svelte';
 	import { triggerDownload } from '$lib/api/client';
 	import { formatNIPIndo } from '$lib/utils/suratTugas';
 	import { formatTanggalPendek } from '$lib/utils/tanggal';
@@ -21,6 +24,7 @@
 	let cancelOpen = $state(false);
 	let cancelReason = $state('');
 	let cancelError = $state('');
+	let activeTab = $state<'detail' | 'rincian' | 'bukti' | 'kwitansi'>('detail');
 
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 	const canExport = $derived(isOperator || $user?.role === 'pimpinan');
@@ -280,208 +284,247 @@
 		</div>
 	{/if}
 
-	<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-		<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-			Identitas SPPD
-		</h2>
-		<div class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Nomor SPPD</span>
-				<span class="text-right font-medium text-gray-800">{sppd.nomor_lengkap || '-'}</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Kode Klasifikasi</span>
-				<span class="text-right font-medium text-gray-800">{sppd.kode_klasifikasi || '-'}</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Lembar Ke</span>
-				<span class="font-medium text-gray-800">{sppd.lembar_ke || '-'}</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Tanggal Dikeluarkan</span>
-				<span class="font-medium text-gray-800">
-					{formatTanggalPendek(sppd.tanggal_dikeluarkan)}
-				</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Tempat Dikeluarkan</span>
-				<span class="text-right font-medium text-gray-800">{sppd.tempat_dikeluarkan || '-'}</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Perihal</span>
-				<span class="text-right font-medium text-gray-800">{sppd.perihal || '-'}</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Maksud</span>
-				<span class="text-right font-medium text-gray-800">{sppd.maksud || '-'}</span>
-			</div>
-			<div class="flex justify-between gap-3">
-				<span class="text-gray-500">Tahun Surat</span>
-				<span class="font-medium text-gray-800">{sppd.tahun_surat}</span>
+	<nav class="mb-4 flex flex-wrap gap-2" aria-label="Tab Detail SPPD">
+		<button
+			type="button"
+			onclick={() => (activeTab = 'detail')}
+			class="rounded-lg px-3 py-1.5 text-sm font-medium {activeTab === 'detail'
+				? 'bg-blue-600 text-white'
+				: 'bg-white text-gray-600 hover:bg-gray-100'}">Detail</button
+		>
+		<button
+			type="button"
+			onclick={() => (activeTab = 'rincian')}
+			class="rounded-lg px-3 py-1.5 text-sm font-medium {activeTab === 'rincian'
+				? 'bg-blue-600 text-white'
+				: 'bg-white text-gray-600 hover:bg-gray-100'}">Rincian Biaya</button
+		>
+		<button
+			type="button"
+			onclick={() => (activeTab = 'bukti')}
+			class="rounded-lg px-3 py-1.5 text-sm font-medium {activeTab === 'bukti'
+				? 'bg-blue-600 text-white'
+				: 'bg-white text-gray-600 hover:bg-gray-100'}">Bukti Riil</button
+		>
+		<button
+			type="button"
+			onclick={() => (activeTab = 'kwitansi')}
+			class="rounded-lg px-3 py-1.5 text-sm font-medium {activeTab === 'kwitansi'
+				? 'bg-blue-600 text-white'
+				: 'bg-white text-gray-600 hover:bg-gray-100'}">Kwitansi &amp; BKU</button
+		>
+	</nav>
+
+	{#if activeTab === 'rincian'}
+		<RincianBiayaPanel sppdId={sppd.id} canMutate={isOperator} />
+	{:else if activeTab === 'bukti'}
+		<BuktiRiilPanel sppdId={sppd.id} suratTugasId={sppd.surat_tugas_id} canMutate={isOperator} />
+	{:else if activeTab === 'kwitansi'}
+		<KwitansiSppdPanel sppdId={sppd.id} canMutate={isOperator} />
+	{:else}
+		<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+				Identitas SPPD
+			</h2>
+			<div class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Nomor SPPD</span>
+					<span class="text-right font-medium text-gray-800">{sppd.nomor_lengkap || '-'}</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Kode Klasifikasi</span>
+					<span class="text-right font-medium text-gray-800">{sppd.kode_klasifikasi || '-'}</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Lembar Ke</span>
+					<span class="font-medium text-gray-800">{sppd.lembar_ke || '-'}</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Tanggal Dikeluarkan</span>
+					<span class="font-medium text-gray-800">
+						{formatTanggalPendek(sppd.tanggal_dikeluarkan)}
+					</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Tempat Dikeluarkan</span>
+					<span class="text-right font-medium text-gray-800">{sppd.tempat_dikeluarkan || '-'}</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Perihal</span>
+					<span class="text-right font-medium text-gray-800">{sppd.perihal || '-'}</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Maksud</span>
+					<span class="text-right font-medium text-gray-800">{sppd.maksud || '-'}</span>
+				</div>
+				<div class="flex justify-between gap-3">
+					<span class="text-gray-500">Tahun Surat</span>
+					<span class="font-medium text-gray-800">{sppd.tahun_surat}</span>
+				</div>
 			</div>
 		</div>
-	</div>
 
-	<div class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-				Pegawai yang Melaksanakan
-			</h2>
-			<dl class="space-y-2 text-sm">
-				<div>
-					<dt class="text-gray-500">Nama</dt>
-					<dd class="font-medium text-gray-800 uppercase">{sppd.pegawai_nama}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Identitas</dt>
-					<dd class="font-medium text-gray-800">
-						{sppd.pegawai_label_identitas}
-						{formatNIPIndo(sppd.pegawai_nomor_identitas)}
-					</dd>
-				</div>
-				{#if sppd.pegawai_pangkat_golongan}
+		<div class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+			<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+				<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+					Pegawai yang Melaksanakan
+				</h2>
+				<dl class="space-y-2 text-sm">
 					<div>
-						<dt class="text-gray-500">Pangkat dan Golongan</dt>
-						<dd class="text-gray-800">{sppd.pegawai_pangkat_golongan}</dd>
+						<dt class="text-gray-500">Nama</dt>
+						<dd class="font-medium text-gray-800 uppercase">{sppd.pegawai_nama}</dd>
 					</div>
-				{/if}
-				<div>
-					<dt class="text-gray-500">Jabatan</dt>
-					<dd class="text-gray-800">{sppd.pegawai_jabatan || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Satuan Kerja</dt>
-					<dd class="text-gray-800">{sppd.pegawai_satuan_kerja || '-'}</dd>
-				</div>
-			</dl>
-		</div>
-
-		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-				Perjalanan Dinas
-			</h2>
-			<dl class="space-y-2 text-sm">
-				<div>
-					<dt class="text-gray-500">Alat Angkut</dt>
-					<dd class="text-gray-800">{sppd.alat_angkut || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Tingkat Biaya</dt>
-					<dd class="text-gray-800">{sppd.tingkat_biaya || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Tempat Berangkat</dt>
-					<dd class="text-gray-800">{sppd.tempat_berangkat || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Tempat Tujuan</dt>
-					<dd class="text-gray-800">{sppd.tempat_tujuan || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Lokasi Tujuan</dt>
-					<dd class="whitespace-pre-line text-gray-800">
-						{sppd.lokasi_tujuan_lengkap || '-'}
-					</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Tanggal Perjalanan</dt>
-					<dd class="text-gray-800">
-						{formatTanggalPendek(sppd.tanggal_berangkat)} - {formatTanggalPendek(
-							sppd.tanggal_kembali
-						)} ({sppd.lama_hari} hari)
-					</dd>
-				</div>
-			</dl>
-		</div>
-	</div>
-
-	<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-		<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">Pengikut</h2>
-		{#if sppd.pengikut.length === 0}
-			<p class="text-sm text-gray-400 italic">Tidak ada pengikut.</p>
-		{:else}
-			<ul class="space-y-2 text-sm">
-				{#each sppd.pengikut as p, index (index)}
-					<li class="rounded-lg border border-gray-100 bg-gray-50 p-3">
-						<p class="font-medium text-gray-800">{p.nama || '-'}</p>
-						<p class="text-xs text-gray-500">
-							{p.tanggal_lahir || '-'} — {p.keterangan || '-'}
-						</p>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</div>
-
-	<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-				Pembebanan Anggaran
-			</h2>
-			<dl class="space-y-2 text-sm">
-				<div>
-					<dt class="text-gray-500">SKPD</dt>
-					<dd class="text-gray-800">{sppd.pembebanan_skpd || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Kode Sub Kegiatan</dt>
-					<dd class="text-gray-800">{sppd.kode_sub_kegiatan || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Nama Sub Kegiatan</dt>
-					<dd class="text-gray-800">{sppd.nama_sub_kegiatan || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Kode Rekening</dt>
-					<dd class="text-gray-800">{sppd.kode_rekening || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Keterangan Lain</dt>
-					<dd class="whitespace-pre-line text-gray-800">{sppd.keterangan_lain || '-'}</dd>
-				</div>
-			</dl>
-		</div>
-
-		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-				Pengaju &amp; Penandatangan
-			</h2>
-			<dl class="space-y-2 text-sm">
-				<div>
-					<dt class="text-gray-500">Pengaju / Penanggung Jawab</dt>
-					<dd class="text-gray-800">{sppd.pengaju_nama || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Label PA</dt>
-					<dd class="text-gray-800">{sppd.pa_label || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Pemberi Perintah</dt>
-					<dd class="text-gray-800">{sppd.pemberi_perintah || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Penandatangan</dt>
-					<dd class="text-gray-800">{sppd.penandatangan_label || '-'}</dd>
-				</div>
-				<div>
-					<dt class="text-gray-500">Nama</dt>
-					<dd class="font-medium text-gray-800">{sppd.penandatangan_nama || '-'}</dd>
-				</div>
-				{#if sppd.penandatangan_pangkat}
 					<div>
-						<dt class="text-gray-500">Pangkat</dt>
-						<dd class="text-gray-800">{sppd.penandatangan_pangkat}</dd>
+						<dt class="text-gray-500">Identitas</dt>
+						<dd class="font-medium text-gray-800">
+							{sppd.pegawai_label_identitas}
+							{formatNIPIndo(sppd.pegawai_nomor_identitas)}
+						</dd>
 					</div>
-				{/if}
-				<div>
-					<dt class="text-gray-500">NIP</dt>
-					<dd class="font-mono text-gray-800">
-						{formatNIPIndo(sppd.penandatangan_nip) || '-'}
-					</dd>
-				</div>
-			</dl>
+					{#if sppd.pegawai_pangkat_golongan}
+						<div>
+							<dt class="text-gray-500">Pangkat dan Golongan</dt>
+							<dd class="text-gray-800">{sppd.pegawai_pangkat_golongan}</dd>
+						</div>
+					{/if}
+					<div>
+						<dt class="text-gray-500">Jabatan</dt>
+						<dd class="text-gray-800">{sppd.pegawai_jabatan || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Satuan Kerja</dt>
+						<dd class="text-gray-800">{sppd.pegawai_satuan_kerja || '-'}</dd>
+					</div>
+				</dl>
+			</div>
+
+			<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+				<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+					Perjalanan Dinas
+				</h2>
+				<dl class="space-y-2 text-sm">
+					<div>
+						<dt class="text-gray-500">Alat Angkut</dt>
+						<dd class="text-gray-800">{sppd.alat_angkut || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Tingkat Biaya</dt>
+						<dd class="text-gray-800">{sppd.tingkat_biaya || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Tempat Berangkat</dt>
+						<dd class="text-gray-800">{sppd.tempat_berangkat || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Tempat Tujuan</dt>
+						<dd class="text-gray-800">{sppd.tempat_tujuan || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Lokasi Tujuan</dt>
+						<dd class="whitespace-pre-line text-gray-800">
+							{sppd.lokasi_tujuan_lengkap || '-'}
+						</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Tanggal Perjalanan</dt>
+						<dd class="text-gray-800">
+							{formatTanggalPendek(sppd.tanggal_berangkat)} - {formatTanggalPendek(
+								sppd.tanggal_kembali
+							)} ({sppd.lama_hari} hari)
+						</dd>
+					</div>
+				</dl>
+			</div>
 		</div>
-	</div>
+
+		<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">Pengikut</h2>
+			{#if sppd.pengikut.length === 0}
+				<p class="text-sm text-gray-400 italic">Tidak ada pengikut.</p>
+			{:else}
+				<ul class="space-y-2 text-sm">
+					{#each sppd.pengikut as p, index (index)}
+						<li class="rounded-lg border border-gray-100 bg-gray-50 p-3">
+							<p class="font-medium text-gray-800">{p.nama || '-'}</p>
+							<p class="text-xs text-gray-500">
+								{p.tanggal_lahir || '-'} — {p.keterangan || '-'}
+							</p>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</div>
+
+		<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+			<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+				<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+					Pembebanan Anggaran
+				</h2>
+				<dl class="space-y-2 text-sm">
+					<div>
+						<dt class="text-gray-500">SKPD</dt>
+						<dd class="text-gray-800">{sppd.pembebanan_skpd || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Kode Sub Kegiatan</dt>
+						<dd class="text-gray-800">{sppd.kode_sub_kegiatan || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Nama Sub Kegiatan</dt>
+						<dd class="text-gray-800">{sppd.nama_sub_kegiatan || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Kode Rekening</dt>
+						<dd class="text-gray-800">{sppd.kode_rekening || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Keterangan Lain</dt>
+						<dd class="whitespace-pre-line text-gray-800">{sppd.keterangan_lain || '-'}</dd>
+					</div>
+				</dl>
+			</div>
+
+			<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+				<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+					Pengaju &amp; Penandatangan
+				</h2>
+				<dl class="space-y-2 text-sm">
+					<div>
+						<dt class="text-gray-500">Pengaju / Penanggung Jawab</dt>
+						<dd class="text-gray-800">{sppd.pengaju_nama || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Label PA</dt>
+						<dd class="text-gray-800">{sppd.pa_label || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Pemberi Perintah</dt>
+						<dd class="text-gray-800">{sppd.pemberi_perintah || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Penandatangan</dt>
+						<dd class="text-gray-800">{sppd.penandatangan_label || '-'}</dd>
+					</div>
+					<div>
+						<dt class="text-gray-500">Nama</dt>
+						<dd class="font-medium text-gray-800">{sppd.penandatangan_nama || '-'}</dd>
+					</div>
+					{#if sppd.penandatangan_pangkat}
+						<div>
+							<dt class="text-gray-500">Pangkat</dt>
+							<dd class="text-gray-800">{sppd.penandatangan_pangkat}</dd>
+						</div>
+					{/if}
+					<div>
+						<dt class="text-gray-500">NIP</dt>
+						<dd class="font-mono text-gray-800">
+							{formatNIPIndo(sppd.penandatangan_nip) || '-'}
+						</dd>
+					</div>
+				</dl>
+			</div>
+		</div>
+	{/if}
 </div>
 
 <Modal

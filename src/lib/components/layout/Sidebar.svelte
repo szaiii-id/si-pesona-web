@@ -68,6 +68,12 @@
 					href: '/sppd',
 					icon: 'fileText',
 					enabled: true
+				},
+				{
+					label: 'Kwitansi',
+					href: '/kwitansi',
+					icon: 'fileText',
+					enabled: true
 				}
 			]
 		},
@@ -115,7 +121,10 @@
 			.filter((group) => group.title !== 'Penomoran Surat' || $user?.role !== 'pegawai')
 			.map((group) => ({
 				...group,
-				items: group.items.filter((item) => !(item.href === '/sppd' && $user?.role === 'pegawai'))
+				items: group.items.filter(
+					(item) =>
+						!($user?.role === 'pegawai' && (item.href === '/sppd' || item.href === '/kwitansi'))
+				)
 			}))
 	);
 
