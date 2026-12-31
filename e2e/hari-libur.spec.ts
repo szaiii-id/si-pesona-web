@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { loginAsAdmin, clearSession } from './helpers';
+import { loginAsAdmin, clearSession, pilihTanggalKalender, pilihRentangKalender } from './helpers';
 
 async function cleanupE2EHolidays(page: Page) {
 	try {
@@ -104,8 +104,7 @@ test.describe('E2E: Master Hari Libur', () => {
 		await page.goto('/cuti/tambah', { waitUntil: 'domcontentloaded' });
 		await expect(page.getByRole('heading', { name: /Tambah Pengajuan Cuti/i })).toBeVisible();
 		await page.locator('#jenis_cuti_id').selectOption({ label: 'Cuti Tahunan' });
-		await page.locator('#tanggal_mulai').fill('2027-02-01');
-		await page.locator('#tanggal_selesai').fill('2027-02-03');
+		await pilihRentangKalender(page, '2027-02-01', '2027-02-03');
 
 		const alert = page.getByRole('alert').filter({ hasText: 'Data hari libur' });
 		await expect(alert).toBeVisible();
@@ -115,5 +114,46 @@ test.describe('E2E: Master Hari Libur', () => {
 			'href',
 			'/master-hari-libur'
 		);
+	});
+
+	test('kalender tanggal menandai libur dan memuat batas Desember–Januari', async ({ page }) => {
+		await cleanupE2EHolidays(page);
+		await ensure2027Empty(page);
+
+		const natal = await page.request.post('/api/v1/hari-libur', {
+			data: {
+				tanggal: '2026-12-25',
+				nama: '[E2E] Hari Raya Natal',
+				jenis: 'nasional'
+			}
+		});
+		expect(natal.ok()).toBeTruthy();
+		const tahunBaru = await page.request.post('/api/v1/hari-libur', {
+			data: {
+				tanggal: '2027-01-01',
+				nama: '[E2E] Tahun Baru 2027',
+				jenis: 'nasional'
+			}
+		});
+		expect(tahunBaru.ok()).toBeTruthy();
+
+		await page.goto('/cuti/tambah', { waitUntil: 'domcontentloaded' });
+		await expect(page.getByRole('heading', { name: /Tambah Pengajuan Cuti/i })).toBeVisible();
+		await page.getByLabel('Pilih tahun').selectOption('2026');
+		await page.getByLabel('Pilih bulan').selectOption('11');
+
+		const natalCell = page.locator('[data-date="2026-12-25"]');
+		await expect(natalCell).toHaveAttribute('data-holiday', 'nasional');
+		await expect(page.getByTestId('month-holidays')).toContainText('[E2E] Hari Raya Natal');
+		// Grid Desember juga menampilkan 1 Januari 2027 dari tahun berikutnya.
+		const tahunBaruCell = page.locator('[data-date="2027-01-01"]');
+		await expect(tahunBaruCell).toBeVisible();
+		await expect(tahunBaruCell).toHaveAttribute('data-holiday', 'nasional');
+
+		await page.locator('#jenis_cuti_id').selectOption({ label: 'Cuti Tahunan' });
+		await pilihTanggalKalender(page, '2026-12-24');
+		await pilihTanggalKalender(page, '2026-12-28');
+		await expect(page.getByTestId('range-summary')).toContainText('24 Des 2026 – 28 Des 2026');
+		await expect(page.getByText('2 (DUA) HARI KERJA')).toBeVisible();
 	});
 });

@@ -5,6 +5,7 @@ import { pengajuanCutiService } from '$lib/services/pengajuanCutiService';
 import type { CutiFormSchema } from '$lib/types/cuti_form';
 import { hariLiburService } from '$lib/services/hariLiburService';
 import { setUser, clear } from '$lib/stores/authStore';
+import { tanggalHariIni } from '$lib/utils/tanggal';
 
 vi.mock('$lib/services/pengajuanCutiService', () => ({
 	pengajuanCutiService: {
@@ -205,11 +206,13 @@ describe('DynamicCutiForm', () => {
 			finished_at: ''
 		});
 
+		const onHolidaysSynced = vi.fn();
 		render(DynamicCutiForm, {
 			props: {
 				jenisCutiId: 1,
 				tanggalMulai: '2027-02-01',
-				tanggalSelesai: '2027-02-03'
+				tanggalSelesai: '2027-02-03',
+				onHolidaysSynced
 			}
 		});
 
@@ -220,5 +223,47 @@ describe('DynamicCutiForm', () => {
 		expect(link).toHaveAttribute('href', '/master-hari-libur');
 		await fireEvent.click(screen.getByRole('button', { name: /Sync Hari Libur/ }));
 		await waitFor(() => expect(hariLiburService.sync).toHaveBeenCalledWith([2027]));
+		expect(onHolidaysSynced).toHaveBeenCalledTimes(1);
+	});
+
+	it('memicu preview durasi untuk default hari ini 1 hari', async () => {
+		vi.mocked(pengajuanCutiService.getFormSchema).mockResolvedValueOnce({
+			...schema,
+			jenis_cuti_id: 1,
+			kode: 'TAHUNAN',
+			nama: 'Cuti Tahunan',
+			satuan_durasi: 'hari_kerja',
+			fields: [],
+			attachments: []
+		});
+		const today = tanggalHariIni();
+		vi.mocked(pengajuanCutiService.previewDurasi).mockResolvedValue({
+			jumlah_hari_kerja: 1,
+			durasi_nilai: 1,
+			satuan_durasi: 'hari_kerja',
+			label: '1 (SATU) HARI KERJA',
+			valid: true,
+			libur_belum_tersedia: false,
+			tahun_tanpa_libur: []
+		});
+
+		render(DynamicCutiForm, {
+			props: {
+				jenisCutiId: 1,
+				tanggalMulai: today,
+				tanggalSelesai: today
+			}
+		});
+
+		await waitFor(
+			() => {
+				expect(pengajuanCutiService.previewDurasi).toHaveBeenCalledWith({
+					jenis_cuti_id: 1,
+					tanggal_mulai: today,
+					tanggal_selesai: today
+				});
+			},
+			{ timeout: 2000 }
+		);
 	});
 });
