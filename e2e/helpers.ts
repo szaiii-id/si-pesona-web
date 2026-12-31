@@ -259,3 +259,27 @@ export async function cleanupE2EData(page: Page): Promise<void> {
 		console.warn('[E2E Cleanup] ⚠️  Error (diabaikan):', err);
 	}
 }
+
+// ==========================================
+// HELPER: PILIH TANGGAL DI DATE-RANGE CALENDAR
+// ==========================================
+export async function pilihTanggalKalender(page: Page, isoDate: string): Promise<void> {
+	const [year, month] = isoDate.split('-').map(Number);
+	const monthSelect = page.getByLabel('Pilih bulan');
+	if (await monthSelect.isVisible().catch(() => false)) {
+		await monthSelect.selectOption(String(month - 1));
+		await page.getByLabel('Pilih tahun').selectOption(String(year));
+	}
+	const cell = page.locator(`[data-date="${isoDate}"]`).first();
+	await expect(cell).toBeVisible({ timeout: 15_000 });
+	await cell.click();
+}
+
+export async function pilihRentangKalender(
+	page: Page,
+	startDate: string,
+	endDate: string
+): Promise<void> {
+	await pilihTanggalKalender(page, startDate);
+	await pilihTanggalKalender(page, endDate);
+}

@@ -2,8 +2,10 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import { pengajuanCutiService } from '$lib/services/pengajuanCutiService';
-	import type { DataTambahan, LampiranFileInput } from '$lib/types/cuti_form';
+	import type { DataTambahan, LampiranFileInput, SatuanDurasi } from '$lib/types/cuti_form';
 	import DynamicCutiForm from '$lib/components/cuti/DynamicCutiForm.svelte';
+	import DateRangeCalendar from '$lib/components/cuti/DateRangeCalendar.svelte';
+	import { parseLocalDate } from '$lib/utils/tanggal';
 
 	let { data }: { data: PageData } = $props();
 
@@ -23,17 +25,56 @@
 
 	let isSubmitting = $state(false);
 	let errorMessage = $state<string | null>(null);
+	let activeSatuanDurasi = $state<SatuanDurasi | ''>('');
+	let holidayRefreshKey = $state(0);
+	let fieldErrors = $state<{ tanggal_mulai?: string; tanggal_selesai?: string }>({});
 
 	let jenisCutiNama = $derived(
 		data.jenisCutiList.find((jc) => jc.id === form.jenis_cuti_id)?.nama ?? ''
 	);
 
+	function clearDateErrors() {
+		if (fieldErrors.tanggal_mulai || fieldErrors.tanggal_selesai) {
+			fieldErrors = {};
+		}
+	}
+
+	function validateDates(): boolean {
+		const errors: { tanggal_mulai?: string; tanggal_selesai?: string } = {};
+		if (!form.tanggal_mulai) {
+			errors.tanggal_mulai = 'Tanggal mulai wajib diisi.';
+		} else if (!parseLocalDate(form.tanggal_mulai)) {
+			errors.tanggal_mulai = 'Format tanggal mulai tidak valid.';
+		}
+		if (!form.tanggal_selesai) {
+			errors.tanggal_selesai = 'Tanggal selesai wajib diisi.';
+		} else if (!parseLocalDate(form.tanggal_selesai)) {
+			errors.tanggal_selesai = 'Format tanggal selesai tidak valid.';
+		} else if (form.tanggal_mulai && form.tanggal_selesai < form.tanggal_mulai) {
+			errors.tanggal_selesai = 'Tanggal selesai tidak boleh sebelum tanggal mulai.';
+		}
+		fieldErrors = errors;
+		return Object.keys(errors).length === 0;
+	}
+
+	function applyServerError(message: string) {
+		if (/tanggal mulai/i.test(message)) {
+			fieldErrors = { tanggal_mulai: message };
+		} else if (/tanggal selesai/i.test(message)) {
+			fieldErrors = { tanggal_selesai: message };
+		} else {
+			errorMessage = message;
+		}
+	}
+
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 		if (isSubmitting) return;
 
-		isSubmitting = true;
 		errorMessage = null;
+		if (!validateDates()) return;
+
+		isSubmitting = true;
 
 		try {
 			await pengajuanCutiService.update(
@@ -55,7 +96,7 @@
 
 			goto(`/cuti/${data.cuti.id}`);
 		} catch (err: any) {
-			errorMessage = err.message || 'Gagal menyimpan perubahan.';
+			applyServerError(err.message || 'Gagal menyimpan perubahan.');
 		} finally {
 			isSubmitting = false;
 		}
@@ -128,31 +169,17 @@
 					></textarea>
 				</div>
 
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label for="tanggal_mulai" class="mb-1 block text-sm font-medium text-gray-700">
-							Tanggal Mulai <span class="text-red-500">*</span>
-						</label>
-						<input
-							id="tanggal_mulai"
-							type="date"
-							bind:value={form.tanggal_mulai}
-							required
-							class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-						/>
-					</div>
-					<div>
-						<label for="tanggal_selesai" class="mb-1 block text-sm font-medium text-gray-700">
-							Tanggal Selesai <span class="text-red-500">*</span>
-						</label>
-						<input
-							id="tanggal_selesai"
-							type="date"
-							bind:value={form.tanggal_selesai}
-							required
-							class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-						/>
-					</div>
+				<div>
+					<DateRangeCalendar
+						bind:start={form.tanggal_mulai}
+						bind:end={form.tanggal_selesai}
+						mode="edit"
+						satuanDurasi={activeSatuanDurasi}
+						refreshKey={holidayRefreshKey}
+						startError={fieldErrors.tanggal_mulai}
+						endError={fieldErrors.tanggal_selesai}
+						onChange={clearDateErrors}
+					/>
 				</div>
 			</div>
 		</div>
@@ -165,6 +192,8 @@
 			bind:dataTambahan
 			bind:lampiranFiles
 			existingLampiran={data.cuti.lampiran ?? []}
+			onSchemaLoaded={(schema) => (activeSatuanDurasi = schema?.satuan_durasi ?? '')}
+			onHolidaysSynced={() => (holidayRefreshKey += 1)}
 		/>
 
 		<!-- Alamat Selama Cuti -->

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { loginAsAdmin, clearSession } from './helpers';
+import { loginAsAdmin, clearSession, pilihTanggalKalender, pilihRentangKalender } from './helpers';
 import { injectAxe, getViolations } from 'axe-playwright';
 
 // ==========================================
@@ -275,14 +275,15 @@ async function fillFormPengajuanCuti(
 	const defaultEnd = new Date(defaultStart);
 	defaultEnd.setDate(defaultEnd.getDate() + 1);
 
-	const tglMulai = page.locator('#tanggal_mulai');
-	if (await tglMulai.isVisible().catch(() => false)) {
-		await tglMulai.fill(options.startDate ?? formatDate(defaultStart));
-	}
-
-	const tglSelesai = page.locator('#tanggal_selesai');
-	if (await tglSelesai.isVisible().catch(() => false)) {
-		await tglSelesai.fill(options.endDate ?? formatDate(defaultEnd));
+	const startIso = options.startDate ?? formatDate(defaultStart);
+	const endIso = options.endDate ?? formatDate(defaultEnd);
+	if (
+		await page
+			.getByTestId('date-range-calendar')
+			.isVisible()
+			.catch(() => false)
+	) {
+		await pilihRentangKalender(page, startIso, endIso);
 	}
 
 	// ─── Alamat ───
@@ -451,8 +452,8 @@ test.describe('E2E: Pengajuan Cuti', () => {
 		// Cek field wajib
 		await expect(page.locator('#jenis_cuti_id')).toBeVisible();
 		await expect(page.locator('#alasan')).toBeVisible();
-		await expect(page.locator('#tanggal_mulai')).toBeVisible();
-		await expect(page.locator('#tanggal_selesai')).toBeVisible();
+		await expect(page.getByTestId('date-range-calendar')).toBeVisible();
+		await expect(page.getByTestId('range-summary')).toBeVisible();
 		await expect(page.locator('#alamat')).toBeVisible();
 		await expect(page.locator('#telepon')).toBeVisible();
 		await expect(page.locator('#tanggal_surat')).toBeVisible();
@@ -513,7 +514,7 @@ test.describe('E2E: Pengajuan Cuti', () => {
 	// =========================================
 	// 9. FORM TAMBAH — Validasi tanggal selesai < mulai
 	// =========================================
-	test('Validasi tanggal: selesai sebelum mulai', async ({ page }) => {
+	test('Kalender mencegah tanggal selesai sebelum tanggal mulai', async ({ page }) => {
 		const seed = await seedPegawaiWithKuota(page);
 		if (!seed) {
 			test.skip();
@@ -535,20 +536,29 @@ test.describe('E2E: Pengajuan Cuti', () => {
 			endDate: formatDate(end)
 		});
 
-		await submitPengajuanCuti(page);
-
-		// Cek error muncul (backend reject) ATAU tombol disabled
-		const errorLocator = page.locator(
-			'p.text-red-700, p.text-red-500, .bg-red-50 p, [role="alert"]'
+		// Klik tanggal lebih kecil dari start menjadikan tanggal itu awal rentang baru (1 hari).
+		await expect(page.getByText(/Pilih tanggal selesai/i)).toBeVisible();
+		await expect(page.locator(`[data-date="${formatDate(end)}"]`)).toHaveAttribute(
+			'aria-pressed',
+			'true'
 		);
-		const hasError = await errorLocator
-			.first()
-			.isVisible()
-			.catch(() => false);
+		await expect(page.locator(`[data-date="${formatDate(start)}"]`)).toHaveAttribute(
+			'aria-pressed',
+			'false'
+		);
 
-		const urlChanged = !page.url().includes('/cuti/tambah');
-
-		expect(hasError || !urlChanged).toBe(true);
+		// Klik tanggal lebih besar berikutnya membentuk rentang valid baru.
+		const later = new Date(end);
+		later.setDate(later.getDate() + 2);
+		await pilihTanggalKalender(page, formatDate(later));
+		await expect(page.locator(`[data-date="${formatDate(end)}"]`)).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		await expect(page.locator(`[data-date="${formatDate(later)}"]`)).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
 	});
 
 	// =========================================

@@ -19,6 +19,8 @@
 		dataTambahan?: DataTambahan;
 		lampiranFiles?: LampiranFileInput[];
 		existingLampiran?: LampiranCuti[];
+		onSchemaLoaded?: (schema: CutiFormSchema | null) => void;
+		onHolidaysSynced?: () => void;
 	}
 
 	let {
@@ -28,7 +30,9 @@
 		tanggalSelesai = '',
 		dataTambahan = $bindable<DataTambahan>({}),
 		lampiranFiles = $bindable<LampiranFileInput[]>([]),
-		existingLampiran = []
+		existingLampiran = [],
+		onSchemaLoaded,
+		onHolidaysSynced
 	}: Props = $props();
 
 	const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -57,6 +61,7 @@
 			schema = null;
 			schemaError = null;
 			schemaLoading = false;
+			untrack(() => onSchemaLoaded?.(null));
 			return;
 		}
 		schemaLoading = true;
@@ -66,6 +71,7 @@
 			.then((res) => {
 				if (seq !== schemaSeq) return;
 				schema = res;
+				untrack(() => onSchemaLoaded?.(res));
 				const allowedFields = new Set(res.fields.map((f) => f.key));
 				const allowedAttachments = new Set(res.attachments.map((a) => a.kategori));
 				untrack(() => {
@@ -82,6 +88,7 @@
 				if (seq !== schemaSeq) return;
 				schema = null;
 				schemaError = err instanceof Error ? err.message : 'Gagal memuat aturan form cuti.';
+				untrack(() => onSchemaLoaded?.(null));
 			})
 			.finally(() => {
 				if (seq === schemaSeq) schemaLoading = false;
@@ -139,6 +146,7 @@
 				return;
 			}
 			syncReload += 1;
+			onHolidaysSynced?.();
 		} catch (err: unknown) {
 			syncError = err instanceof Error ? err.message : 'Gagal sinkronisasi hari libur.';
 		} finally {
