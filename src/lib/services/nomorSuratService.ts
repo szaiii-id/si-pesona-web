@@ -107,7 +107,12 @@ export const nomorSuratService = {
 		const { blob, filename } = await apiClient.download(
 			`${ENDPOINT}/${jenis}/export/excel?${params.toString()}`
 		);
-		const fallback = jenis === 'spt' ? `SPT_${tahun}.xlsx` : `${jenis}_${tahun}.xlsx`;
+		const fallback =
+			jenis === 'spt'
+				? `SPT_${tahun}.xlsx`
+				: jenis === 'sppd'
+					? `SPPD_${tahun}.xlsx`
+					: `${jenis}_${tahun}.xlsx`;
 		triggerDownload(blob, filename || fallback);
 	}
 };

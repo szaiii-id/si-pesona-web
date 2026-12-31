@@ -4,6 +4,8 @@
 	import { user } from '$lib/stores/authStore';
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
 	import { suratTugasService } from '$lib/services/suratTugasService';
+	import { sppdService } from '$lib/services/sppdService';
+	import Modal from '$lib/components/ui/Modal.svelte';
 	import { triggerDownload } from '$lib/api/client';
 	import { formatNIPIndo, formatRentangTanggalIndo, susunDaftarUntuk } from '$lib/utils/suratTugas';
 	import { formatTanggalPendek } from '$lib/utils/tanggal';
@@ -15,6 +17,23 @@
 	let successMessage = $state<string | null>(null);
 	let downloading = $state<'docx' | 'pdf' | null>(null);
 	let isDeleting = $state(false);
+
+	let generateOpen = $state(false);
+	let generateLoading = $state(false);
+	let generateSubmitting = $state(false);
+	let generateError = $state('');
+	let existingSppdPegawai = $state<number[]>([]);
+	let selectedPegawai = $state<number[]>([]);
+	let generateForm = $state({
+		tanggal_dikeluarkan: spt.tanggal_surat,
+		perihal: spt.perihal,
+		alat_angkut: '',
+		tingkat_biaya: '',
+		tempat_berangkat: spt.ditetapkan_di || '',
+		pembebanan_skpd: '',
+		kode_sub_kegiatan: '',
+		kode_rekening: ''
+	});
 
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 	const daftarUntuk = $derived(
@@ -40,6 +59,75 @@
 			errorMessage = err instanceof Error ? err.message : 'Gagal mengunduh dokumen SPT.';
 		} finally {
 			downloading = null;
+		}
+	}
+
+	async function openGenerateSppd() {
+		generateOpen = true;
+		generateError = '';
+		generateLoading = true;
+		existingSppdPegawai = [];
+		selectedPegawai = [];
+		try {
+			const res = await sppdService.list({ surat_tugas_id: spt.id, limit: 100 });
+			existingSppdPegawai = res.data
+				.filter((item) => item.status !== 'batal')
+				.map((item) => item.pegawai_id);
+		} catch {
+			existingSppdPegawai = [];
+		}
+		selectedPegawai = spt.peserta
+			.filter(
+				(p) =>
+					typeof p.pegawai_id === 'number' &&
+					p.pegawai_id > 0 &&
+					!existingSppdPegawai.includes(p.pegawai_id)
+			)
+			.map((p) => p.pegawai_id as number);
+		generateLoading = false;
+	}
+
+	function toggleGeneratePegawai(id: number) {
+		if (existingSppdPegawai.includes(id)) return;
+		if (selectedPegawai.includes(id)) {
+			selectedPegawai = selectedPegawai.filter((x) => x !== id);
+		} else {
+			selectedPegawai = [...selectedPegawai, id];
+		}
+	}
+
+	async function submitGenerateSppd(event: Event) {
+		event.preventDefault();
+		if (generateSubmitting) return;
+		if (selectedPegawai.length === 0) {
+			generateError = 'Pilih minimal satu peserta SPT.';
+			return;
+		}
+		generateSubmitting = true;
+		generateError = '';
+		try {
+			const res = await sppdService.generateFromSpt(spt.id, {
+				pegawai_ids: selectedPegawai,
+				tanggal_dikeluarkan: generateForm.tanggal_dikeluarkan || undefined,
+				perihal: generateForm.perihal.trim() || undefined,
+				alat_angkut: generateForm.alat_angkut.trim() || undefined,
+				tingkat_biaya: generateForm.tingkat_biaya.trim() || undefined,
+				tempat_berangkat: generateForm.tempat_berangkat.trim() || undefined,
+				pembebanan_skpd: generateForm.pembebanan_skpd.trim() || undefined,
+				kode_sub_kegiatan: generateForm.kode_sub_kegiatan.trim() || undefined,
+				kode_rekening: generateForm.kode_rekening.trim() || undefined
+			});
+			const warnings = [...(res.warnings ?? []), ...res.data.flatMap((d) => d.warnings ?? [])];
+			const uniqueWarnings = [...new Set(warnings)];
+			generateOpen = false;
+			successMessage = `${res.data.length} SPPD berhasil dibuat dari SPT.`;
+			if (uniqueWarnings.length > 0) {
+				successMessage += ` Peringatan: ${uniqueWarnings.join(' ')}`;
+			}
+		} catch (err: unknown) {
+			generateError = err instanceof Error ? err.message : 'Gagal membuat SPPD dari SPT.';
+		} finally {
+			generateSubmitting = false;
 		}
 	}
 
@@ -108,6 +196,13 @@
 					{downloading === 'pdf' ? 'Menyiapkan...' : 'Cetak PDF (.pdf)'}
 				</button>
 				{#if isOperator}
+					<button
+						type="button"
+						onclick={openGenerateSppd}
+						class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+					>
+						Buat SPPD dari SPT
+					</button>
 					<a
 						href={`/surat-tugas/${spt.id}/edit`}
 						class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
@@ -295,3 +390,175 @@
 		</div>
 	</div>
 </div>
+
+<Modal
+	isOpen={generateOpen}
+	title="Buat SPPD dari SPT"
+	onClose={() => (generateOpen = false)}
+	maxWidth="max-w-2xl"
+>
+	<form onsubmit={submitGenerateSppd} class="space-y-4">
+		{#if generateError}
+			<div class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+				{generateError}
+			</div>
+		{/if}
+		{#if generateLoading}
+			<p class="text-sm text-gray-500">Memeriksa SPPD aktif peserta...</p>
+		{:else}
+			<div>
+				<p class="mb-2 text-sm font-medium text-gray-700">Checklist Peserta</p>
+				<ul class="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-gray-100 p-3">
+					{#each spt.peserta as peserta (peserta.id)}
+						{@const pid = peserta.pegawai_id}
+						{@const sudahAda = typeof pid === 'number' && existingSppdPegawai.includes(pid)}
+						{@const disabled = !pid || sudahAda}
+						<li class="flex items-start gap-3 text-sm">
+							<input
+								type="checkbox"
+								checked={typeof pid === 'number' && selectedPegawai.includes(pid)}
+								{disabled}
+								onchange={() => typeof pid === 'number' && toggleGeneratePegawai(pid)}
+								id={`sppd_peserta_${peserta.id}`}
+								class="mt-1 h-4 w-4 rounded border-gray-300"
+							/>
+							<label
+								for={`sppd_peserta_${peserta.id}`}
+								class={disabled ? 'text-gray-400' : 'text-gray-700'}
+							>
+								<span class="font-medium">{peserta.urutan}. {peserta.nama}</span>
+								<span class="ml-1 font-mono text-xs text-gray-400">
+									{peserta.nip}
+								</span>
+								{#if sudahAda}
+									<span class="ml-1 text-xs font-medium text-amber-700">
+										(SPPD aktif sudah ada)
+									</span>
+								{:else if !pid}
+									<span class="ml-1 text-xs text-red-600">(data pegawai tidak tersedia)</span>
+								{/if}
+							</label>
+						</li>
+					{/each}
+				</ul>
+			</div>
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				<div>
+					<label for="gen_sppd_tanggal" class="mb-1 block text-sm font-medium text-gray-700">
+						Tanggal Dikeluarkan
+					</label>
+					<input
+						id="gen_sppd_tanggal"
+						type="date"
+						bind:value={generateForm.tanggal_dikeluarkan}
+						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+					/>
+				</div>
+				<div>
+					<label for="gen_sppd_perihal" class="mb-1 block text-sm font-medium text-gray-700">
+						Perihal
+					</label>
+					<input
+						id="gen_sppd_perihal"
+						type="text"
+						bind:value={generateForm.perihal}
+						maxlength="5000"
+						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+					/>
+				</div>
+				<div>
+					<label for="gen_sppd_alat_angkut" class="mb-1 block text-sm font-medium text-gray-700">
+						Alat Angkut
+					</label>
+					<input
+						id="gen_sppd_alat_angkut"
+						type="text"
+						bind:value={generateForm.alat_angkut}
+						maxlength="200"
+						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+					/>
+				</div>
+				<div>
+					<label for="gen_sppd_tingkat_biaya" class="mb-1 block text-sm font-medium text-gray-700">
+						Tingkat Biaya
+					</label>
+					<input
+						id="gen_sppd_tingkat_biaya"
+						type="text"
+						bind:value={generateForm.tingkat_biaya}
+						maxlength="200"
+						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+					/>
+				</div>
+				<div>
+					<label
+						for="gen_sppd_tempat_berangkat"
+						class="mb-1 block text-sm font-medium text-gray-700"
+					>
+						Tempat Berangkat
+					</label>
+					<input
+						id="gen_sppd_tempat_berangkat"
+						type="text"
+						bind:value={generateForm.tempat_berangkat}
+						maxlength="255"
+						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+					/>
+				</div>
+				<div>
+					<label for="gen_sppd_pembebanan" class="mb-1 block text-sm font-medium text-gray-700">
+						Pembebanan SKPD
+					</label>
+					<input
+						id="gen_sppd_pembebanan"
+						type="text"
+						bind:value={generateForm.pembebanan_skpd}
+						maxlength="2000"
+						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+					/>
+				</div>
+				<div>
+					<label for="gen_sppd_kode_sub" class="mb-1 block text-sm font-medium text-gray-700">
+						Kode Sub Kegiatan
+					</label>
+					<input
+						id="gen_sppd_kode_sub"
+						type="text"
+						bind:value={generateForm.kode_sub_kegiatan}
+						maxlength="100"
+						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+					/>
+				</div>
+				<div>
+					<label for="gen_sppd_kode_rekening" class="mb-1 block text-sm font-medium text-gray-700">
+						Kode Rekening
+					</label>
+					<input
+						id="gen_sppd_kode_rekening"
+						type="text"
+						bind:value={generateForm.kode_rekening}
+						maxlength="100"
+						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+					/>
+				</div>
+			</div>
+		{/if}
+		<div class="flex justify-end gap-3 border-t border-gray-100 pt-4">
+			<button
+				type="button"
+				onclick={() => (generateOpen = false)}
+				disabled={generateSubmitting}
+				class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+			>
+				Batal
+			</button>
+			<button
+				type="submit"
+				disabled={generateSubmitting || generateLoading}
+				class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+			>
+				{generateSubmitting ? 'Memproses...' : 'Buat SPPD'}
+			</button>
+		</div>
+	</form>
+</Modal>
