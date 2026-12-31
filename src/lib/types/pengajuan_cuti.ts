@@ -45,8 +45,11 @@ export interface PengajuanCuti {
 	alamat_selama_cuti: string;
 	telepon_selama_cuti: string;
 
-	// Surat
-	nomor_urut_surat: string;
+	// Surat — komponen nomor terpisah + nomor lengkap hasil gabungan
+	kode_klasifikasi_surat: string;
+	nomor_surat_keluar: string;
+	nama_instansi: string;
+	tahun_surat: number;
 	nomor_surat_lengkap: string;
 	tanggal_surat: string;
 
@@ -95,7 +98,9 @@ export interface CreatePengajuanCutiRequest {
 	tanggal_selesai: string;
 	alamat_selama_cuti: string;
 	telepon_selama_cuti: string;
-	nomor_urut_surat: string;
+	kode_klasifikasi_surat: string;
+	nomor_surat_keluar: string;
+	tahun_surat: number;
 	tanggal_surat: string;
 	tanggal_libur: PengajuanCutiLiburRequest[];
 	data_tambahan?: DataTambahan;
@@ -111,7 +116,9 @@ export interface UpdatePengajuanCutiRequest {
 	tanggal_selesai: string;
 	alamat_selama_cuti: string;
 	telepon_selama_cuti: string;
-	nomor_urut_surat: string;
+	kode_klasifikasi_surat: string;
+	nomor_surat_keluar: string;
+	tahun_surat: number;
 	tanggal_surat: string;
 	tanggal_libur: PengajuanCutiLiburRequest[];
 	data_tambahan?: DataTambahan;

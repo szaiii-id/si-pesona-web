@@ -148,7 +148,9 @@ async function seedPengajuanCuti(
 			tanggal_selesai: formatDate(end),
 			alamat_selama_cuti: 'Jl. Testing No. 1',
 			telepon_selama_cuti: '081234567890',
-			nomor_urut_surat: '999',
+			kode_klasifikasi_surat: '800.1.11.4',
+			nomor_surat_keluar: '999',
+			tahun_surat: today.getFullYear(),
 			tanggal_surat: formatDate(today),
 			tanggal_libur: []
 		}
@@ -298,8 +300,8 @@ async function fillFormPengajuanCuti(
 		await teleponInput.fill('081234567890');
 	}
 
-	// ─── Nomor Urut Surat ───
-	const nomorInput = page.locator('#nomor_urut');
+	// ─── Nomor Surat Keluar ───
+	const nomorInput = page.locator('#nomor_surat_keluar');
 	if (await nomorInput.isVisible().catch(() => false)) {
 		await nomorInput.fill(options.nomorUrutSurat ?? '999');
 	}
@@ -456,7 +458,12 @@ test.describe('E2E: Pengajuan Cuti', () => {
 		await expect(page.getByTestId('range-summary')).toBeVisible();
 		await expect(page.locator('#alamat')).toBeVisible();
 		await expect(page.locator('#telepon')).toBeVisible();
+		await expect(page.locator('#kode_klasifikasi_surat')).toBeVisible();
+		await expect(page.locator('#nomor_surat_keluar')).toBeVisible();
+		await expect(page.locator('#nama_instansi')).toBeVisible();
+		await expect(page.locator('#tahun_surat')).toBeVisible();
 		await expect(page.locator('#tanggal_surat')).toBeVisible();
+		await expect(page.getByTestId('preview-nomor-surat')).toBeVisible();
 	});
 
 	// =========================================

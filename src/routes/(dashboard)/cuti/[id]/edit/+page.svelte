@@ -5,7 +5,9 @@
 	import type { DataTambahan, LampiranFileInput, SatuanDurasi } from '$lib/types/cuti_form';
 	import DynamicCutiForm from '$lib/components/cuti/DynamicCutiForm.svelte';
 	import DateRangeCalendar from '$lib/components/cuti/DateRangeCalendar.svelte';
+	import NomorSuratFields from '$lib/components/cuti/NomorSuratFields.svelte';
 	import { parseLocalDate } from '$lib/utils/tanggal';
+	import { formatNomorSuratCuti, parseTahunSurat } from '$lib/utils/nomorSurat';
 
 	let { data }: { data: PageData } = $props();
 
@@ -16,9 +18,21 @@
 		tanggal_selesai: data.cuti.tanggal_selesai,
 		alamat_selama_cuti: data.cuti.alamat_selama_cuti,
 		telepon_selama_cuti: data.cuti.telepon_selama_cuti,
-		nomor_urut_surat: data.cuti.nomor_urut_surat || '',
+		kode_klasifikasi_surat: data.cuti.kode_klasifikasi_surat || '',
+		nomor_surat_keluar: data.cuti.nomor_surat_keluar || '',
+		tahun_surat: String(data.cuti.tahun_surat || new Date().getFullYear()),
 		tanggal_surat: data.cuti.tanggal_surat
 	});
+
+	let namaInstansi = data.cuti.nama_instansi || '';
+	let previewNomorSurat = $derived(
+		formatNomorSuratCuti({
+			kode_klasifikasi_surat: form.kode_klasifikasi_surat,
+			nomor_surat_keluar: form.nomor_surat_keluar,
+			nama_instansi: namaInstansi,
+			tahun_surat: form.tahun_surat
+		})
+	);
 
 	let dataTambahan = $state<DataTambahan>({ ...(data.cuti.data_tambahan ?? {}) });
 	let lampiranFiles = $state<LampiranFileInput[]>([]);
@@ -73,6 +87,11 @@
 
 		errorMessage = null;
 		if (!validateDates()) return;
+		const tahunSurat = parseTahunSurat(form.tahun_surat);
+		if (tahunSurat === null) {
+			errorMessage = 'Tahun surat wajib diisi (1900-2200).';
+			return;
+		}
 
 		isSubmitting = true;
 
@@ -86,7 +105,9 @@
 					tanggal_selesai: form.tanggal_selesai,
 					alamat_selama_cuti: form.alamat_selama_cuti,
 					telepon_selama_cuti: form.telepon_selama_cuti,
-					nomor_urut_surat: form.nomor_urut_surat,
+					kode_klasifikasi_surat: form.kode_klasifikasi_surat.trim(),
+					nomor_surat_keluar: form.nomor_surat_keluar.trim(),
+					tahun_surat: tahunSurat,
 					tanggal_surat: form.tanggal_surat,
 					tanggal_libur: data.cuti.tanggal_libur,
 					data_tambahan: dataTambahan
@@ -230,36 +251,14 @@
 		</div>
 
 		<!-- Surat -->
-		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">Surat</h2>
-
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-				<div>
-					<label for="nomor_urut" class="mb-1 block text-sm font-medium text-gray-700">
-						Nomor Urut Surat
-					</label>
-					<input
-						id="nomor_urut"
-						type="text"
-						bind:value={form.nomor_urut_surat}
-						placeholder="cth: 1893"
-						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-					/>
-				</div>
-				<div>
-					<label for="tanggal_surat" class="mb-1 block text-sm font-medium text-gray-700">
-						Tanggal Surat <span class="text-red-500">*</span>
-					</label>
-					<input
-						id="tanggal_surat"
-						type="date"
-						bind:value={form.tanggal_surat}
-						required
-						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-					/>
-				</div>
-			</div>
-		</div>
+		<NomorSuratFields
+			bind:kode_klasifikasi_surat={form.kode_klasifikasi_surat}
+			bind:nomor_surat_keluar={form.nomor_surat_keluar}
+			bind:tahun_surat={form.tahun_surat}
+			nama_instansi={namaInstansi}
+			bind:tanggal_surat={form.tanggal_surat}
+			preview={previewNomorSurat}
+		/>
 
 		<!-- Aksi -->
 		<div class="flex flex-wrap justify-end gap-3">

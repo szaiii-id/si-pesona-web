@@ -95,7 +95,9 @@ describe('Cuti per jenis service', () => {
 				tanggal_selesai: '2027-02-14',
 				alamat_selama_cuti: 'Banjarbaru',
 				telepon_selama_cuti: '0812',
-				nomor_urut_surat: '004',
+				kode_klasifikasi_surat: '800.1.11.4',
+				nomor_surat_keluar: '004',
+				tahun_surat: 2026,
 				tanggal_surat: '2026-12-30',
 				tanggal_libur: [],
 				data_tambahan: { nomor_surat_dokter: '445/123' }
@@ -123,7 +125,9 @@ describe('Cuti per jenis service', () => {
 				tanggal_selesai: '2027-02-14',
 				alamat_selama_cuti: 'Banjarbaru',
 				telepon_selama_cuti: '0812',
-				nomor_urut_surat: '004',
+				kode_klasifikasi_surat: '800.1.11.4',
+				nomor_surat_keluar: '004',
+				tahun_surat: 2026,
 				tanggal_surat: '2026-12-30',
 				tanggal_libur: [],
 				data_tambahan: {}

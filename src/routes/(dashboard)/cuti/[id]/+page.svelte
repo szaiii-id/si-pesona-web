@@ -239,6 +239,42 @@
 		</div>
 	</div>
 
+	<!-- Surat -->
+	<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+		<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">Surat</h2>
+		<div class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+			<div class="flex justify-between gap-4 sm:col-span-2">
+				<span class="text-gray-500">Nomor Surat</span>
+				<span
+					data-testid="nomor-surat-lengkap"
+					class="text-right font-mono font-medium text-gray-800"
+				>
+					{cuti.nomor_surat_lengkap || '-'}
+				</span>
+			</div>
+			<div class="flex justify-between gap-4">
+				<span class="text-gray-500">Kode Klasifikasi</span>
+				<span class="font-medium text-gray-800">{cuti.kode_klasifikasi_surat || '-'}</span>
+			</div>
+			<div class="flex justify-between gap-4">
+				<span class="text-gray-500">Nomor Surat Keluar</span>
+				<span class="font-medium text-gray-800">{cuti.nomor_surat_keluar || '-'}</span>
+			</div>
+			<div class="flex justify-between gap-4">
+				<span class="text-gray-500">Nama Instansi</span>
+				<span class="font-medium text-gray-800">{cuti.nama_instansi || '-'}</span>
+			</div>
+			<div class="flex justify-between gap-4">
+				<span class="text-gray-500">Tahun Surat</span>
+				<span class="font-medium text-gray-800">{cuti.tahun_surat || '-'}</span>
+			</div>
+			<div class="flex justify-between gap-4">
+				<span class="text-gray-500">Tanggal Surat</span>
+				<span class="font-medium text-gray-800">{formatTanggal(cuti.tanggal_surat)}</span>
+			</div>
+		</div>
+	</div>
+
 	<!-- Rincian Hari -->
 	{#if cuti.tanggal_libur.length > 0}
 		<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
