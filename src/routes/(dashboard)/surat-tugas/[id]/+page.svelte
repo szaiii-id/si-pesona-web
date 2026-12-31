@@ -152,6 +152,12 @@
 		</h2>
 		<div class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
 			<div class="flex justify-between gap-3">
+				<span class="text-gray-500">Kode Klasifikasi SPT</span>
+				<span class="text-right font-medium text-gray-800">
+					{spt.kode_klasifikasi_spt || '-'}
+				</span>
+			</div>
+			<div class="flex justify-between gap-3">
 				<span class="text-gray-500">Nomor Surat</span>
 				<span class="text-right font-medium text-gray-800">
 					{spt.nomor_surat || 'Belum bernomor'}

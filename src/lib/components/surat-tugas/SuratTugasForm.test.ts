@@ -57,14 +57,14 @@ const instansi: Instansi = {
 
 const pegawai = [
 	{
-		id: 1,
-		nip: '199001012020011001',
-		nama: 'Pegawai Satu',
+		id: 11,
+		nip: '197508222010011005',
+		nama: 'AHMADIN',
 		gelar_depan: '',
-		gelar_belakang: 'S.Kom',
-		nama_panggilan: 'Satu',
+		gelar_belakang: 'SE',
+		nama_panggilan: 'Ahmadin',
 		status_pegawai_id: 1,
-		status_pegawai: 'PNS',
+		status_pegawai: 'Aktif',
 		pendidikan_akhir: '',
 		avatar_url: '',
 		tgl_berhenti: null,
@@ -72,14 +72,14 @@ const pegawai = [
 		updated_at: ''
 	},
 	{
-		id: 2,
-		nip: '199202022021011002',
-		nama: 'Pegawai Dua',
+		id: 12,
+		nip: '197003251994032004',
+		nama: 'ST MILIAN SARI',
 		gelar_depan: '',
-		gelar_belakang: 'S.E',
-		nama_panggilan: 'Dua',
+		gelar_belakang: 'S.AP',
+		nama_panggilan: 'Milian',
 		status_pegawai_id: 1,
-		status_pegawai: 'PNS',
+		status_pegawai: 'Aktif',
 		pendidikan_akhir: '',
 		avatar_url: '',
 		tgl_berhenti: null,
@@ -88,18 +88,10 @@ const pegawai = [
 	}
 ] satisfies Pegawai[];
 
-const defaults = {
-	ditetapkan_di: 'Contoh Kota',
-	penandatangan_label: 'KEPALA DINAS',
-	penandatangan_nama: 'Drs. Pejabat Contoh',
-	penandatangan_pangkat: 'Pembina Utama',
-	penandatangan_nip: '197001011990031001',
-	paraf_hierarki: ['Kepala Bidang', 'Kepala Seksi']
-};
-
 const existing: SuratTugas = {
 	id: 5,
 	tahun_surat: 2026,
+	kode_klasifikasi_spt: '000.1.2.3',
 	nomor_urut: 1100,
 	nomor_surat: '000.1.2.3/1100/DISPENDIK/2026',
 	tanggal_surat: '2026-10-02',
@@ -110,7 +102,9 @@ const existing: SuratTugas = {
 	tempat_tujuan: 'Aula Dinas',
 	tanggal_mulai: '2026-10-08',
 	tanggal_selesai: '2026-10-10',
-	pengaju_nama: 'Kepala Bidang',
+	pengaju_pegawai_id: 11,
+	pengaju_nama: 'AHMADIN SE',
+	pengaju_nip: '197508222010011005',
 	ditetapkan_di: 'Contoh Kota',
 	penandatangan_label: 'KEPALA DINAS',
 	penandatangan_nama: 'Drs. Pejabat Contoh',
@@ -120,9 +114,9 @@ const existing: SuratTugas = {
 	peserta: [
 		{
 			id: 1,
-			pegawai_id: 1,
-			nama: 'Pegawai Satu S.Kom',
-			nip: '199001012020011001',
+			pegawai_id: 11,
+			nama: 'AHMADIN SE',
+			nip: '197508222010011005',
 			jabatan: 'Analis',
 			pangkat_golongan: null,
 			urutan: 1
@@ -167,12 +161,6 @@ describe('SuratTugasForm', () => {
 			data: pegawai,
 			pagination: { page: 1, limit: 20, total: 2, total_pages: 1 }
 		});
-		vi.mocked(suratTugasService.nextNomor).mockResolvedValue({
-			tahun: 2026,
-			nomor_urut: 1100,
-			nomor_surat: '000.1.2.3/1100/DISPENDIK/2026'
-		});
-		vi.mocked(suratTugasService.defaults).mockResolvedValue(defaults);
 		vi.mocked(suratTugasService.create).mockResolvedValue({ ...existing, id: 9 });
 		vi.mocked(suratTugasService.update).mockResolvedValue(existing);
 	});
@@ -181,24 +169,19 @@ describe('SuratTugasForm', () => {
 		cleanup();
 	});
 
-	it('menampilkan pratinjau paragraf Untuk dan nomor otomatis dari pengaturan', async () => {
+	it('mengisi kode klasifikasi dari pengaturan, tanpa field nomor manual dan penandatangan', async () => {
 		render(SuratTugasForm, { props: { mode: 'tambah', onSaved: vi.fn() } });
 		await waitFor(() => expect(instansiService.get).toHaveBeenCalled());
-		await waitFor(() => expect(suratTugasService.nextNomor).toHaveBeenCalled());
-		expect(screen.getByLabelText(/Tahun Surat/i)).toHaveValue(new Date().getFullYear());
-
-		await fireEvent.input(screen.getByLabelText(/Tahun Surat/i), {
-			target: { value: '2027' }
-		});
 		await waitFor(() =>
-			expect(suratTugasService.nextNomor).toHaveBeenLastCalledWith(expect.any(String), 2027)
+			expect(screen.getByLabelText(/Kode Klasifikasi SPT/i)).toHaveValue('000.1.2.3')
 		);
-
-		const nomorUrut = screen.getByLabelText(/Nomor Urut SPT/i) as HTMLInputElement;
-		await waitFor(() => expect(nomorUrut.value).toBe('1100'));
-		expect(screen.getByLabelText(/Nomor Surat Lengkap/i)).toHaveValue(
-			'000.1.2.3/1100/DISPENDIK/2026'
-		);
+		expect(screen.getByLabelText(/Tahun Surat/i)).toHaveValue(new Date().getFullYear());
+		expect(screen.queryByLabelText(/Nomor Urut SPT/i)).not.toBeInTheDocument();
+		expect(screen.queryByLabelText(/Nomor Surat Lengkap/i)).not.toBeInTheDocument();
+		expect(screen.queryByText(/Penandatangan & Paraf Hierarki/i)).not.toBeInTheDocument();
+		expect(screen.queryByText(/Paraf Hierarki/i)).not.toBeInTheDocument();
+		expect(suratTugasService.nextNomor).not.toHaveBeenCalled();
+		expect(suratTugasService.defaults).not.toHaveBeenCalled();
 
 		await setDate(/Tanggal Mulai/i, '2026-10-08');
 		await setDate(/Tanggal Selesai/i, '2026-10-10');
@@ -214,7 +197,7 @@ describe('SuratTugasForm', () => {
 		);
 	});
 
-	it('menambah peserta, mengubah urutan, dan mengirim payload dengan paraf otomatis', async () => {
+	it('menambah peserta, mengubah urutan, memilih pengaju pegawai, dan mengirim payload', async () => {
 		const onSaved = vi.fn();
 		render(SuratTugasForm, { props: { mode: 'tambah', onSaved } });
 		await fillRequiredFields();
@@ -224,21 +207,26 @@ describe('SuratTugasForm', () => {
 		await setDate(/^Tanggal Surat/i, today);
 
 		await waitFor(() =>
-			expect(screen.getByRole('button', { name: /Pegawai Satu/ })).toBeInTheDocument()
+			expect(screen.getByRole('button', { name: /AHMADIN/ })).toBeInTheDocument()
 		);
-		await fireEvent.click(screen.getByRole('button', { name: /Pegawai Satu/ }));
-		await waitFor(() => expect(screen.getByText('1. Pegawai Satu S.Kom')).toBeInTheDocument());
-		await fireEvent.click(screen.getByRole('button', { name: /Pegawai Dua/ }));
-		await waitFor(() => expect(screen.getByText('2. Pegawai Dua S.E')).toBeInTheDocument());
+		await fireEvent.click(screen.getByRole('button', { name: /AHMADIN/ }));
+		await waitFor(() => expect(screen.getByText('1. AHMADIN SE')).toBeInTheDocument());
+		await fireEvent.click(screen.getByRole('button', { name: /ST MILIAN SARI/ }));
+		await waitFor(() => expect(screen.getByText('2. ST MILIAN SARI S.AP')).toBeInTheDocument());
 
-		await fireEvent.click(screen.getByRole('button', { name: 'Naikkan Pegawai Dua S.E' }));
-		expect(screen.getByText('1. Pegawai Dua S.E')).toBeInTheDocument();
-		expect(screen.getByText('2. Pegawai Satu S.Kom')).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: 'Naikkan ST MILIAN SARI S.AP' }));
+		expect(screen.getByText('1. ST MILIAN SARI S.AP')).toBeInTheDocument();
+		expect(screen.getByText('2. AHMADIN SE')).toBeInTheDocument();
 
+		// Pilih pengaju/penanggung jawab dari master pegawai.
+		await fireEvent.input(screen.getByLabelText(/Pengaju \/ Penanggung Jawab/i), {
+			target: { value: 'AHMADIN' }
+		});
 		await waitFor(() =>
-			expect(screen.getByText(/Default: Kepala Bidang → Kepala Seksi/)).toBeInTheDocument()
+			expect(screen.getByRole('button', { name: /AHMADIN.*Pilih/i })).toBeInTheDocument()
 		);
-		expect(screen.getByLabelText(/Nama Penandatangan/i)).toHaveValue('Drs. Pejabat Contoh');
+		await fireEvent.click(screen.getByRole('button', { name: /AHMADIN.*Pilih/i }));
+		expect(screen.getByTestId('pengaju-terpilih')).toHaveTextContent('AHMADIN SE');
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Simpan SPT' }));
 		await waitFor(() => expect(suratTugasService.create).toHaveBeenCalledTimes(1));
@@ -246,52 +234,54 @@ describe('SuratTugasForm', () => {
 		expect(payload).toMatchObject({
 			tanggal_surat: today,
 			tahun_surat: new Date().getFullYear(),
-			auto_nomor: true,
-			nomor_urut: null,
-			nomor_surat: null,
+			kode_klasifikasi_spt: '000.1.2.3',
 			perihal: 'Koordinasi Sertifikasi',
 			untuk: 'Dalam Rangka Koordinasi',
 			tujuan_daerah: 'Surabaya',
 			tempat_tujuan: 'Dinas Pariwisata Jawa Timur',
 			tanggal_mulai: '2026-10-08',
 			tanggal_selesai: '2026-10-10',
-			ditetapkan_di: 'Contoh Kota',
-			penandatangan_label: 'KEPALA DINAS',
-			penandatangan_nama: 'Drs. Pejabat Contoh',
-			paraf_hierarki: null,
-			peserta: [{ pegawai_id: 2 }, { pegawai_id: 1 }]
+			pengaju_pegawai_id: 11,
+			pengaju_nama: 'AHMADIN SE',
+			peserta: [{ pegawai_id: 12 }, { pegawai_id: 11 }]
 		});
+		expect(payload).not.toHaveProperty('nomor_urut');
+		expect(payload).not.toHaveProperty('nomor_surat');
+		expect(payload).not.toHaveProperty('auto_nomor');
+		expect(payload).not.toHaveProperty('penandatangan_nama');
+		expect(payload).not.toHaveProperty('paraf_hierarki');
+		expect(payload).not.toHaveProperty('ditetapkan_di');
 		await waitFor(() => expect(onSaved).toHaveBeenCalled());
 	});
 
-	it('mode edit memuat snapshot, override paraf manual, dan mengirim update', async () => {
+	it('mode edit memuat kode klasifikasi dan pengaju pegawai lalu mengirim update', async () => {
 		const onSaved = vi.fn();
 		render(SuratTugasForm, { props: { mode: 'edit', initial: existing, onSaved } });
 
+		expect(screen.getByLabelText(/Kode Klasifikasi SPT/i)).toHaveValue('000.1.2.3');
 		expect(screen.getByLabelText(/Perihal \/ Nama Kegiatan/i)).toHaveValue('Rapat Lama');
-		expect(screen.getByLabelText(/Nomor Surat Lengkap/i)).toHaveValue(
-			'000.1.2.3/1100/DISPENDIK/2026'
-		);
-		expect(screen.getByLabelText('Paraf hierarki 1')).toHaveValue('Kepala Bidang');
-		expect(screen.getByLabelText('Paraf hierarki 2')).toHaveValue('Kepala Seksi');
-		expect(screen.getByText('1. Pegawai Satu S.Kom')).toBeInTheDocument();
+		expect(screen.getByTestId('pengaju-terpilih')).toHaveTextContent('AHMADIN SE');
+		expect(screen.getByText('1. AHMADIN SE')).toBeInTheDocument();
+		expect(screen.queryByLabelText(/Nomor Surat Lengkap/i)).not.toBeInTheDocument();
 		expect(suratTugasService.nextNomor).not.toHaveBeenCalled();
 
-		await fireEvent.input(screen.getByLabelText('Paraf hierarki 2'), {
-			target: { value: 'Kepala Seksi Revisi' }
+		await fireEvent.input(screen.getByLabelText(/Kode Klasifikasi SPT/i), {
+			target: { value: '900.1' }
 		});
 		await fireEvent.click(screen.getByRole('button', { name: 'Simpan SPT' }));
 		await waitFor(() => expect(suratTugasService.update).toHaveBeenCalledTimes(1));
 		const [id, payload] = vi.mocked(suratTugasService.update).mock.calls[0];
 		expect(id).toBe(5);
 		expect(payload).toMatchObject({
-			auto_nomor: false,
-			nomor_urut: 1100,
-			nomor_surat: '000.1.2.3/1100/DISPENDIK/2026',
+			tahun_surat: 2026,
+			kode_klasifikasi_spt: '900.1',
 			perihal: 'Rapat Lama',
-			paraf_hierarki: ['Kepala Bidang', 'Kepala Seksi Revisi'],
-			peserta: [{ pegawai_id: 1 }]
+			pengaju_pegawai_id: 11,
+			pengaju_nama: 'AHMADIN SE',
+			peserta: [{ pegawai_id: 11 }]
 		});
+		expect(payload).not.toHaveProperty('nomor_surat');
+		expect(payload).not.toHaveProperty('penandatangan_nama');
 		await waitFor(() => expect(onSaved).toHaveBeenCalled());
 	});
 
@@ -301,9 +291,9 @@ describe('SuratTugasForm', () => {
 		await setDate(/Tanggal Mulai/i, '2026-10-10');
 		await setDate(/Tanggal Selesai/i, '2026-10-08');
 		await waitFor(() =>
-			expect(screen.getByRole('button', { name: /Pegawai Satu/ })).toBeInTheDocument()
+			expect(screen.getByRole('button', { name: /AHMADIN/ })).toBeInTheDocument()
 		);
-		await fireEvent.click(screen.getByRole('button', { name: /Pegawai Satu/ }));
+		await fireEvent.click(screen.getByRole('button', { name: /AHMADIN/ }));
 		await fireEvent.click(screen.getByRole('button', { name: 'Simpan SPT' }));
 		expect(await screen.findByRole('alert')).toHaveTextContent(
 			'tidak boleh lebih awal dari tanggal mulai'

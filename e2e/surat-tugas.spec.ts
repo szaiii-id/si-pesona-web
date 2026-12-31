@@ -61,6 +61,7 @@ function buatItemBaru() {
 	return {
 		id: 5,
 		tahun_surat: 2026,
+		kode_klasifikasi_spt: '000.1.2.3',
 		nomor_urut: 1100,
 		nomor_surat: '000.1.2.3/1100/DISPAR/2026',
 		tanggal_surat: '2026-10-02',
@@ -71,7 +72,9 @@ function buatItemBaru() {
 		tempat_tujuan: 'Dinas Kebudayaan dan Pariwisata Provinsi Jawa Timur, Kota Surabaya',
 		tanggal_mulai: '2026-10-08',
 		tanggal_selesai: '2026-10-10',
-		pengaju_nama: 'Kepala Bidang Pengembangan Destinasi',
+		pengaju_pegawai_id: 11,
+		pengaju_nama: 'Rizaldy Firdaus S.Pd',
+		pengaju_nip: '199210142025211102',
 		ditetapkan_di: instansi.spt_ditetapkan_di,
 		penandatangan_label: instansi.spt_penandatangan_label,
 		penandatangan_nama: instansi.spt_penandatangan_nama,
@@ -273,15 +276,15 @@ test.describe('E2E: Surat Perintah Tugas', () => {
 		await expect(page.getByRole('heading', { name: 'Tambah Surat Perintah Tugas' })).toBeVisible();
 
 		await expect(page.locator('#spt_tahun_surat')).toHaveValue(String(new Date().getFullYear()));
-		await expect(page.locator('#spt_nomor_urut')).toHaveValue('1100');
-		await expect(page.locator('#spt_nomor_surat')).toHaveValue('000.1.2.3/1100/DISPAR/2026');
+		await expect(page.locator('#spt_kode_klasifikasi_spt')).toHaveValue('000.1.2.3');
+		await expect(page.locator('#spt_nomor_urut')).toHaveCount(0);
+		await expect(page.locator('#spt_nomor_surat')).toHaveCount(0);
 		await page.locator('#spt_tanggal_surat').fill('2026-10-02');
 		await page.locator('#spt_perihal').fill('Koordinasi Sertifikasi Halal');
 		await page.locator('#spt_dasar_0').fill('DPA-SKPD Dinas Pariwisata Nomor 123 Tahun 2026');
 
 		await expect(page.getByRole('button', { name: /Rizaldy Firdaus/ })).toBeVisible();
 		await page.getByRole('button', { name: /Rizaldy Firdaus/ }).click();
-		await expect(page.locator('#spt_penandatangan_nama')).toHaveValue('Iwan Fitriady, S.H., M.H');
 
 		await page.locator('#spt_tujuan_daerah').fill('Surabaya');
 		await page
@@ -290,7 +293,10 @@ test.describe('E2E: Surat Perintah Tugas', () => {
 		await page.locator('#spt_tanggal_mulai').fill('2026-10-08');
 		await page.locator('#spt_tanggal_selesai').fill('2026-10-10');
 		await page.locator('#spt_untuk').fill('Dalam Rangka Koordinasi dan Konsultasi');
-		await page.locator('#spt_pengaju').fill('Kepala Bidang Pengembangan Destinasi');
+		await page.locator('#spt_pengaju_search').fill('Rizaldy');
+		await expect(page.getByRole('button', { name: /Rizaldy.*Pilih/i })).toBeVisible();
+		await page.getByRole('button', { name: /Rizaldy.*Pilih/i }).click();
+		await expect(page.getByTestId('pengaju-terpilih')).toContainText('Rizaldy Firdaus S.Pd');
 
 		await expect(page.getByTestId('spt-untuk-preview')).toHaveText(
 			'Dalam Rangka Koordinasi dan Konsultasi pada Tanggal 8 s.d. 10 Oktober 2026 di Dinas Kebudayaan dan Pariwisata Provinsi Jawa Timur, Kota Surabaya.'
@@ -302,11 +308,16 @@ test.describe('E2E: Surat Perintah Tugas', () => {
 		await expect(page.getByText('Koordinasi Sertifikasi Halal').first()).toBeVisible();
 		expect(payloadTerkirim).toMatchObject({
 			tahun_surat: new Date().getFullYear(),
-			auto_nomor: true,
+			kode_klasifikasi_spt: '000.1.2.3',
+			pengaju_pegawai_id: 11,
+			pengaju_nama: 'Rizaldy Firdaus S.Pd',
 			perihal: 'Koordinasi Sertifikasi Halal',
 			tujuan_daerah: 'Surabaya',
 			peserta: [{ pegawai_id: 11 }]
 		});
+		expect(payloadTerkirim).not.toHaveProperty('nomor_urut');
+		expect(payloadTerkirim).not.toHaveProperty('nomor_surat');
+		expect(payloadTerkirim).not.toHaveProperty('penandatangan_nama');
 
 		const wordPromise = page.waitForEvent('download');
 		await page.getByRole('button', { name: 'Cetak Word (.docx)' }).click();
