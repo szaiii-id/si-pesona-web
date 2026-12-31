@@ -38,11 +38,16 @@ export const suratTugasService = {
 		return apiClient.get<SuratTugas>(`${ENDPOINT}/${id}`, { customFetch });
 	},
 
-	nextNomor: async (tanggal: string, customFetch?: typeof fetch): Promise<NextNomorSuratTugas> => {
-		return apiClient.get<NextNomorSuratTugas>(
-			`${ENDPOINT}/next-nomor?tanggal=${encodeURIComponent(tanggal)}`,
-			{ customFetch }
-		);
+	nextNomor: async (
+		tanggal: string,
+		tahun?: number,
+		customFetch?: typeof fetch
+	): Promise<NextNomorSuratTugas> => {
+		const params = new URLSearchParams({ tanggal });
+		if (tahun && Number.isInteger(tahun)) params.set('tahun', String(tahun));
+		return apiClient.get<NextNomorSuratTugas>(`${ENDPOINT}/next-nomor?${params.toString()}`, {
+			customFetch
+		});
 	},
 
 	defaults: async (pegawaiID: number, customFetch?: typeof fetch): Promise<SuratTugasDefaults> => {

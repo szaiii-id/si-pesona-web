@@ -54,11 +54,12 @@ export interface InstansiNomorSPT {
 	kode_instansi_surat: string;
 }
 
-/** Format nomor SPT: {kode_klasifikasi_spt}/{nomor_urut}/{kode_instansi}/{tahun}. */
+/** Format nomor SPT: {kode_klasifikasi_spt}/{nomor_urut}/{KODE_INSTANSI}/{tahun}. */
 export function formatNomorSuratTugas(
 	instansi: InstansiNomorSPT | null | undefined,
 	nomorUrut: number | null | undefined,
-	tanggalSurat: string
+	tanggalSurat: string,
+	tahunInput?: number | null
 ): string {
 	if (
 		nomorUrut === null ||
@@ -69,11 +70,26 @@ export function formatNomorSuratTugas(
 		return '';
 	}
 	const date = parseLocalDate(tanggalSurat);
-	const tahun = date ? date.getFullYear() : Number(tanggalSurat.slice(0, 4));
+	let tahun = date ? date.getFullYear() : Number(tanggalSurat.slice(0, 4));
+	if (tahunInput !== null && tahunInput !== undefined && Number.isInteger(tahunInput)) {
+		tahun = tahunInput;
+	}
 	const parts: string[] = [];
 	if (instansi?.kode_klasifikasi_spt?.trim()) parts.push(instansi.kode_klasifikasi_spt.trim());
 	parts.push(String(Math.trunc(nomorUrut)));
-	if (instansi?.kode_instansi_surat?.trim()) parts.push(instansi.kode_instansi_surat.trim());
+	if (instansi?.kode_instansi_surat?.trim()) {
+		parts.push(instansi.kode_instansi_surat.trim().toUpperCase());
+	}
 	if (Number.isFinite(tahun)) parts.push(String(tahun));
 	return parts.join('/');
+}
+
+/** Normalkan NIP 18 digit menjadi format 8-6-1-3; nilai lain dikembalikan apa adanya. */
+export function formatNIPIndo(value: string | null | undefined): string {
+	const raw = value?.trim() ?? '';
+	const digits = raw.replace(/\D/g, '');
+	if (digits.length === 18) {
+		return `${digits.slice(0, 8)} ${digits.slice(8, 14)} ${digits.slice(14, 15)} ${digits.slice(15)}`;
+	}
+	return raw;
 }

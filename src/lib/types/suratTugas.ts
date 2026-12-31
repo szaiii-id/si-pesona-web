@@ -58,6 +58,7 @@ export interface SuratTugasPesertaPayload {
 
 export interface SuratTugasPayload {
 	tanggal_surat: string;
+	tahun_surat: number;
 	nomor_urut?: number | null;
 	nomor_surat?: string | null;
 	auto_nomor?: boolean;

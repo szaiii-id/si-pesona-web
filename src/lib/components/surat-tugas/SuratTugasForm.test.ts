@@ -185,6 +185,14 @@ describe('SuratTugasForm', () => {
 		render(SuratTugasForm, { props: { mode: 'tambah', onSaved: vi.fn() } });
 		await waitFor(() => expect(instansiService.get).toHaveBeenCalled());
 		await waitFor(() => expect(suratTugasService.nextNomor).toHaveBeenCalled());
+		expect(screen.getByLabelText(/Tahun Surat/i)).toHaveValue(new Date().getFullYear());
+
+		await fireEvent.input(screen.getByLabelText(/Tahun Surat/i), {
+			target: { value: '2027' }
+		});
+		await waitFor(() =>
+			expect(suratTugasService.nextNomor).toHaveBeenLastCalledWith(expect.any(String), 2027)
+		);
 
 		const nomorUrut = screen.getByLabelText(/Nomor Urut SPT/i) as HTMLInputElement;
 		await waitFor(() => expect(nomorUrut.value).toBe('1100'));
@@ -237,6 +245,7 @@ describe('SuratTugasForm', () => {
 		const payload = vi.mocked(suratTugasService.create).mock.calls[0][0];
 		expect(payload).toMatchObject({
 			tanggal_surat: today,
+			tahun_surat: new Date().getFullYear(),
 			auto_nomor: true,
 			nomor_urut: null,
 			nomor_surat: null,

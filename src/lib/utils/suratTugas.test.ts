@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { formatNomorSuratTugas, formatRentangTanggalIndo, susunParagrafUntuk } from './suratTugas';
+import {
+	formatNIPIndo,
+	formatNomorSuratTugas,
+	formatRentangTanggalIndo,
+	susunParagrafUntuk
+} from './suratTugas';
 
 describe('utils surat tugas', () => {
 	it('memformat rentang tanggal Indonesia', () => {
@@ -36,12 +41,22 @@ describe('utils surat tugas', () => {
 	});
 
 	it('memformat nomor SPT dari pengaturan instansi', () => {
-		const instansi = { kode_klasifikasi_spt: '000.1.2.3', kode_instansi_surat: 'DISPAR' };
+		const instansi = { kode_klasifikasi_spt: '000.1.2.3', kode_instansi_surat: 'Dispar' };
 		expect(formatNomorSuratTugas(instansi, 1015, '2026-10-02')).toBe('000.1.2.3/1015/DISPAR/2026');
 		expect(formatNomorSuratTugas(instansi, 1100, '2027-01-05')).toBe('000.1.2.3/1100/DISPAR/2027');
+		expect(formatNomorSuratTugas(instansi, 1100, '2026-10-02', 2029)).toBe(
+			'000.1.2.3/1100/DISPAR/2029'
+		);
 		expect(formatNomorSuratTugas(instansi, null, '2026-10-02')).toBe('');
 		expect(
 			formatNomorSuratTugas({ kode_klasifikasi_spt: '', kode_instansi_surat: '' }, 7, '2026-10-02')
 		).toBe('7/2026');
+	});
+
+	it('memformat NIP Indonesia 8-6-1-3', () => {
+		expect(formatNIPIndo('199210142025211102')).toBe('19921014 202521 1 102');
+		expect(formatNIPIndo('19921014 202521 1 102')).toBe('19921014 202521 1 102');
+		expect(formatNIPIndo('12345')).toBe('12345');
+		expect(formatNIPIndo(null)).toBe('');
 	});
 });

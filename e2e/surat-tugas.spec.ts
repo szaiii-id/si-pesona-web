@@ -272,6 +272,7 @@ test.describe('E2E: Surat Perintah Tugas', () => {
 		await page.getByRole('link', { name: /Tambah SPT/i }).click();
 		await expect(page.getByRole('heading', { name: 'Tambah Surat Perintah Tugas' })).toBeVisible();
 
+		await expect(page.locator('#spt_tahun_surat')).toHaveValue(String(new Date().getFullYear()));
 		await expect(page.locator('#spt_nomor_urut')).toHaveValue('1100');
 		await expect(page.locator('#spt_nomor_surat')).toHaveValue('000.1.2.3/1100/DISPAR/2026');
 		await page.locator('#spt_tanggal_surat').fill('2026-10-02');
@@ -300,6 +301,7 @@ test.describe('E2E: Surat Perintah Tugas', () => {
 		await expect(page.getByRole('heading', { name: 'Detail Surat Perintah Tugas' })).toBeVisible();
 		await expect(page.getByText('Koordinasi Sertifikasi Halal').first()).toBeVisible();
 		expect(payloadTerkirim).toMatchObject({
+			tahun_surat: new Date().getFullYear(),
 			auto_nomor: true,
 			perihal: 'Koordinasi Sertifikasi Halal',
 			tujuan_daerah: 'Surabaya',

@@ -5,7 +5,11 @@
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
 	import { suratTugasService } from '$lib/services/suratTugasService';
 	import { triggerDownload } from '$lib/api/client';
-	import { formatRentangTanggalIndo, susunParagrafUntuk } from '$lib/utils/suratTugas';
+	import {
+		formatNIPIndo,
+		formatRentangTanggalIndo,
+		susunParagrafUntuk
+	} from '$lib/utils/suratTugas';
 	import { formatTanggalPendek } from '$lib/utils/tanggal';
 
 	let { data }: { data: PageData } = $props();
@@ -224,7 +228,7 @@
 			{#each spt.peserta as peserta (peserta.id)}
 				<li class="rounded-lg border border-gray-100 bg-gray-50 p-3 text-sm">
 					<p class="font-medium text-gray-800">{peserta.urutan}. {peserta.nama}</p>
-					<p class="mt-0.5 font-mono text-xs text-gray-500">NIP. {peserta.nip}</p>
+					<p class="mt-0.5 font-mono text-xs text-gray-500">NIP. {formatNIPIndo(peserta.nip)}</p>
 					<p class="mt-0.5 text-xs text-gray-600">{peserta.jabatan || '-'}</p>
 					{#if peserta.pangkat_golongan}
 						<p class="mt-0.5 text-xs text-gray-500">{peserta.pangkat_golongan}</p>
@@ -258,7 +262,9 @@
 				</div>
 				<div class="flex justify-between gap-3">
 					<dt class="text-gray-500">NIP</dt>
-					<dd class="text-right font-mono text-gray-800">{spt.penandatangan_nip || '-'}</dd>
+					<dd class="text-right font-mono text-gray-800">
+						{spt.penandatangan_nip ? formatNIPIndo(spt.penandatangan_nip) : '-'}
+					</dd>
 				</div>
 			</dl>
 		</div>

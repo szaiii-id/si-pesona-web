@@ -266,8 +266,12 @@
 						bind:value={form.kode_instansi_surat}
 						required
 						maxlength="50"
+						placeholder="cth: DISPAR"
 						class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
 					/>
+					<p class="mt-1 text-xs text-gray-500">
+						Dipakai pada nomor surat; segmen kode instansi di nomor SPT otomatis kapital.
+					</p>
 				</div>
 			</div>
 
