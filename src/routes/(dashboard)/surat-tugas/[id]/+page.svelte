@@ -1,0 +1,280 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import type { PageData } from './$types';
+	import { user } from '$lib/stores/authStore';
+	import { confirmDialog } from '$lib/stores/confirm.svelte';
+	import { suratTugasService } from '$lib/services/suratTugasService';
+	import { triggerDownload } from '$lib/api/client';
+	import { formatRentangTanggalIndo, susunParagrafUntuk } from '$lib/utils/suratTugas';
+	import { formatTanggalPendek } from '$lib/utils/tanggal';
+
+	let { data }: { data: PageData } = $props();
+
+	let spt = $state(data.suratTugas);
+	let errorMessage = $state<string | null>(null);
+	let successMessage = $state<string | null>(null);
+	let downloading = $state<'docx' | 'pdf' | null>(null);
+	let isDeleting = $state(false);
+
+	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
+	const paragrafUntuk = $derived(
+		susunParagrafUntuk({
+			untuk: spt.untuk,
+			tempat_tujuan: spt.tempat_tujuan,
+			tanggal_mulai: spt.tanggal_mulai,
+			tanggal_selesai: spt.tanggal_selesai
+		})
+	);
+
+	async function handleCetak(format: 'docx' | 'pdf') {
+		if (downloading) return;
+		downloading = format;
+		errorMessage = null;
+		try {
+			const { blob, filename } = await suratTugasService.cetak(spt.id, format);
+			const fallback = `surat_perintah_tugas_${spt.nomor_urut ?? spt.id}.${format}`;
+			triggerDownload(blob, filename || fallback);
+			successMessage = `Dokumen ${format.toUpperCase()} berhasil diunduh.`;
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal mengunduh dokumen SPT.';
+		} finally {
+			downloading = null;
+		}
+	}
+
+	async function handleDelete() {
+		if (isDeleting) return;
+		const ok = await confirmDialog.show(
+			'Hapus Surat Perintah Tugas',
+			`Hapus SPT "${spt.perihal}"? Data akan dihapus dari daftar SPT.`
+		);
+		if (!ok) return;
+		isDeleting = true;
+		errorMessage = null;
+		try {
+			await suratTugasService.delete(spt.id);
+			await goto('/surat-tugas');
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal menghapus SPT.';
+		} finally {
+			isDeleting = false;
+		}
+	}
+</script>
+
+<svelte:head>
+	<title>Detail Surat Perintah Tugas — SI-PESONA</title>
+</svelte:head>
+
+<div class="mx-auto max-w-5xl p-4 md:p-6">
+	<div class="relative z-10 mb-6">
+		<a
+			href="/surat-tugas"
+			class="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700"
+		>
+			<svg
+				xmlns="http://www.w3.org/2000/svg"
+				class="h-4 w-4"
+				fill="none"
+				viewBox="0 0 24 24"
+				stroke="currentColor"
+				stroke-width="2"
+			>
+				<path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+			</svg>
+			Kembali ke Daftar SPT
+		</a>
+		<div class="mt-2 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+			<div>
+				<h1 class="text-2xl font-bold text-gray-800">Detail Surat Perintah Tugas</h1>
+				<p class="mt-1 text-sm text-gray-500">{spt.perihal}</p>
+			</div>
+			<div class="flex flex-wrap gap-2">
+				<button
+					type="button"
+					onclick={() => handleCetak('docx')}
+					disabled={downloading !== null}
+					class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+				>
+					{downloading === 'docx' ? 'Menyiapkan...' : 'Cetak Word (.docx)'}
+				</button>
+				<button
+					type="button"
+					onclick={() => handleCetak('pdf')}
+					disabled={downloading !== null}
+					class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+				>
+					{downloading === 'pdf' ? 'Menyiapkan...' : 'Cetak PDF (.pdf)'}
+				</button>
+				{#if isOperator}
+					<a
+						href={`/surat-tugas/${spt.id}/edit`}
+						class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
+					>
+						Edit
+					</a>
+					<button
+						type="button"
+						onclick={handleDelete}
+						disabled={isDeleting}
+						class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+					>
+						{isDeleting ? 'Menghapus...' : 'Hapus'}
+					</button>
+				{/if}
+			</div>
+		</div>
+	</div>
+
+	{#if errorMessage}
+		<div
+			class="mb-4 rounded-lg border-l-4 border-red-500 bg-red-50 p-4 text-sm text-red-700"
+			role="alert"
+		>
+			{errorMessage}
+		</div>
+	{/if}
+	{#if successMessage}
+		<div
+			class="mb-4 rounded-lg border-l-4 border-emerald-500 bg-emerald-50 p-4 text-sm text-emerald-700"
+		>
+			{successMessage}
+		</div>
+	{/if}
+
+	<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+		<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+			Identitas Surat
+		</h2>
+		<div class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+			<div class="flex justify-between gap-3">
+				<span class="text-gray-500">Nomor Surat</span>
+				<span class="text-right font-medium text-gray-800">
+					{spt.nomor_surat || 'Belum bernomor'}
+				</span>
+			</div>
+			<div class="flex justify-between gap-3">
+				<span class="text-gray-500">Nomor Urut</span>
+				<span class="font-medium text-gray-800">{spt.nomor_urut ?? '-'}</span>
+			</div>
+			<div class="flex justify-between gap-3">
+				<span class="text-gray-500">Tanggal Surat</span>
+				<span class="font-medium text-gray-800">{formatTanggalPendek(spt.tanggal_surat)}</span>
+			</div>
+			<div class="flex justify-between gap-3">
+				<span class="text-gray-500">Perihal</span>
+				<span class="text-right font-medium text-gray-800">{spt.perihal}</span>
+			</div>
+			<div class="flex justify-between gap-3">
+				<span class="text-gray-500">Pengaju / Penanggung Jawab</span>
+				<span class="text-right font-medium text-gray-800">{spt.pengaju_nama || '-'}</span>
+			</div>
+		</div>
+	</div>
+
+	<div class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">Dasar</h2>
+			{#if spt.dasar.length > 0}
+				<ol class="space-y-2 text-sm text-gray-700">
+					{#each spt.dasar as dasar (dasar)}
+						<li class="flex gap-2">
+							<span class="text-gray-400">-</span>
+							<span class="whitespace-pre-line">{dasar}</span>
+						</li>
+					{/each}
+				</ol>
+			{:else}
+				<p class="text-sm text-gray-400 italic">Tidak ada dasar.</p>
+			{/if}
+		</div>
+		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+				Tujuan &amp; Waktu
+			</h2>
+			<dl class="space-y-3 text-sm">
+				<div>
+					<dt class="text-gray-500">Tujuan Daerah / Kota</dt>
+					<dd class="font-medium text-gray-800">{spt.tujuan_daerah}</dd>
+				</div>
+				<div>
+					<dt class="text-gray-500">Tempat / Alamat Tujuan</dt>
+					<dd class="whitespace-pre-line text-gray-800">{spt.tempat_tujuan}</dd>
+				</div>
+				<div>
+					<dt class="text-gray-500">Tanggal Pelaksanaan</dt>
+					<dd class="font-medium text-gray-800">
+						{formatRentangTanggalIndo(spt.tanggal_mulai, spt.tanggal_selesai)}
+					</dd>
+				</div>
+			</dl>
+		</div>
+	</div>
+
+	<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+		<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">Uraian Untuk</h2>
+		<p class="text-sm leading-relaxed text-gray-800">{paragrafUntuk}</p>
+	</div>
+
+	<div class="mb-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+		<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+			Peserta ({spt.peserta.length})
+		</h2>
+		<ol class="space-y-3">
+			{#each spt.peserta as peserta (peserta.id)}
+				<li class="rounded-lg border border-gray-100 bg-gray-50 p-3 text-sm">
+					<p class="font-medium text-gray-800">{peserta.urutan}. {peserta.nama}</p>
+					<p class="mt-0.5 font-mono text-xs text-gray-500">NIP. {peserta.nip}</p>
+					<p class="mt-0.5 text-xs text-gray-600">{peserta.jabatan || '-'}</p>
+					{#if peserta.pangkat_golongan}
+						<p class="mt-0.5 text-xs text-gray-500">{peserta.pangkat_golongan}</p>
+					{/if}
+				</li>
+			{/each}
+		</ol>
+	</div>
+
+	<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+				Penandatangan
+			</h2>
+			<dl class="space-y-2 text-sm">
+				<div class="flex justify-between gap-3">
+					<dt class="text-gray-500">Ditetapkan di</dt>
+					<dd class="text-right font-medium text-gray-800">{spt.ditetapkan_di || '-'}</dd>
+				</div>
+				<div class="flex justify-between gap-3">
+					<dt class="text-gray-500">Label Jabatan</dt>
+					<dd class="text-right font-medium text-gray-800">{spt.penandatangan_label || '-'}</dd>
+				</div>
+				<div class="flex justify-between gap-3">
+					<dt class="text-gray-500">Nama</dt>
+					<dd class="text-right font-medium text-gray-800">{spt.penandatangan_nama || '-'}</dd>
+				</div>
+				<div class="flex justify-between gap-3">
+					<dt class="text-gray-500">Pangkat / Golongan</dt>
+					<dd class="text-right font-medium text-gray-800">{spt.penandatangan_pangkat || '-'}</dd>
+				</div>
+				<div class="flex justify-between gap-3">
+					<dt class="text-gray-500">NIP</dt>
+					<dd class="text-right font-mono text-gray-800">{spt.penandatangan_nip || '-'}</dd>
+				</div>
+			</dl>
+		</div>
+		<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+				Paraf Hierarki
+			</h2>
+			{#if spt.paraf_hierarki.length > 0}
+				<ol class="space-y-2 text-sm text-gray-800">
+					{#each spt.paraf_hierarki as jabatan, index (index)}
+						<li class="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">{jabatan}</li>
+					{/each}
+				</ol>
+			{:else}
+				<p class="text-sm text-gray-400 italic">Tidak ada paraf hierarki.</p>
+			{/if}
+		</div>
+	</div>
+</div>

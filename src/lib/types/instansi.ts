@@ -15,6 +15,13 @@ export interface Instansi {
 	formulir_kepada: string;
 	formulir_cq: string;
 	formulir_kota_tujuan: string;
+	kode_klasifikasi_spt: string;
+	spt_nomor_awal: number | null;
+	spt_ditetapkan_di: string;
+	spt_penandatangan_label: string;
+	spt_penandatangan_nama: string;
+	spt_penandatangan_pangkat: string;
+	spt_penandatangan_nip: string;
 	has_logo: boolean;
 	is_default_logo: boolean;
 	logo_updated_at?: string | null;
@@ -37,4 +44,11 @@ export interface UpdateInstansiRequest {
 	formulir_kepada: string;
 	formulir_cq: string;
 	formulir_kota_tujuan: string;
+	kode_klasifikasi_spt: string;
+	spt_nomor_awal: number | null;
+	spt_ditetapkan_di: string;
+	spt_penandatangan_label: string;
+	spt_penandatangan_nama: string;
+	spt_penandatangan_pangkat: string;
+	spt_penandatangan_nip: string;
 }
