@@ -154,6 +154,6 @@ describe('suratTugasService', () => {
 		vi.mocked(apiClient.download).mockResolvedValueOnce(download);
 		await suratTugasService.exportExcel({ tahun: 2026, q: 'rapat' });
 		expect(apiClient.download).toHaveBeenCalledWith('/surat-tugas/export?tahun=2026&q=rapat');
-		expect(triggerDownload).toHaveBeenCalledWith(download.blob, 'register_spt_2026.xlsx');
+		expect(triggerDownload).toHaveBeenCalledWith(download.blob, 'SPT_2026.xlsx');
 	});
 });

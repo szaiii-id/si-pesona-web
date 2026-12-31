@@ -209,7 +209,7 @@ test.describe('E2E: Surat Perintah Tugas', () => {
 					status: 200,
 					headers: {
 						'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-						'Content-Disposition': 'attachment; filename="register_spt_semua.xlsx"'
+						'Content-Disposition': 'attachment; filename="SPT_semua.xlsx"'
 					},
 					body: Buffer.from('xlsx-e2e')
 				});
@@ -337,7 +337,7 @@ test.describe('E2E: Surat Perintah Tugas', () => {
 		const exportPromise = page.waitForEvent('download');
 		await page.getByRole('button', { name: /Export Excel/i }).click();
 		const exportDownload = await exportPromise;
-		expect(exportDownload.suggestedFilename()).toBe('register_spt_semua.xlsx');
+		expect(exportDownload.suggestedFilename()).toBe('SPT_semua.xlsx');
 	});
 
 	test('pegawai hanya dapat membaca SPT miliknya tanpa tombol mutasi', async ({ page }) => {

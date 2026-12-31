@@ -5,7 +5,7 @@
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { nomorSuratService } from '$lib/services/nomorSuratService';
 	import type {
-		JenisBukuMandiri,
+		JenisBukuPenomoran,
 		JenisSurat,
 		NextNomorSurat,
 		NomorSurat,
@@ -18,8 +18,17 @@
 		nombreHeader: string;
 		showKodeKlasifikasi: boolean;
 		bidangHeader: string;
+		readOnly?: boolean;
 	}
-	const BOOKS: Record<JenisBukuMandiri, BookConfig> = {
+	const BOOKS: Record<JenisBukuPenomoran, BookConfig> = {
+		spt: {
+			title: 'SPT',
+			subtitle: 'Daftar nomor Surat Perintah Tugas dari modul SPT (hanya baca).',
+			nombreHeader: 'NO SPT',
+			showKodeKlasifikasi: true,
+			bidangHeader: 'BIDANG',
+			readOnly: true
+		},
 		nota_dinas: {
 			title: 'Nota Dinas',
 			subtitle: 'Penomoran dan buku Nota Dinas instansi.',
@@ -53,10 +62,21 @@
 	const PAGE_SIZE = 10;
 	const FILE_ACCEPT = '.pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png';
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
+	const isPimpinan = $derived($user?.role === 'pimpinan');
 
 	const jenisParam = $derived(($page.params.jenis ?? '').toLowerCase());
 	const isKnownBook = $derived(jenisParam in BOOKS);
-	const config = $derived(isKnownBook ? BOOKS[jenisParam as JenisBukuMandiri] : null);
+	const config = $derived(isKnownBook ? BOOKS[jenisParam as JenisBukuPenomoran] : null);
+	const canExport = $derived(config !== null && (isOperator || isPimpinan));
+	const canMutate = $derived(isOperator && config !== null && !config.readOnly);
+
+	const BOOK_TABS: { label: string; jenis: JenisBukuPenomoran }[] = [
+		{ label: 'SPT', jenis: 'spt' },
+		{ label: 'Surat Keluar', jenis: 'surat_keluar' },
+		{ label: 'Nota Dinas', jenis: 'nota_dinas' },
+		{ label: 'SK', jenis: 'sk' },
+		{ label: 'Order', jenis: 'order' }
+	];
 
 	let jenisList = $state.raw<JenisSurat[]>([]);
 	let jenisInfo = $derived(jenisList.find((j) => j.kode === jenisParam) ?? null);
@@ -128,6 +148,23 @@
 
 	function firstNomor(item: NomorSurat): string {
 		return item.nomor_lengkap || (item.nomor_urut ? String(item.nomor_urut) : '-');
+	}
+
+	function isStandalone(item: NomorSurat): boolean {
+		return !item.source_type || item.source_type === 'standalone';
+	}
+
+	function sourceLabel(item: NomorSurat): string {
+		if (item.source_type === 'surat_tugas') return 'SPT';
+		if (item.source_type === 'pengajuan_cuti') return 'Cuti';
+		return 'Mandiri';
+	}
+
+	function sourceHref(item: NomorSurat): string | null {
+		if (!item.source_id) return null;
+		if (item.source_type === 'surat_tugas') return `/surat-tugas/${item.source_id}`;
+		if (item.source_type === 'pengajuan_cuti') return `/cuti/${item.source_id}`;
+		return null;
 	}
 
 	$effect(() => {
@@ -478,7 +515,7 @@
 			</h1>
 			<p class="mt-1 text-sm text-gray-500">{config?.subtitle ?? 'Pilih buku Penomoran Surat.'}</p>
 		</div>
-		{#if isOperator && config}
+		{#if canExport && config}
 			<div class="flex flex-wrap gap-2">
 				<label class="flex items-center gap-2 text-xs text-gray-600">
 					<input type="checkbox" bind:checked={includeBatal} />
@@ -492,16 +529,32 @@
 				>
 					{exporting ? 'Mengekspor...' : 'Export Excel'}
 				</button>
-				<button
-					type="button"
-					onclick={openCreate}
-					class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-				>
-					+ Tambah
-				</button>
+				{#if canMutate}
+					<button
+						type="button"
+						onclick={openCreate}
+						class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+					>
+						+ Tambah
+					</button>
+				{/if}
 			</div>
 		{/if}
 	</div>
+
+	<nav class="mb-4 flex flex-wrap gap-2" aria-label="Buku Penomoran Surat">
+		{#each BOOK_TABS as tab (tab.jenis)}
+			<a
+				href={`/penomoran-surat/${tab.jenis}`}
+				class="rounded-lg px-3 py-1.5 text-sm font-medium transition-colors {jenisParam ===
+				tab.jenis
+					? 'bg-blue-600 text-white'
+					: 'bg-white text-gray-600 hover:bg-gray-100'}"
+			>
+				{tab.label}
+			</a>
+		{/each}
+	</nav>
 
 	{#if errorMessage}
 		<div
@@ -597,6 +650,7 @@
 							<th class="px-4 py-3 text-left font-medium text-gray-500">PERIHAL</th>
 							<th class="px-4 py-3 text-left font-medium text-gray-500">{config.bidangHeader}</th>
 							<th class="px-4 py-3 text-left font-medium text-gray-500">KETERANGAN</th>
+							<th class="px-4 py-3 text-left font-medium text-gray-500">SUMBER</th>
 							<th class="px-4 py-3 text-left font-medium text-gray-500">STATUS</th>
 							<th class="px-4 py-3 text-right font-medium text-gray-500">AKSI</th>
 						</tr>
@@ -604,12 +658,12 @@
 					<tbody class="divide-y divide-gray-100">
 						{#if loading}
 							<tr
-								><td colspan="8" class="px-4 py-10 text-center text-gray-500">Memuat data...</td
+								><td colspan="9" class="px-4 py-10 text-center text-gray-500">Memuat data...</td
 								></tr
 							>
 						{:else if items.length === 0}
 							<tr
-								><td colspan="8" class="px-4 py-10 text-center text-gray-400">Belum ada data.</td
+								><td colspan="9" class="px-4 py-10 text-center text-gray-400">Belum ada data.</td
 								></tr
 							>
 						{:else}
@@ -635,6 +689,17 @@
 												>[BATAL]</span
 											>{/if}{item.keterangan || '-'}
 									</td>
+									<td class="px-4 py-3 text-xs text-gray-600">
+										{#if sourceHref(item)}
+											<a
+												href={sourceHref(item)}
+												class="font-medium text-blue-600 hover:text-blue-700 hover:underline"
+												>{sourceLabel(item)}</a
+											>
+										{:else}
+											{sourceLabel(item)}
+										{/if}
+									</td>
 									<td class="px-4 py-3">
 										<span class="rounded-full px-2 py-1 text-xs {statusBadge(item.status)}"
 											>{item.status}</span
@@ -642,7 +707,7 @@
 									</td>
 									<td class="px-4 py-3">
 										<div class="flex flex-wrap justify-end gap-1.5">
-											{#if isOperator}
+											{#if canMutate && isStandalone(item)}
 												{#if item.status === 'draft'}
 													<button
 														type="button"

@@ -78,7 +78,7 @@ export const suratTugasService = {
 		const { blob, filename } = await apiClient.download(
 			query ? `${ENDPOINT}/export?${query}` : `${ENDPOINT}/export`
 		);
-		const fallback = `register_spt_${filter.tahun ? filter.tahun : 'semua'}.xlsx`;
+		const fallback = `SPT_${filter.tahun ? filter.tahun : 'semua'}.xlsx`;
 		triggerDownload(blob, filename || fallback);
 	}
 };

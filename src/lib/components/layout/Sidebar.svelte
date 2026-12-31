@@ -69,6 +69,12 @@
 			title: 'Penomoran Surat',
 			items: [
 				{
+					label: 'SPT',
+					href: '/penomoran-surat/spt',
+					icon: 'fileText',
+					enabled: true
+				},
+				{
 					label: 'Nota Dinas',
 					href: '/penomoran-surat/nota_dinas',
 					icon: 'fileText',
