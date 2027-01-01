@@ -52,8 +52,7 @@
 		pa_nip: initial?.pa_nip ?? '',
 		pptk_pegawai_id: initial?.pptk_pegawai_id ?? null,
 		pptk_nama: initial?.pptk_nama ?? '',
-		pptk_nip: initial?.pptk_nip ?? '',
-		tampilkan_kotak_paraf_ppk: initial?.tampilkan_kotak_paraf_ppk ?? true
+		pptk_nip: initial?.pptk_nip ?? ''
 	});
 
 	let initialized = $state(false);
@@ -150,8 +149,7 @@
 			pa_nip: form.pa_nip.trim(),
 			pptk_pegawai_id: form.pptk_pegawai_id,
 			pptk_nama: form.pptk_nama.trim(),
-			pptk_nip: form.pptk_nip.trim(),
-			tampilkan_kotak_paraf_ppk: form.tampilkan_kotak_paraf_ppk
+			pptk_nip: form.pptk_nip.trim()
 		};
 		if (pakaiRincian) payload.rincian_biaya_ids = parseRincianIds();
 		submitting = true;
@@ -370,12 +368,6 @@
 					bind:value={form.tanggal_lunas}
 					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
 				/>
-			</div>
-			<div class="flex items-center sm:col-span-2">
-				<label class="flex items-center gap-2 text-sm text-gray-700">
-					<input type="checkbox" bind:checked={form.tampilkan_kotak_paraf_ppk} />
-					Tampilkan kotak paraf PPK-SKPD
-				</label>
 			</div>
 		</div>
 	</section>
