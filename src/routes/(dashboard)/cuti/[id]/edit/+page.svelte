@@ -21,10 +21,13 @@
 		kode_klasifikasi_surat: data.cuti.kode_klasifikasi_surat || '',
 		nomor_surat_keluar: data.cuti.nomor_surat_keluar || '',
 		tahun_surat: String(data.cuti.tahun_surat || new Date().getFullYear()),
-		tanggal_surat: data.cuti.tanggal_surat
+		tanggal_surat: data.cuti.tanggal_surat,
+		alasan_audit: data.cuti.alasan_audit ?? ''
 	});
 
 	let namaInstansi = data.cuti.nama_instansi || '';
+	const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' });
+	const isBackdateCuti = $derived(Boolean(form.tanggal_surat && form.tanggal_surat < todayIso));
 	let previewNomorSurat = $derived(
 		formatNomorSuratCuti({
 			kode_klasifikasi_surat: form.kode_klasifikasi_surat,
@@ -87,6 +90,10 @@
 
 		errorMessage = null;
 		if (!validateDates()) return;
+		if (isBackdateCuti && !form.alasan_audit.trim()) {
+			errorMessage = 'Backdate wajib mengisi catatan internal.';
+			return;
+		}
 		const tahunSurat = parseTahunSurat(form.tahun_surat);
 		if (tahunSurat === null) {
 			errorMessage = 'Tahun surat wajib diisi (1900-2200).';
@@ -110,6 +117,7 @@
 					tahun_surat: tahunSurat,
 					tanggal_surat: form.tanggal_surat,
 					tanggal_libur: data.cuti.tanggal_libur,
+					alasan_audit: form.alasan_audit.trim(),
 					data_tambahan: dataTambahan
 				},
 				lampiranFiles
@@ -251,6 +259,19 @@
 		</div>
 
 		<!-- Surat -->
+		{#if isBackdateCuti}
+			<div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+				<p class="mb-2 text-sm text-amber-800">
+					Backdate — wajib catatan internal; penerbitan khusus Admin.
+				</p>
+				<textarea
+					bind:value={form.alasan_audit}
+					rows="2"
+					maxlength="2000"
+					placeholder="Catatan internal (tidak tercetak)"
+					class="w-full rounded-lg border border-amber-200 px-3 py-2 text-sm"></textarea>
+			</div>
+		{/if}
 		<NomorSuratFields
 			bind:kode_klasifikasi_surat={form.kode_klasifikasi_surat}
 			bind:nomor_surat_keluar={form.nomor_surat_keluar}

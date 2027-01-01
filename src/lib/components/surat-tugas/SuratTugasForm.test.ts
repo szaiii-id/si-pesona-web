@@ -164,6 +164,13 @@ async function fillRequiredFields() {
 	await fireEvent.input(screen.getByLabelText(/Tempat \/ Alamat Tujuan Lengkap/i), {
 		target: { value: 'Dinas Pariwisata Jawa Timur' }
 	});
+	const audit = screen.queryByLabelText(/Catatan Internal/i);
+	if (audit) await fireEvent.input(audit, { target: { value: 'Catatan uji backdate' } });
+}
+
+async function fillAuditIfPresent() {
+	const el = screen.queryByLabelText(/Catatan Internal/i);
+	if (el) await fireEvent.input(el, { target: { value: 'Catatan uji backdate/susulan' } });
 }
 
 function setDate(label: RegExp, value: string) {
@@ -200,7 +207,7 @@ describe('SuratTugasForm', () => {
 		await waitFor(() =>
 			expect(screen.getByLabelText(/Kode Klasifikasi SPT/i)).toHaveValue('000.1.2.3')
 		);
-		expect(screen.getByLabelText(/Tahun Surat/i)).toHaveValue(new Date().getFullYear());
+		expect(screen.getByLabelText(/Tahun Surat/i)).toHaveValue(String(new Date().getFullYear()));
 		expect(screen.queryByLabelText(/Nomor Urut SPT/i)).not.toBeInTheDocument();
 		expect(screen.queryByLabelText(/Nomor Surat Lengkap/i)).not.toBeInTheDocument();
 		expect(screen.queryByText(/Penandatangan & Paraf Hierarki/i)).not.toBeInTheDocument();
@@ -262,7 +269,8 @@ describe('SuratTugasForm', () => {
 		expect(screen.getByTestId('spt-untuk-preview').tagName).toBe('OL');
 		expect(screen.getByTestId('spt-untuk-preview').querySelectorAll('li')).toHaveLength(2);
 
-		await fireEvent.click(screen.getByRole('button', { name: 'Simpan SPT' }));
+		await fillAuditIfPresent();
+		await fireEvent.click(screen.getByRole('button', { name: 'Simpan Draft' }));
 		await waitFor(() => expect(suratTugasService.create).toHaveBeenCalledTimes(1));
 		const payload = vi.mocked(suratTugasService.create).mock.calls[0][0];
 		expect(payload).toMatchObject({
@@ -303,7 +311,10 @@ describe('SuratTugasForm', () => {
 		await fireEvent.input(screen.getByLabelText(/Kode Klasifikasi SPT/i), {
 			target: { value: '900.1' }
 		});
-		await fireEvent.click(screen.getByRole('button', { name: 'Simpan SPT' }));
+		const auditEdit = screen.queryByLabelText(/Catatan Internal/i);
+		if (auditEdit) await fireEvent.input(auditEdit, { target: { value: 'Catatan uji edit' } });
+		await fillAuditIfPresent();
+		await fireEvent.click(screen.getByRole('button', { name: 'Simpan Draft' }));
 		await waitFor(() => expect(suratTugasService.update).toHaveBeenCalledTimes(1));
 		const [id, payload] = vi.mocked(suratTugasService.update).mock.calls[0];
 		expect(id).toBe(5);
@@ -329,7 +340,8 @@ describe('SuratTugasForm', () => {
 			expect(screen.getByRole('button', { name: /Ahmadin \(PKA\)/ })).toBeInTheDocument()
 		);
 		await fireEvent.click(screen.getByRole('button', { name: /Ahmadin \(PKA\)/ }));
-		await fireEvent.click(screen.getByRole('button', { name: 'Simpan SPT' }));
+		await fillAuditIfPresent();
+		await fireEvent.click(screen.getByRole('button', { name: 'Simpan Draft' }));
 		expect(await screen.findByRole('alert')).toHaveTextContent(
 			'tidak boleh lebih awal dari tanggal mulai'
 		);

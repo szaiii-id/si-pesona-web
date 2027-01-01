@@ -53,6 +53,7 @@ export interface PengajuanCuti {
 	nama_instansi: string;
 	tahun_surat: number;
 	nomor_surat_lengkap: string;
+	nomor_urut_formatted?: string;
 	tanggal_surat: string;
 
 	// Snapshot sisa kuota
@@ -69,6 +70,13 @@ export interface PengajuanCuti {
 
 	// Status
 	status: string;
+	alasan_batal?: string;
+	alasan_audit?: string;
+	submitted_at?: string | null;
+	submitted_by?: number | null;
+	catatan_revisi?: string;
+	published_at?: string | null;
+	published_by?: number | null;
 
 	// Tanggal libur
 	tanggal_libur: PengajuanCutiLibur[];
@@ -106,6 +114,7 @@ export interface CreatePengajuanCutiRequest {
 	tanggal_surat: string;
 	tanggal_libur: PengajuanCutiLiburRequest[];
 	data_tambahan?: DataTambahan;
+	alasan_audit?: string;
 }
 
 /**
@@ -124,6 +133,7 @@ export interface UpdatePengajuanCutiRequest {
 	tanggal_surat: string;
 	tanggal_libur: PengajuanCutiLiburRequest[];
 	data_tambahan?: DataTambahan;
+	alasan_audit?: string;
 }
 
 /**

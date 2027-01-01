@@ -74,12 +74,27 @@ export const suratTugasService = {
 		return apiClient.download(`${ENDPOINT}/${id}/cetak?format=${format}`);
 	},
 
+	submit: async (id: number, alasanAudit = ''): Promise<SuratTugas> => {
+		return apiClient.post<SuratTugas>(`${ENDPOINT}/${id}/submit`, { alasan_audit: alasanAudit });
+	},
+	returnToDraft: async (id: number, catatanRevisi: string): Promise<SuratTugas> => {
+		return apiClient.post<SuratTugas>(`${ENDPOINT}/${id}/return`, {
+			catatan_revisi: catatanRevisi
+		});
+	},
+	publish: async (id: number, payload: { alasan_audit?: string } = {}): Promise<SuratTugas> => {
+		return apiClient.post<SuratTugas>(`${ENDPOINT}/${id}/terbitkan`, payload);
+	},
+	cancel: async (id: number, alasanBatal: string): Promise<SuratTugas> => {
+		return apiClient.post<SuratTugas>(`${ENDPOINT}/${id}/batal`, { alasan_batal: alasanBatal });
+	},
 	exportExcel: async (filter: SuratTugasFilter = {}): Promise<void> => {
+		if (filter.tahun === undefined) filter = { ...filter, tahun: new Date().getFullYear() };
 		const query = buildFilterQuery(filter, false);
 		const { blob, filename } = await apiClient.download(
 			query ? `${ENDPOINT}/export?${query}` : `${ENDPOINT}/export`
 		);
-		const fallback = `SPT_${filter.tahun ? filter.tahun : 'semua'}.xlsx`;
+		const fallback = `SPT_${filter.tahun}.xlsx`;
 		triggerDownload(blob, filename || fallback);
 	},
 

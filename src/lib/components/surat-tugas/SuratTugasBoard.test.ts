@@ -91,7 +91,10 @@ describe('SuratTugasBoard', () => {
 		expect(screen.getByText('Pegawai Satu')).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: /Export Excel/i })).toBeInTheDocument();
 		expect(screen.getByRole('link', { name: 'Detail' })).toBeInTheDocument();
-		expect(screen.queryByRole('link', { name: /Tambah SPT/i })).not.toBeInTheDocument();
+		expect(screen.getByRole('link', { name: /Tambah SPT/i })).toHaveAttribute(
+			'href',
+			'/surat-tugas/tambah'
+		);
 		expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'Hapus' })).not.toBeInTheDocument();
 	});
@@ -117,7 +120,7 @@ describe('SuratTugasBoard', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /Export Excel/i }));
 		await waitFor(() =>
 			expect(suratTugasService.exportExcel).toHaveBeenCalledWith({
-				tahun: undefined,
+				tahun: new Date().getFullYear(),
 				q: undefined
 			})
 		);

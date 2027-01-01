@@ -20,7 +20,7 @@
 	let bulanInput = $state('');
 	let statusInput = $state('');
 	let qInput = $state('');
-	let includeBatal = $state(false);
+	let includeBatal = $state(true);
 	let page = $state(1);
 	let reloadKey = $state(0);
 	let requestSeq = 0;

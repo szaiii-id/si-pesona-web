@@ -96,6 +96,23 @@ export const pengajuanCutiService = {
 	/**
 	 * Hapus (soft delete) pengajuan cuti.
 	 */
+	submit: async (id: number, alasanAudit = ''): Promise<PengajuanCuti> => {
+		return apiClient.post<PengajuanCuti>(`${ENDPOINT}/${id}/submit`, { alasan_audit: alasanAudit });
+	},
+	returnToDraft: async (id: number, catatanRevisi: string): Promise<PengajuanCuti> => {
+		return apiClient.post<PengajuanCuti>(`${ENDPOINT}/${id}/return`, {
+			catatan_revisi: catatanRevisi
+		});
+	},
+	publish: async (
+		id: number,
+		payload: { nomor_urut?: string; alasan_audit?: string } = {}
+	): Promise<PengajuanCuti> => {
+		return apiClient.post<PengajuanCuti>(`${ENDPOINT}/${id}/terbitkan`, payload);
+	},
+	cancel: async (id: number, alasanBatal: string): Promise<PengajuanCuti> => {
+		return apiClient.post<PengajuanCuti>(`${ENDPOINT}/${id}/batal`, { alasan_batal: alasanBatal });
+	},
 	delete: async (id: number): Promise<void> => {
 		return apiClient.delete<void>(`${ENDPOINT}/${id}`);
 	}

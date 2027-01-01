@@ -4,6 +4,7 @@
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { nomorSuratService } from '$lib/services/nomorSuratService';
+	import { formatNomorUrut } from '$lib/utils/nomorSurat';
 	import type {
 		JenisBukuPenomoran,
 		JenisSurat,
@@ -71,12 +72,13 @@
 	const FILE_ACCEPT = '.pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png';
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 	const isPimpinan = $derived($user?.role === 'pimpinan');
+	const isPegawai = $derived($user?.role === 'pegawai');
 
 	const jenisParam = $derived(($page.params.jenis ?? '').toLowerCase());
 	const isKnownBook = $derived(jenisParam in BOOKS);
 	const config = $derived(isKnownBook ? BOOKS[jenisParam as JenisBukuPenomoran] : null);
 	const canExport = $derived(config !== null && (isOperator || isPimpinan));
-	const canMutate = $derived(isOperator && config !== null && !config.readOnly);
+	const canMutate = $derived((isOperator || isPegawai) && config !== null && !config.readOnly);
 
 	const BOOK_TABS: { label: string; jenis: JenisBukuPenomoran }[] = [
 		{ label: 'SPT', jenis: 'spt' },
@@ -114,18 +116,19 @@
 	let editing = $state<NomorSurat | null>(null);
 	let formError = $state('');
 	let isSubmitting = $state(false);
+	const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' });
 	let form = $state({
-		tanggal_surat: new Date().toISOString().slice(0, 10),
-		tahun: String(new Date().getFullYear()),
+		tanggal_surat: todayIso,
 		nomor_urut: '',
-		nomor_sisipan: '',
 		kode_klasifikasi: '',
 		perihal: '',
 		bidang_nama: '',
 		pengaju_nama: '',
 		keterangan: '',
-		status: 'draft' as 'draft' | 'terbit'
+		alasan_audit: ''
 	});
+	let tahunForm = $derived(form.tanggal_surat.slice(0, 4));
+	let isBackdateForm = $derived(Boolean(form.tanggal_surat && form.tanggal_surat < todayIso));
 
 	let cancelTarget = $state<NomorSurat | null>(null);
 	let cancelReason = $state('');
@@ -156,7 +159,11 @@
 	}
 
 	function firstNomor(item: NomorSurat): string {
-		return item.nomor_lengkap || (item.nomor_urut ? String(item.nomor_urut) : '-');
+		return (
+			item.nomor_lengkap ||
+			item.nomor_urut_formatted ||
+			(item.nomor_urut ? formatNomorUrut(item.nomor_urut) : '-')
+		);
 	}
 
 	function isStandalone(item: NomorSurat): boolean {
@@ -254,11 +261,7 @@
 		}
 		const seq = ++nextSeq;
 		try {
-			const res = await nomorSuratService.nextNumber(
-				jenisParam,
-				Number(form.tahun) || undefined,
-				form.nomor_sisipan.trim() || undefined
-			);
+			const res = await nomorSuratService.nextNumber(jenisParam, form.tanggal_surat || undefined);
 			if (seq === nextSeq) nextInfo = res;
 		} catch {
 			if (seq === nextSeq) nextInfo = null;
@@ -267,8 +270,7 @@
 
 	$effect(() => {
 		if (!isModalOpen) return;
-		void form.tahun;
-		void form.nomor_sisipan;
+		void form.tanggal_surat;
 		void isManual;
 		void loadNextNumber();
 	});
@@ -278,15 +280,13 @@
 		const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 		form = {
 			tanggal_surat: iso,
-			tahun: String(today.getFullYear()),
 			nomor_urut: '',
-			nomor_sisipan: '',
 			kode_klasifikasi: jenisInfo?.kode_klasifikasi_default ?? '',
 			perihal: '',
 			bidang_nama: '',
 			pengaju_nama: '',
 			keterangan: '',
-			status: 'draft'
+			alasan_audit: ''
 		};
 		nextInfo = null;
 		formError = '';
@@ -305,15 +305,13 @@
 		formError = '';
 		form = {
 			tanggal_surat: item.tanggal_surat,
-			tahun: String(item.tahun),
 			nomor_urut: item.nomor_urut ? String(item.nomor_urut) : '',
-			nomor_sisipan: item.nomor_sisipan ?? '',
 			kode_klasifikasi: item.kode_klasifikasi,
 			perihal: item.perihal,
 			bidang_nama: item.bidang_nama,
 			pengaju_nama: item.pengaju_nama,
 			keterangan: item.keterangan,
-			status: item.status === 'terbit' ? 'terbit' : 'draft'
+			alasan_audit: item.alasan_audit ?? ''
 		};
 		isModalOpen = true;
 	}
@@ -327,17 +325,13 @@
 
 	function validateForm(): string {
 		if (!form.tanggal_surat) return 'Tanggal surat wajib diisi.';
-		const tahun = Number(form.tahun);
-		if (!Number.isInteger(tahun) || tahun < 1900 || tahun > 2200) return 'Tahun harus 1900-2200.';
 		if (!form.perihal.trim()) return 'Perihal wajib diisi.';
-		if (isManual && modalMode === 'tambah' && form.status === 'terbit' && !form.nomor_urut.trim())
-			return 'Mode manual wajib mengisi nomor urut.';
-		if (
-			isManual &&
-			form.nomor_urut.trim() &&
-			(!Number.isInteger(Number(form.nomor_urut)) || Number(form.nomor_urut) < 1)
-		)
-			return 'Nomor urut minimal 1.';
+		if (isBackdateForm && !form.alasan_audit.trim())
+			return 'Backdate wajib mengisi catatan internal.';
+		if (isManual && form.nomor_urut.trim()) {
+			const raw = form.nomor_urut.trim();
+			if (!/^\d+$/.test(raw) || Number(raw) < 1) return 'Nomor urut minimal 1.';
+		}
 		return '';
 	}
 
@@ -347,17 +341,14 @@
 		formError = validateForm();
 		if (formError) return;
 		const payload: NomorSuratPayload = {
-			tahun: Number(form.tahun),
-			nomor_urut: form.nomor_urut.trim() ? Number(form.nomor_urut) : null,
-			nomor_sisipan: form.nomor_sisipan.trim(),
 			kode_klasifikasi: form.kode_klasifikasi.trim(),
 			tanggal_surat: form.tanggal_surat,
 			perihal: form.perihal.trim(),
 			bidang_nama: form.bidang_nama.trim(),
 			pengaju_nama: form.pengaju_nama.trim(),
-			keterangan: form.keterangan.trim()
+			keterangan: form.keterangan.trim(),
+			alasan_audit: form.alasan_audit.trim()
 		};
-		if (modalMode === 'tambah') payload.status = form.status;
 		isSubmitting = true;
 		try {
 			if (modalMode === 'tambah') {
@@ -380,11 +371,52 @@
 	async function handlePublish(item: NomorSurat) {
 		errorMessage = null;
 		try {
-			await nomorSuratService.publish(jenisParam, item.id);
+			let nomorUrut = '';
+			if (isManual) {
+				nomorUrut =
+					window.prompt('Masukkan nomor urut manual (contoh: 1 atau 0001):', '')?.trim() ?? '';
+				if (!nomorUrut) return;
+			}
+			const alasan =
+				item.alasan_audit ||
+				window.prompt('Catatan internal (wajib untuk backdate/susulan):', '')?.trim() ||
+				'';
+			await nomorSuratService.publish(jenisParam, item.id, {
+				nomor_urut: nomorUrut,
+				alasan_audit: alasan
+			});
 			successMessage = 'Nomor surat berhasil diterbitkan.';
 			reloadKey += 1;
 		} catch (err: unknown) {
 			errorMessage = err instanceof Error ? err.message : 'Gagal menerbitkan nomor surat.';
+		}
+	}
+
+	async function handleSubmitDraft(item: NomorSurat) {
+		errorMessage = null;
+		try {
+			const alasan =
+				window
+					.prompt('Catatan internal (wajib untuk backdate):', item.alasan_audit ?? '')
+					?.trim() ?? '';
+			await nomorSuratService.submit(jenisParam, item.id, alasan);
+			successMessage = 'Draft berhasil diajukan ke TU.';
+			reloadKey += 1;
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal mengajukan draft.';
+		}
+	}
+
+	async function handleReturnDraft(item: NomorSurat) {
+		errorMessage = null;
+		try {
+			const catatan = window.prompt('Catatan revisi wajib:', '')?.trim() ?? '';
+			if (!catatan) return;
+			await nomorSuratService.returnToDraft(jenisParam, item.id, catatan);
+			successMessage = 'Draft dikembalikan ke pengusul.';
+			reloadKey += 1;
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal mengembalikan draft.';
 		}
 	}
 
@@ -726,12 +758,30 @@
 														class="rounded-md bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
 														>Edit</button
 													>
-													<button
-														type="button"
-														onclick={() => handlePublish(item)}
-														class="rounded-md bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
-														>Terbitkan</button
-													>
+													{#if isOperator}
+														<button
+															type="button"
+															onclick={() => handlePublish(item)}
+															class="rounded-md bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+															>Terbitkan</button
+														>
+													{/if}
+													{#if isPegawai && item.created_by === $user?.id}
+														<button
+															type="button"
+															onclick={() => handleSubmitDraft(item)}
+															class="rounded-md bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+															>Ajukan ke TU</button
+														>
+													{/if}
+													{#if isOperator && item.submitted_at}
+														<button
+															type="button"
+															onclick={() => handleReturnDraft(item)}
+															class="rounded-md bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-100"
+															>Kembalikan ke Draft</button
+														>
+													{/if}
 													<button
 														type="button"
 														onclick={() => handleDelete(item)}
@@ -861,39 +911,26 @@
 					id="ns_tanggal_surat"
 					type="date"
 					bind:value={form.tanggal_surat}
+					disabled={editing?.status === 'terbit'}
 					required
 					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
 				/>
 			</div>
 			<div>
-				<label for="ns_tahun" class="mb-1 block text-sm font-medium text-gray-700"
-					>Tahun <span class="text-red-500">*</span></label
-				>
+				<label for="ns_tahun" class="mb-1 block text-sm font-medium text-gray-700">Tahun</label>
 				<input
 					id="ns_tahun"
-					type="number"
-					min="1900"
-					max="2200"
-					bind:value={form.tahun}
-					required
-					disabled={editing?.status === 'terbit'}
-					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:bg-gray-100"
+					type="text"
+					value={tahunForm}
+					readonly
+					class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 focus:outline-none"
 				/>
 			</div>
 			{#if isManual}
-				<div>
-					<label for="ns_nomor_urut" class="mb-1 block text-sm font-medium text-gray-700"
-						>Nomor Urut {#if form.status === 'terbit'}<span class="text-red-500">*</span
-							>{/if}</label
-					>
-					<input
-						id="ns_nomor_urut"
-						type="number"
-						min="1"
-						bind:value={form.nomor_urut}
-						disabled={editing?.status === 'terbit'}
-						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:bg-gray-100"
-					/>
+				<div
+					class="rounded-lg border border-blue-100 bg-blue-50 p-3 text-xs text-blue-800 sm:col-span-2"
+				>
+					Buku ini memakai mode manual. Nomor urut diminta saat tombol Terbitkan ditekan.
 				</div>
 			{/if}
 			<div>
@@ -905,18 +942,6 @@
 					type="text"
 					bind:value={form.kode_klasifikasi}
 					maxlength="100"
-					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-				/>
-			</div>
-			<div>
-				<label for="ns_nomor_sisipan" class="mb-1 block text-sm font-medium text-gray-700"
-					>Nomor Sisipan</label
-				>
-				<input
-					id="ns_nomor_sisipan"
-					type="text"
-					bind:value={form.nomor_sisipan}
-					maxlength="50"
 					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
 				/>
 			</div>
@@ -969,19 +994,19 @@
 					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
 				></textarea>
 			</div>
-			{#if modalMode === 'tambah'}
-				<div>
-					<label for="ns_status" class="mb-1 block text-sm font-medium text-gray-700"
-						>Status Awal</label
-					>
-					<select
-						id="ns_status"
-						bind:value={form.status}
-						class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-					>
-						<option value="draft">Draft</option>
-						<option value="terbit">Terbit</option>
-					</select>
+			{#if isBackdateForm}
+				<div class="rounded-lg border border-amber-200 bg-amber-50 p-3 sm:col-span-2">
+					<p class="mb-2 text-xs font-medium text-amber-800">
+						Backdate — wajib catatan internal; penerbitan khusus Admin.
+					</p>
+					<textarea
+						id="ns_alasan_audit"
+						bind:value={form.alasan_audit}
+						rows="2"
+						maxlength="2000"
+						placeholder="Catatan internal (tidak tercetak)"
+						class="w-full rounded-lg border border-amber-200 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
+					></textarea>
 				</div>
 			{/if}
 		</div>

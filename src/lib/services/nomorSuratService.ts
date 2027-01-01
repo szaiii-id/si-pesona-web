@@ -47,14 +47,10 @@ export const nomorSuratService = {
 		return apiClient.get<NomorSurat>(`${ENDPOINT}/${jenis}/${id}`, { customFetch });
 	},
 
-	nextNumber: async (
-		jenis: string,
-		tahun?: number,
-		nomorSisipan?: string
-	): Promise<NextNomorSurat> => {
+	nextNumber: async (jenis: string, tanggal?: string, tahun?: number): Promise<NextNomorSurat> => {
 		const params = new URLSearchParams();
-		if (tahun) params.set('tahun', String(tahun));
-		if (nomorSisipan?.trim()) params.set('nomor_sisipan', nomorSisipan.trim());
+		if (tanggal) params.set('tanggal', tanggal);
+		else if (tahun) params.set('tahun', String(tahun));
 		const query = params.toString();
 		return apiClient.get<NextNomorSurat>(
 			query ? `${ENDPOINT}/${jenis}/next-number?${query}` : `${ENDPOINT}/${jenis}/next-number`
@@ -73,8 +69,24 @@ export const nomorSuratService = {
 		return apiClient.delete<void>(`${ENDPOINT}/${jenis}/${id}`);
 	},
 
-	publish: async (jenis: string, id: number): Promise<NomorSurat> => {
-		return apiClient.post<NomorSurat>(`${ENDPOINT}/${jenis}/${id}/terbitkan`);
+	publish: async (
+		jenis: string,
+		id: number,
+		payload: { nomor_urut?: string; alasan_audit?: string } = {}
+	): Promise<NomorSurat> => {
+		return apiClient.post<NomorSurat>(`${ENDPOINT}/${jenis}/${id}/terbitkan`, payload);
+	},
+
+	submit: async (jenis: string, id: number, alasanAudit = ''): Promise<NomorSurat> => {
+		return apiClient.post<NomorSurat>(`${ENDPOINT}/${jenis}/${id}/submit`, {
+			alasan_audit: alasanAudit
+		});
+	},
+
+	returnToDraft: async (jenis: string, id: number, catatanRevisi: string): Promise<NomorSurat> => {
+		return apiClient.post<NomorSurat>(`${ENDPOINT}/${jenis}/${id}/return`, {
+			catatan_revisi: catatanRevisi
+		});
 	},
 
 	cancel: async (jenis: string, id: number, alasanBatal: string): Promise<NomorSurat> => {
@@ -101,7 +113,7 @@ export const nomorSuratService = {
 		return apiClient.delete<void>(`${ENDPOINT}/${jenis}/${id}/lampiran`);
 	},
 
-	exportExcel: async (jenis: string, tahun: number, includeBatal = false): Promise<void> => {
+	exportExcel: async (jenis: string, tahun: number, includeBatal = true): Promise<void> => {
 		const params = new URLSearchParams({ tahun: String(tahun) });
 		if (includeBatal) params.set('include_batal', 'true');
 		const { blob, filename } = await apiClient.download(

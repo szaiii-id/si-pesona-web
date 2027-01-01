@@ -7,6 +7,7 @@
 
 	const PAGE_SIZE = 10;
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
+	const isPegawai = $derived($user?.role === 'pegawai');
 
 	let items = $state.raw<SuratTugas[]>([]);
 	let pagination = $state.raw<SuratTugasListResponse['pagination'] | null>(null);
@@ -92,7 +93,7 @@
 		successMessage = null;
 		try {
 			await suratTugasService.exportExcel({
-				tahun: tahunQuery ? Number(tahunQuery) : undefined,
+				tahun: tahunQuery ? Number(tahunQuery) : new Date().getFullYear(),
 				q: searchQuery || undefined
 			});
 			successMessage = 'Export Excel SPT berhasil diunduh.';
@@ -149,7 +150,7 @@
 			>
 				{exporting ? 'Mengekspor...' : 'Export Excel (.xlsx)'}
 			</button>
-			{#if isOperator}
+			{#if isOperator || isPegawai}
 				<a
 					href="/surat-tugas/tambah"
 					class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"

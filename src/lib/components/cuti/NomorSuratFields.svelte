@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { nomorSuratService } from '$lib/services/nomorSuratService';
+	import { formatNomorUrut } from '$lib/utils/nomorSurat';
 	import type { NextNomorSurat } from '$lib/types/nomorSurat';
 
 	interface Props {
@@ -25,9 +26,15 @@
 	let nextError = $state('');
 	let nextSeq = 0;
 
+	let tahunDerived = $derived((tanggal_surat ?? '').slice(0, 4));
+
 	$effect(() => {
-		const tahun = Number(tahun_surat);
-		if (!Number.isInteger(tahun) || tahun < 1900 || tahun > 2200) {
+		if (tahunDerived && tahunDerived !== tahun_surat) tahun_surat = tahunDerived;
+	});
+
+	$effect(() => {
+		const tanggal = (tanggal_surat ?? '').trim();
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
 			nextNomor = null;
 			loadingNext = false;
 			nextError = '';
@@ -37,7 +44,7 @@
 		loadingNext = true;
 		nextError = '';
 		nomorSuratService
-			.nextNumber('surat_keluar', tahun)
+			.nextNumber('surat_keluar', tanggal)
 			.then((res) => {
 				if (seq !== nextSeq) return;
 				nextNomor = res;
@@ -54,9 +61,14 @@
 
 	let manualNumber = $derived(nomor_surat_keluar.trim() !== '');
 	let autoMode = $derived(!manualNumber && nextNomor?.mode_penomoran === 'auto');
+	let manualDisplay = $derived(
+		manualNumber && /^\d+$/.test(nomor_surat_keluar.trim())
+			? formatNomorUrut(nomor_surat_keluar)
+			: preview
+	);
 	let previewNomor = $derived(
 		manualNumber
-			? preview
+			? manualDisplay
 			: autoMode && nextNomor?.nomor_lengkap
 				? nextNomor.nomor_lengkap
 				: preview
@@ -125,20 +137,16 @@
 
 		<div>
 			<label for="tahun_surat" class="mb-1 block text-sm font-medium text-gray-700">
-				Tahun Surat <span class="text-red-500">*</span>
+				Tahun Surat
 			</label>
 			<input
 				id="tahun_surat"
-				type="number"
-				min="1900"
-				max="2200"
-				step="1"
-				value={tahun_surat}
-				oninput={(event) => (tahun_surat = event.currentTarget.value)}
-				required
-				class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				type="text"
+				value={tahunDerived}
+				readonly
+				class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 focus:outline-none"
 			/>
-			<p class="mt-1 text-xs text-gray-500">Default tahun berjalan; dapat disesuaikan.</p>
+			<p class="mt-1 text-xs text-gray-500">Mengikuti tanggal surat.</p>
 		</div>
 
 		<div>

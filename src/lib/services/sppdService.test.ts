@@ -137,7 +137,7 @@ describe('sppdService', () => {
 
 		vi.mocked(apiClient.post).mockResolvedValueOnce(item);
 		await sppdService.publish(1);
-		expect(apiClient.post).toHaveBeenCalledWith('/sppd/1/terbitkan');
+		expect(apiClient.post).toHaveBeenCalledWith('/sppd/1/terbitkan', {});
 
 		vi.mocked(apiClient.post).mockResolvedValueOnce(item);
 		await sppdService.finish(1);

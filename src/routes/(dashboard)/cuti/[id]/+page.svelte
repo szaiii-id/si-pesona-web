@@ -5,6 +5,7 @@
 	import { apiClient, triggerDownload } from '$lib/api/client';
 	import { lampiranCutiService } from '$lib/services/lampiranCutiService';
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
+	import { user } from '$lib/stores/authStore';
 	import type { LampiranCuti } from '$lib/types/cuti_form';
 
 	let { data }: { data: PageData } = $props();
@@ -20,6 +21,9 @@
 	let isCetakSurat = $state(false);
 	let isCetakFormulir = $state(false);
 	let errorMessage = $state<string | null>(null);
+	let actionLoading = $state(false);
+	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
+	const isPegawai = $derived($user?.role === 'pegawai');
 
 	function formatTanggal(tgl: string): string {
 		if (!tgl) return '-';
@@ -29,6 +33,56 @@
 			month: 'long',
 			year: 'numeric'
 		});
+	}
+
+	async function handleSubmitDraft() {
+		errorMessage = null;
+		try {
+			const alasan =
+				window
+					.prompt('Catatan internal (wajib untuk backdate):', cuti.alasan_audit ?? '')
+					?.trim() ?? '';
+			cuti = await pengajuanCutiService.submit(cuti.id, alasan);
+		} catch (err: any) {
+			errorMessage = err.message || 'Gagal mengajukan cuti.';
+		}
+	}
+
+	async function handlePublish() {
+		if (actionLoading) return;
+		actionLoading = true;
+		errorMessage = null;
+		try {
+			const nomor =
+				window.prompt('Nomor urut manual (kosongkan untuk otomatis):', '')?.trim() ?? '';
+			const alasan =
+				window
+					.prompt('Catatan internal (wajib untuk backdate):', cuti.alasan_audit ?? '')
+					?.trim() ?? '';
+			cuti = await pengajuanCutiService.publish(cuti.id, {
+				nomor_urut: nomor || undefined,
+				alasan_audit: alasan
+			});
+		} catch (err: any) {
+			errorMessage = err.message || 'Gagal menerbitkan cuti.';
+		} finally {
+			actionLoading = false;
+		}
+	}
+
+	async function handleCancel() {
+		if (actionLoading) return;
+		const alasan = window.prompt('Alasan pembatalan wajib:')?.trim() ?? '';
+		if (!alasan) return;
+		actionLoading = true;
+		errorMessage = null;
+		try {
+			cuti = await pengajuanCutiService.cancel(cuti.id, alasan);
+		} catch (err: any) {
+			errorMessage = err.message || 'Gagal membatalkan cuti.';
+		} finally {
+			actionLoading = false;
+		}
 	}
 
 	async function handleDelete() {
@@ -518,18 +572,51 @@
 			PDF Formulir
 		</button>
 
-		<a
-			href={`/cuti/${cuti.id}/edit`}
-			class="rounded-lg bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100"
-		>
-			Edit
-		</a>
-		<button
-			onclick={handleDelete}
-			disabled={isDeleting}
-			class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50"
-		>
-			{isDeleting ? 'Menghapus...' : 'Hapus'}
-		</button>
+		{#if isPegawai && cuti.status === 'draft' && !cuti.submitted_at}
+			<button
+				type="button"
+				onclick={handleSubmitDraft}
+				class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white"
+			>
+				Ajukan ke TU
+			</button>
+		{/if}
+		{#if isOperator && cuti.status === 'draft'}
+			<button
+				type="button"
+				onclick={handlePublish}
+				disabled={actionLoading}
+				class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+			>
+				Terbitkan
+			</button>
+		{/if}
+		{#if isOperator && cuti.status === 'aktif'}
+			<button
+				type="button"
+				onclick={handleCancel}
+				disabled={actionLoading}
+				class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
+			>
+				Batalkan
+			</button>
+		{/if}
+		{#if cuti.status === 'draft'}
+			<a
+				href={`/cuti/${cuti.id}/edit`}
+				class="rounded-lg bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100"
+			>
+				Edit
+			</a>
+		{/if}
+		{#if cuti.status === 'draft'}
+			<button
+				onclick={handleDelete}
+				disabled={isDeleting}
+				class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50"
+			>
+				{isDeleting ? 'Menghapus...' : 'Hapus'}
+			</button>
+		{/if}
 	</div>
 </div>
