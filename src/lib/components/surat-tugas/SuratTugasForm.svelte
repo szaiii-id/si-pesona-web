@@ -132,8 +132,7 @@
 		satuan_kerja_nama?: string;
 	}): string {
 		const nama = (p.nama_panggilan ?? '').trim() || (p.nama ?? '').trim();
-		const bidang =
-			(p.satuan_kerja_alias ?? '').trim() || (p.satuan_kerja_nama ?? '').trim();
+		const bidang = (p.satuan_kerja_alias ?? '').trim() || (p.satuan_kerja_nama ?? '').trim();
 		return bidang ? `${nama} (${bidang})` : nama;
 	}
 
