@@ -22,7 +22,7 @@
 	let saving = $state(false);
 	let errorMessage = $state<string | null>(null);
 	let successMessage = $state<string | null>(null);
-	let downloading = $state<'docx' | 'pdf' | null>(null);
+	let downloading = $state<string | null>(null);
 	let revisiOpen = $state(false);
 	let catatanRevisi = $state('');
 	let revisiError = $state('');
@@ -69,6 +69,7 @@
 		};
 		items = (data.items ?? []).map((it) => ({
 			...it,
+			is_pengeluaran_riil: Boolean(it.is_pengeluaran_riil),
 			qtyInput: String(it.qty ?? 1),
 			tarifInput: String(it.tarif_satuan ?? 0)
 		}));
@@ -106,7 +107,8 @@
 				tarif_satuan: 0,
 				tarifInput: '0',
 				nilai_bukti_riil: null,
-				keterangan: ''
+				keterangan: '',
+				is_pengeluaran_riil: false
 			}
 		];
 	}
@@ -143,7 +145,8 @@
 				satuan: it.satuan.trim(),
 				tarif_satuan: Number(it.tarifInput) || 0,
 				nilai_bukti_riil: it.nilai_bukti_riil,
-				keterangan: it.keterangan.trim()
+				keterangan: it.keterangan.trim(),
+				is_pengeluaran_riil: Boolean(it.is_pengeluaran_riil)
 			}))
 		};
 	}
@@ -225,7 +228,25 @@
 		}
 	}
 
+	async function handleDokumenDPR(format: 'docx' | 'pdf') {
+		downloading = `dpr-${format}`;
+		errorMessage = null;
+		try {
+			const { blob, filename } = await sppdService.dokumenDPR(sppdId, format);
+			triggerDownload(blob, filename || `dpr.${format}`);
+			successMessage = `Dokumen DPR ${format.toUpperCase()} berhasil diunduh.`;
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal mengunduh DPR.';
+		} finally {
+			downloading = null;
+		}
+	}
+
 	const readOnly = $derived(!canMutate || (rincian?.status ?? 'draft') !== 'draft');
+	const jumlahItemRiil = $derived(
+		(rincian?.items ?? []).filter((it) => Boolean(it.is_pengeluaran_riil)).length
+	);
+	const hasItemRiil = $derived(jumlahItemRiil > 0);
 </script>
 
 <div class="space-y-4" data-testid="rincian-biaya-panel">
@@ -281,6 +302,29 @@
 				>
 					{downloading === 'pdf' ? 'Menyiapkan...' : 'Cetak PDF (.pdf)'}
 				</button>
+				<button
+					type="button"
+					onclick={() => handleDokumenDPR('docx')}
+					disabled={downloading !== null || !hasItemRiil}
+					title={!hasItemRiil ? 'Belum ada item pengeluaran riil' : undefined}
+					class="rounded-lg bg-amber-600 px-3 py-2 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+				>
+					{downloading === 'dpr-docx' ? 'Menyiapkan...' : 'Cetak DPR Word (.docx)'}
+				</button>
+				<button
+					type="button"
+					onclick={() => handleDokumenDPR('pdf')}
+					disabled={downloading !== null || !hasItemRiil}
+					title={!hasItemRiil ? 'Belum ada item pengeluaran riil' : undefined}
+					class="rounded-lg bg-amber-600 px-3 py-2 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+				>
+					{downloading === 'dpr-pdf' ? 'Menyiapkan...' : 'Cetak DPR PDF (.pdf)'}
+				</button>
+				{#if !hasItemRiil}
+					<p class="w-full text-xs text-gray-400">
+						Tandai minimal 1 item pengeluaran riil untuk mencetak DPR.
+					</p>
+				{/if}
 			</div>
 		</div>
 
@@ -415,6 +459,33 @@
 									maxlength="2000"
 									class="rounded-lg border border-gray-200 px-3 py-2 text-sm sm:col-span-12"
 								/>
+								<div class="rounded-lg border border-gray-100 bg-gray-50 p-2 sm:col-span-12">
+									<label class="flex items-start gap-2 text-xs text-gray-700">
+										<input
+											type="checkbox"
+											aria-label={`Pengeluaran riil item ${index + 1}`}
+											bind:checked={items[index].is_pengeluaran_riil}
+											disabled={readOnly}
+											class="mt-0.5 rounded border-gray-300"
+										/>
+										<span class="flex flex-wrap items-center gap-2">
+											<span class="font-medium">Pengeluaran riil (tanpa nota / masuk DPR)</span>
+											{#if items[index].is_pengeluaran_riil}
+												<span
+													data-testid="badge-dpr"
+													class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+												>
+													DPR
+												</span>
+											{/if}
+											<span class="block w-full text-[11px] text-gray-500">
+												Centang hanya untuk biaya tanpa nota/struk (mis. taksi konvensional atau
+												angkutan lokal). Jangan dicentang untuk uang harian lumpsum atau biaya
+												ber-invoice.
+											</span>
+										</span>
+									</label>
+								</div>
 							</div>
 						{/each}
 					</div>

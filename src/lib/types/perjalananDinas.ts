@@ -9,6 +9,7 @@ export interface RincianBiayaItem {
 	jumlah?: number;
 	nilai_bukti_riil: number | null;
 	keterangan: string;
+	is_pengeluaran_riil?: boolean;
 }
 
 export interface RincianBiayaResponse {
@@ -36,6 +37,7 @@ export interface RincianBiayaResponse {
 	status: 'draft' | 'diajukan' | 'disetujui' | 'lunas';
 	catatan_revisi: string;
 	items: RincianBiayaItem[];
+	jumlah_item_pengeluaran_riil?: number;
 	created_by: number | null;
 	updated_by: number | null;
 	created_at: string;

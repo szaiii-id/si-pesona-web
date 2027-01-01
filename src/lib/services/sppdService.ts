@@ -129,6 +129,10 @@ export const sppdService = {
 		return apiClient.download(`${ENDPOINT}/${sppdId}/rincian-biaya/dokumen?format=${format}`);
 	},
 
+	dokumenDPR: async (sppdId: number, format: 'docx' | 'pdf'): Promise<DownloadResult> => {
+		return apiClient.download(`${ENDPOINT}/${sppdId}/rincian-biaya/dpr?format=${format}`);
+	},
+
 	listBukti: async (sppdId: number): Promise<BuktiPerjalanan[]> => {
 		const res = await apiClient.get<BuktiPerjalanan[]>(`${ENDPOINT}/${sppdId}/bukti`);
 		return res ?? [];
