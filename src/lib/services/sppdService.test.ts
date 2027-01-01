@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, triggerDownload } from '$lib/api/client';
-import { sppdService } from './sppdService';
+import { sppdDokumenFilename, sppdService } from './sppdService';
 import type { Sppd, SppdPayload } from '$lib/types/sppd';
 
 vi.mock('$lib/api/client', () => ({
@@ -165,7 +165,24 @@ describe('sppdService', () => {
 			filename: null
 		});
 		await sppdService.dokumen(1, 'docx');
-		expect(apiClient.download).toHaveBeenCalledWith('/sppd/1/dokumen?format=docx');
+		expect(apiClient.download).toHaveBeenCalledWith('/sppd/1/dokumen?format=docx&lembar=1');
+
+		vi.mocked(apiClient.download).mockResolvedValueOnce({
+			blob: new Blob(['pdf']),
+			filename: 'sppd_1-lembar-2.pdf'
+		});
+		await sppdService.dokumen(1, 'pdf', '2');
+		expect(apiClient.download).toHaveBeenCalledWith('/sppd/1/dokumen?format=pdf&lembar=2');
+
+		vi.mocked(apiClient.download).mockResolvedValueOnce({
+			blob: new Blob(['pdf']),
+			filename: null
+		});
+		await sppdService.dokumen(1, 'pdf', 'all');
+		expect(apiClient.download).toHaveBeenCalledWith('/sppd/1/dokumen?format=pdf&lembar=all');
+		expect(sppdDokumenFilename(7, 'docx', '1')).toBe('sppd_7.docx');
+		expect(sppdDokumenFilename(7, 'pdf', '2')).toBe('sppd_7-lembar-2.pdf');
+		expect(sppdDokumenFilename(7, 'pdf', 'all')).toBe('sppd_7-lengkap.pdf');
 
 		vi.mocked(apiClient.download).mockResolvedValueOnce({
 			blob: new Blob(['xlsx']),

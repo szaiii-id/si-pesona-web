@@ -1,4 +1,5 @@
 export type SppdStatus = 'draft' | 'terbit' | 'selesai' | 'batal';
+export type SppdLembar = '1' | '2' | 'all';
 
 export interface SppdPengikut {
 	nama: string;
