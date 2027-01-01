@@ -33,6 +33,7 @@ export interface Kwitansi {
 	pptk_pegawai_id: number | null;
 	pptk_nama: string;
 	pptk_nip: string;
+	/** @deprecated Dipertahankan untuk kompatibilitas respons API; dokumen tidak lagi merender kotak paraf PPK-SKPD. */
 	tampilkan_kotak_paraf_ppk: boolean;
 	status: KwitansiStatus;
 	alasan_batal: string;
@@ -92,6 +93,5 @@ export interface KwitansiPayload {
 	pptk_pegawai_id?: number | null;
 	pptk_nama: string;
 	pptk_nip: string;
-	tampilkan_kotak_paraf_ppk: boolean;
 	rincian_biaya_ids?: number[];
 }
