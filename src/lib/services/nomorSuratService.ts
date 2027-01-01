@@ -1,5 +1,6 @@
 import { apiClient, triggerDownload } from '../api/client';
 import type {
+	AuditInternal,
 	JenisSurat,
 	NextNomorSurat,
 	NomorSurat,
@@ -45,6 +46,11 @@ export const nomorSuratService = {
 
 	getById: async (jenis: string, id: number, customFetch?: typeof fetch): Promise<NomorSurat> => {
 		return apiClient.get<NomorSurat>(`${ENDPOINT}/${jenis}/${id}`, { customFetch });
+	},
+
+	getAudit: async (jenis: string, id: number): Promise<AuditInternal[]> => {
+		const res = await apiClient.get<{ data: AuditInternal[] }>(`${ENDPOINT}/${jenis}/${id}/audit`);
+		return res.data ?? [];
 	},
 
 	nextNumber: async (jenis: string, tanggal?: string, tahun?: number): Promise<NextNomorSurat> => {

@@ -7,6 +7,7 @@
 	import type { SuratTugas, SuratTugasPayload } from '$lib/types/suratTugas';
 	import { susunDaftarUntuk } from '$lib/utils/suratTugas';
 	import { tanggalHariIni } from '$lib/utils/tanggal';
+	import { user } from '$lib/stores/authStore';
 	import { tick } from 'svelte';
 
 	interface Props {
@@ -20,6 +21,7 @@
 	const today = tanggalHariIni();
 	const currentYear = String(new Date().getFullYear());
 	const uid = $props.id();
+	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 
 	interface SelectedPeserta {
 		pegawai_id: number;
@@ -108,6 +110,8 @@
 
 	let isSubmitting = $state(false);
 	let formError = $state('');
+	let submitIntent = $state<'save' | 'publish'>('save');
+	let savedId = $state<number | null>(null);
 
 	const tahunSuratParsed = $derived.by(() => parseTahunSurat(form.tahun_surat));
 
@@ -303,6 +307,7 @@
 	async function handleSubmit(event: Event) {
 		event.preventDefault();
 		if (isSubmitting) return;
+		const intent = submitIntent;
 		formError = validateForm();
 		if (formError) return;
 		const untukItems = daftarUntukBersih();
@@ -325,10 +330,23 @@
 				pengaju_nama: selectedPengaju?.nama ?? '',
 				peserta: selectedPeserta.map((p) => ({ pegawai_id: p.pegawai_id }))
 			};
-			const saved =
-				mode === 'tambah'
+			let saved =
+				mode === 'tambah' && savedId === null
 					? await suratTugasService.create(payload)
-					: await suratTugasService.update(initial!.id, payload);
+					: await suratTugasService.update(savedId ?? initial!.id, payload);
+			savedId = saved.id;
+			if (intent === 'publish') {
+				try {
+					saved = await suratTugasService.publish(saved.id, {
+						alasan_audit: form.alasan_audit.trim()
+					});
+				} catch (publishErr: unknown) {
+					formError = `Draft tersimpan, tetapi gagal diterbitkan: ${
+						publishErr instanceof Error ? publishErr.message : 'kesalahan tidak diketahui'
+					}`;
+					return;
+				}
+			}
 			if (onSaved) {
 				await onSaved(saved);
 			} else {
@@ -338,6 +356,7 @@
 		} catch (err: unknown) {
 			formError = err instanceof Error ? err.message : 'Gagal menyimpan Surat Perintah Tugas.';
 		} finally {
+			submitIntent = 'save';
 			isSubmitting = false;
 		}
 	}
@@ -762,11 +781,22 @@
 		</a>
 		<button
 			type="submit"
+			onclick={() => (submitIntent = 'save')}
 			disabled={isSubmitting}
 			class="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
 		>
 			{isSubmitting ? 'Menyimpan...' : 'Simpan Draft'}
 		</button>
+		{#if isOperator}
+			<button
+				type="submit"
+				onclick={() => (submitIntent = 'publish')}
+				disabled={isSubmitting}
+				class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+			>
+				{isSubmitting ? 'Memproses...' : 'Simpan & Terbitkan'}
+			</button>
+		{/if}
 	</div>
 	{#if backdate || susulan}
 		<section class="rounded-xl border border-amber-200 bg-amber-50 p-5">

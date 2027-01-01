@@ -70,6 +70,17 @@
 		}
 	}
 
+	async function handleReturnDraft() {
+		errorMessage = null;
+		try {
+			const catatan = window.prompt('Catatan revisi wajib:', '')?.trim() ?? '';
+			if (!catatan) return;
+			cuti = await pengajuanCutiService.returnToDraft(cuti.id, catatan);
+		} catch (err: any) {
+			errorMessage = err.message || 'Gagal mengembalikan draft cuti.';
+		}
+	}
+
 	async function handleCancel() {
 		if (actionLoading) return;
 		const alasan = window.prompt('Alasan pembatalan wajib:')?.trim() ?? '';
@@ -224,6 +235,19 @@
 	{#if errorMessage}
 		<div class="mb-6 rounded-r-md border-l-4 border-red-500 bg-red-50 p-4">
 			<p class="text-sm text-red-700">{errorMessage}</p>
+		</div>
+	{/if}
+
+	{#if cuti.alasan_audit || cuti.submitted_at || cuti.published_at || cuti.catatan_revisi}
+		<div
+			class="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600"
+			data-testid="cuti-audit-panel"
+		>
+			<p class="font-semibold text-slate-700">Catatan internal (tidak tercetak)</p>
+			{#if cuti.submitted_at}<span class="mr-2">Diajukan: {cuti.submitted_at}</span>{/if}
+			{#if cuti.published_at}<span>Dipublikasikan: {cuti.published_at}</span>{/if}
+			{#if cuti.alasan_audit}<p class="mt-1">Alasan: {cuti.alasan_audit}</p>{/if}
+			{#if cuti.catatan_revisi}<p class="mt-1">Revisi: {cuti.catatan_revisi}</p>{/if}
 		</div>
 	{/if}
 
@@ -590,6 +614,15 @@
 			>
 				Terbitkan
 			</button>
+			{#if cuti.submitted_at}
+				<button
+					type="button"
+					onclick={handleReturnDraft}
+					class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
+				>
+					Kembalikan ke Draft
+				</button>
+			{/if}
 		{/if}
 		{#if isOperator && cuti.status === 'aktif'}
 			<button
@@ -601,15 +634,13 @@
 				Batalkan
 			</button>
 		{/if}
-		{#if cuti.status === 'draft'}
+		{#if cuti.status === 'draft' && !cuti.submitted_at}
 			<a
 				href={`/cuti/${cuti.id}/edit`}
 				class="rounded-lg bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100"
 			>
 				Edit
 			</a>
-		{/if}
-		{#if cuti.status === 'draft'}
 			<button
 				onclick={handleDelete}
 				disabled={isDeleting}

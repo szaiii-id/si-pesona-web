@@ -5,6 +5,7 @@
 	import type { Pegawai } from '$lib/types/pegawai';
 	import type { Sppd, SppdPayload, SppdPengikut } from '$lib/types/sppd';
 	import { parseLocalDate, tanggalHariIni } from '$lib/utils/tanggal';
+	import { user } from '$lib/stores/authStore';
 
 	interface Props {
 		mode: 'tambah' | 'edit';
@@ -16,6 +17,7 @@
 
 	const today = tanggalHariIni();
 	const currentYear = String(new Date().getFullYear());
+	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 
 	let form = $state({
 		pegawai_id: initial?.pegawai_id ?? 0,
@@ -82,6 +84,8 @@
 
 	let isSubmitting = $state(false);
 	let formError = $state('');
+	let submitIntent = $state<'save' | 'publish'>('save');
+	let savedId = $state<number | null>(null);
 
 	let lamaHari = $derived.by(() => {
 		const mulai = parseLocalDate(form.tanggal_berangkat);
@@ -184,6 +188,7 @@
 	async function handleSubmit(event: Event) {
 		event.preventDefault();
 		if (isSubmitting) return;
+		const intent = submitIntent;
 		formError = validate();
 		if (formError) return;
 
@@ -227,19 +232,33 @@
 			penandatangan_nip: form.penandatangan_nip.trim(),
 			alasan_audit: form.alasan_audit.trim()
 		};
-		if (mode === 'tambah') payload.status = 'draft';
+		if (mode === 'tambah' && savedId === null) payload.status = 'draft';
 
 		isSubmitting = true;
 		formError = '';
 		try {
-			const saved =
-				mode === 'edit' && initial
-					? await sppdService.update(initial.id, payload)
+			let saved: Sppd =
+				mode === 'edit' || savedId !== null
+					? await sppdService.update(savedId ?? initial!.id, payload)
 					: await sppdService.create(payload);
+			savedId = saved.id;
+			if (intent === 'publish') {
+				try {
+					saved = await sppdService.publish(saved.id, {
+						alasan_audit: form.alasan_audit.trim()
+					});
+				} catch (publishErr: unknown) {
+					formError = `Draft tersimpan, tetapi gagal diterbitkan: ${
+						publishErr instanceof Error ? publishErr.message : 'kesalahan tidak diketahui'
+					}`;
+					return;
+				}
+			}
 			await onSaved?.(saved);
 		} catch (err: unknown) {
 			formError = err instanceof Error ? err.message : 'Gagal menyimpan SPPD.';
 		} finally {
+			submitIntent = 'save';
 			isSubmitting = false;
 		}
 	}
@@ -744,11 +763,22 @@
 	<div class="flex justify-end gap-3">
 		<button
 			type="submit"
+			onclick={() => (submitIntent = 'save')}
 			disabled={isSubmitting}
 			class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
 		>
 			{isSubmitting ? 'Menyimpan...' : mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Draft'}
 		</button>
+		{#if isOperator}
+			<button
+				type="submit"
+				onclick={() => (submitIntent = 'publish')}
+				disabled={isSubmitting}
+				class="rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+			>
+				{isSubmitting ? 'Memproses...' : 'Simpan & Terbitkan'}
+			</button>
+		{/if}
 	</div>
 	{#if backdate || susulan}
 		<section class="rounded-xl border border-amber-200 bg-amber-50 p-5">

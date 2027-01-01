@@ -1,24 +1,19 @@
 <script lang="ts">
 	import { nomorSuratService } from '$lib/services/nomorSuratService';
-	import { formatNomorUrut } from '$lib/utils/nomorSurat';
 	import type { NextNomorSurat } from '$lib/types/nomorSurat';
 
 	interface Props {
 		kode_klasifikasi_surat?: string;
-		nomor_surat_keluar?: string;
 		tahun_surat?: string;
 		nama_instansi?: string;
 		tanggal_surat?: string;
-		preview?: string;
 	}
 
 	let {
 		kode_klasifikasi_surat = $bindable(''),
-		nomor_surat_keluar = $bindable(''),
 		tahun_surat = $bindable(''),
 		nama_instansi = '',
-		tanggal_surat = $bindable(''),
-		preview = ''
+		tanggal_surat = $bindable('')
 	}: Props = $props();
 
 	let nextNomor = $state<NextNomorSurat | null>(null);
@@ -59,20 +54,8 @@
 			});
 	});
 
-	let manualNumber = $derived(nomor_surat_keluar.trim() !== '');
-	let autoMode = $derived(!manualNumber && nextNomor?.mode_penomoran === 'auto');
-	let manualDisplay = $derived(
-		manualNumber && /^\d+$/.test(nomor_surat_keluar.trim())
-			? formatNomorUrut(nomor_surat_keluar)
-			: preview
-	);
-	let previewNomor = $derived(
-		manualNumber
-			? manualDisplay
-			: autoMode && nextNomor?.nomor_lengkap
-				? nextNomor.nomor_lengkap
-				: preview
-	);
+	let autoMode = $derived(nextNomor?.mode_penomoran === 'auto');
+	let previewNomor = $derived(autoMode && nextNomor?.nomor_lengkap ? nextNomor.nomor_lengkap : '');
 </script>
 
 <div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
@@ -92,33 +75,6 @@
 				class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
 			/>
 			<p class="mt-1 text-xs text-gray-500">Default dari Pengaturan Instansi.</p>
-		</div>
-
-		<div>
-			<label for="nomor_surat_keluar" class="mb-1 block text-sm font-medium text-gray-700">
-				Nomor Surat Keluar
-			</label>
-			<input
-				id="nomor_surat_keluar"
-				type="text"
-				bind:value={nomor_surat_keluar}
-				maxlength="50"
-				placeholder="cth: 1893"
-				class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-			/>
-			<p class="mt-1 text-xs text-gray-500">
-				Kosongkan untuk memakai nomor otomatis dari buku Surat Keluar, atau isi manual bila
-				diperlukan.
-			</p>
-			{#if manualNumber}
-				<button
-					type="button"
-					onclick={() => (nomor_surat_keluar = '')}
-					class="mt-1 text-xs font-medium text-blue-600 hover:text-blue-700"
-				>
-					Kosongkan untuk nomor otomatis
-				</button>
-			{/if}
 		</div>
 
 		<div>
@@ -168,24 +124,19 @@
 				data-testid="preview-nomor-surat"
 				class="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 font-mono text-sm break-all text-blue-800"
 			>
-				{previewNomor}
+				{previewNomor || '—'}
 			</div>
-			{#if loadingNext && !manualNumber}
+			{#if loadingNext}
 				<p class="mt-1 text-xs text-gray-500">Memuat pratinjau nomor otomatis...</p>
 			{:else if autoMode && nextNomor?.nomor_lengkap}
 				<p data-testid="auto-next-nomor" class="mt-1 text-xs text-emerald-700">
 					Nomor otomatis berikutnya dari buku Surat Keluar: {nextNomor.nomor_lengkap}
 				</p>
-			{:else if nextError && !manualNumber}
+			{:else if nextError}
 				<p class="mt-1 text-xs text-amber-700">{nextError}</p>
-			{:else if !manualNumber && nextNomor?.mode_penomoran === 'manual'}
+			{:else if nextNomor?.mode_penomoran === 'manual'}
 				<p class="mt-1 text-xs text-amber-700">
-					Buku Surat Keluar sedang memakai mode manual; isi nomor surat keluar secara manual.
-				</p>
-			{:else}
-				<p class="mt-1 text-xs text-gray-500">
-					Nomor lengkap dibentuk otomatis: kode klasifikasi / nomor surat keluar / nama instansi /
-					tahun.
+					Buku Surat Keluar sedang memakai mode manual; nomor urut diminta saat dokumen diterbitkan.
 				</p>
 			{/if}
 		</div>

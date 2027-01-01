@@ -106,6 +106,18 @@
 		}
 	}
 
+	async function handleReturnDraft() {
+		errorMessage = null;
+		try {
+			const catatan = window.prompt('Catatan revisi wajib:', '')?.trim() ?? '';
+			if (!catatan) return;
+			sppd = await sppdService.returnToDraft(sppd.id, catatan);
+			successMessage = 'SPPD dikembalikan ke draft.';
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal mengembalikan draft SPPD.';
+		}
+	}
+
 	async function handleFinish() {
 		if (actionLoading) return;
 		actionLoading = 'selesai';
@@ -232,7 +244,7 @@
 							{exporting ? 'Mengekspor...' : 'Export Excel'}
 						</button>
 					{/if}
-					{#if (isOperator || isPegawai) && sppd.status === 'draft'}
+					{#if (isOperator || isPegawai) && sppd.status === 'draft' && !sppd.submitted_at && (isOperator || sppd.created_by === $user?.id)}
 						<a
 							href={`/sppd/${sppd.id}/edit`}
 							class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
@@ -301,7 +313,7 @@
 			</ul>
 		</div>
 	{/if}
-	{#if sppd.alasan_audit || sppd.published_at || sppd.submitted_at}
+	{#if sppd.alasan_audit || sppd.published_at || sppd.submitted_at || sppd.catatan_revisi}
 		<div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
 			<p class="font-semibold text-slate-700">Catatan internal (tidak tercetak)</p>
 			{#if sppd.submitted_at}<span class="mr-2">Diajukan: {sppd.submitted_at}</span>{/if}
@@ -337,14 +349,24 @@
 				>
 					{actionLoading === 'terbitkan' ? 'Memproses...' : 'Terbitkan'}
 				</button>
-				<button
-					type="button"
-					onclick={handleDelete}
-					disabled={isDeleting || actionLoading !== null}
-					class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
-				>
-					{isDeleting ? 'Menghapus...' : 'Hapus Draft'}
-				</button>
+				{#if sppd.submitted_at}
+					<button
+						type="button"
+						onclick={handleReturnDraft}
+						class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
+					>
+						Kembalikan ke Draft
+					</button>
+				{:else}
+					<button
+						type="button"
+						onclick={handleDelete}
+						disabled={isDeleting || actionLoading !== null}
+						class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+					>
+						{isDeleting ? 'Menghapus...' : 'Hapus Draft'}
+					</button>
+				{/if}
 			{/if}
 			{#if sppd.status === 'terbit'}
 				<button

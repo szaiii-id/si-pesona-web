@@ -10,7 +10,7 @@
 	import NomorSuratFields from '$lib/components/cuti/NomorSuratFields.svelte';
 	import { user } from '$lib/stores/authStore';
 	import { parseLocalDate, tanggalHariIni } from '$lib/utils/tanggal';
-	import { formatNomorSuratCuti, parseTahunSurat } from '$lib/utils/nomorSurat';
+	import { parseTahunSurat } from '$lib/utils/nomorSurat';
 
 	let { data }: { data: PageData } = $props();
 
@@ -42,14 +42,7 @@
 	});
 
 	const isBackdateCuti = $derived(Boolean(form.tanggal_surat && form.tanggal_surat < todayIso));
-	let previewNomorSurat = $derived(
-		formatNomorSuratCuti({
-			kode_klasifikasi_surat: form.kode_klasifikasi_surat,
-			nomor_surat_keluar: form.nomor_surat_keluar,
-			nama_instansi: namaInstansi,
-			tahun_surat: form.tahun_surat
-		})
-	);
+	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 
 	let activeSatuanDurasi = $state<SatuanDurasi | ''>('');
 	let holidayRefreshKey = $state(0);
@@ -66,6 +59,8 @@
 	let lampiranFiles = $state<LampiranFileInput[]>([]);
 
 	let isSubmitting = $state(false);
+	let submitIntent = $state<'save' | 'publish'>('save');
+	let savedId = $state<number | null>(null);
 	let errorMessage = $state<string | null>(null);
 
 	let jenisCutiNama = $derived(
@@ -160,6 +155,7 @@
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 		if (isSubmitting) return;
+		const intent = submitIntent;
 
 		errorMessage = null;
 		if (!validateDates()) return;
@@ -176,30 +172,53 @@
 		isSubmitting = true;
 
 		try {
-			const result = await pengajuanCutiService.create(
-				{
-					pegawai_id: form.pegawai_id,
-					jenis_cuti_id: form.jenis_cuti_id,
-					alasan: form.alasan,
-					tanggal_mulai: form.tanggal_mulai,
-					tanggal_selesai: form.tanggal_selesai,
-					alamat_selama_cuti: form.alamat_selama_cuti,
-					telepon_selama_cuti: form.telepon_selama_cuti,
-					kode_klasifikasi_surat: form.kode_klasifikasi_surat.trim(),
-					nomor_surat_keluar: form.nomor_surat_keluar.trim(),
-					tahun_surat: tahunSurat,
-					tanggal_surat: form.tanggal_surat,
-					tanggal_libur: [],
-					alasan_audit: form.alasan_audit.trim(),
-					data_tambahan: dataTambahan
-				},
-				lampiranFiles
-			);
+			const updatePayload = {
+				jenis_cuti_id: form.jenis_cuti_id,
+				alasan: form.alasan,
+				tanggal_mulai: form.tanggal_mulai,
+				tanggal_selesai: form.tanggal_selesai,
+				alamat_selama_cuti: form.alamat_selama_cuti,
+				telepon_selama_cuti: form.telepon_selama_cuti,
+				kode_klasifikasi_surat: form.kode_klasifikasi_surat.trim(),
+				nomor_surat_keluar: '',
+				tahun_surat: tahunSurat,
+				tanggal_surat: form.tanggal_surat,
+				tanggal_libur: [],
+				alasan_audit: form.alasan_audit.trim(),
+				data_tambahan: dataTambahan
+			};
+			let result =
+				savedId === null
+					? await pengajuanCutiService.create(
+							{
+								...updatePayload,
+								pegawai_id: form.pegawai_id
+							},
+							lampiranFiles
+						)
+					: await pengajuanCutiService.update(savedId, updatePayload, lampiranFiles);
+			savedId = result.id;
+			if (intent === 'publish' && isOperator) {
+				const nomor =
+					window.prompt('Nomor urut manual (kosongkan untuk otomatis):', '')?.trim() ?? '';
+				try {
+					result = await pengajuanCutiService.publish(result.id, {
+						nomor_urut: nomor || undefined,
+						alasan_audit: form.alasan_audit.trim()
+					});
+				} catch (publishErr: any) {
+					errorMessage = `Draft tersimpan, tetapi gagal diterbitkan: ${
+						publishErr?.message || 'kesalahan tidak diketahui'
+					}`;
+					return;
+				}
+			}
 
 			goto(`/cuti/${result.id}`);
 		} catch (err: any) {
 			applyServerError(err.message || 'Gagal menyimpan pengajuan cuti.');
 		} finally {
+			submitIntent = 'save';
 			isSubmitting = false;
 		}
 	}
@@ -423,11 +442,9 @@
 		{/if}
 		<NomorSuratFields
 			bind:kode_klasifikasi_surat={form.kode_klasifikasi_surat}
-			bind:nomor_surat_keluar={form.nomor_surat_keluar}
 			bind:tahun_surat={form.tahun_surat}
 			nama_instansi={namaInstansi}
 			bind:tanggal_surat={form.tanggal_surat}
-			preview={previewNomorSurat}
 		/>
 
 		<!-- Aksi -->
@@ -440,11 +457,22 @@
 			</a>
 			<button
 				type="submit"
+				onclick={() => (submitIntent = 'save')}
 				disabled={isSubmitting || !form.pegawai_id || !form.jenis_cuti_id}
 				class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
 			>
 				{isSubmitting ? 'Menyimpan...' : 'Simpan Pengajuan'}
 			</button>
+			{#if isOperator}
+				<button
+					type="submit"
+					onclick={() => (submitIntent = 'publish')}
+					disabled={isSubmitting || !form.pegawai_id || !form.jenis_cuti_id}
+					class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+				>
+					{isSubmitting ? 'Memproses...' : 'Simpan & Terbitkan'}
+				</button>
+			{/if}
 		</div>
 	</form>
 </div>

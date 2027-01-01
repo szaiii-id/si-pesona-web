@@ -6,6 +6,7 @@
 	import { nomorSuratService } from '$lib/services/nomorSuratService';
 	import { formatNomorUrut } from '$lib/utils/nomorSurat';
 	import type {
+		AuditInternal,
 		JenisBukuPenomoran,
 		JenisSurat,
 		NextNomorSurat,
@@ -116,6 +117,7 @@
 	let editing = $state<NomorSurat | null>(null);
 	let formError = $state('');
 	let isSubmitting = $state(false);
+	let submitIntent = $state<'save' | 'publish'>('save');
 	const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' });
 	let form = $state({
 		tanggal_surat: todayIso,
@@ -140,6 +142,8 @@
 	let deletingId = $state<number | null>(null);
 	let exporting = $state(false);
 	let includeBatal = $state(true);
+	let auditItems = $state<AuditInternal[]>([]);
+	let auditLoading = $state(false);
 	let nextSeq = 0;
 
 	function formatDate(value: string): string {
@@ -299,10 +303,23 @@
 		isModalOpen = true;
 	}
 
+	async function loadAudit(item: NomorSurat) {
+		auditLoading = true;
+		auditItems = [];
+		try {
+			auditItems = await nomorSuratService.getAudit(jenisParam, item.id);
+		} catch {
+			auditItems = [];
+		} finally {
+			auditLoading = false;
+		}
+	}
+
 	function openEdit(item: NomorSurat) {
 		modalMode = 'edit';
 		editing = item;
 		formError = '';
+		void loadAudit(item);
 		form = {
 			tanggal_surat: item.tanggal_surat,
 			nomor_urut: item.nomor_urut ? String(item.nomor_urut) : '',
@@ -338,8 +355,18 @@
 	async function handleSubmit(event: Event) {
 		event.preventDefault();
 		if (isSubmitting) return;
+		const intent = submitIntent;
 		formError = validateForm();
 		if (formError) return;
+		let manualNomor = '';
+		if (intent === 'publish' && isManual) {
+			manualNomor =
+				window.prompt('Masukkan nomor urut manual (contoh: 1 atau 0001):', '')?.trim() ?? '';
+			if (!manualNomor) {
+				formError = 'Nomor urut wajib diisi untuk mode manual.';
+				return;
+			}
+		}
 		const payload: NomorSuratPayload = {
 			kode_klasifikasi: form.kode_klasifikasi.trim(),
 			tanggal_surat: form.tanggal_surat,
@@ -351,12 +378,31 @@
 		};
 		isSubmitting = true;
 		try {
+			let saved: NomorSurat;
 			if (modalMode === 'tambah') {
-				await nomorSuratService.create(jenisParam, payload);
-				successMessage = 'Nomor surat berhasil dibuat.';
+				saved = await nomorSuratService.create(jenisParam, payload);
 			} else if (editing) {
-				await nomorSuratService.update(jenisParam, editing.id, payload);
-				successMessage = 'Nomor surat berhasil diperbarui.';
+				saved = await nomorSuratService.update(jenisParam, editing.id, payload);
+			} else {
+				return;
+			}
+			if (intent === 'publish' && isOperator) {
+				try {
+					await nomorSuratService.publish(jenisParam, saved.id, {
+						nomor_urut: manualNomor,
+						alasan_audit: form.alasan_audit.trim()
+					});
+					successMessage = 'Nomor surat berhasil disimpan dan diterbitkan.';
+				} catch (publishErr: unknown) {
+					errorMessage = `Draft tersimpan, tetapi gagal diterbitkan: ${
+						publishErr instanceof Error ? publishErr.message : 'kesalahan tidak diketahui'
+					}`;
+				}
+			} else {
+				successMessage =
+					modalMode === 'tambah'
+						? 'Nomor surat berhasil dibuat.'
+						: 'Nomor surat berhasil diperbarui.';
 			}
 			isModalOpen = false;
 			editing = null;
@@ -364,6 +410,7 @@
 		} catch (err: unknown) {
 			formError = err instanceof Error ? err.message : 'Gagal menyimpan nomor surat.';
 		} finally {
+			submitIntent = 'save';
 			isSubmitting = false;
 		}
 	}
@@ -895,6 +942,43 @@
 			>
 				{formError}
 			</div>{/if}
+		{#if editing}
+			<div
+				class="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600"
+			>
+				<p class="font-semibold text-slate-700">Audit internal (tidak tercetak)</p>
+				<div class="flex flex-wrap gap-x-4 gap-y-1">
+					{#if editing.submitted_at}<span>Diajukan: {editing.submitted_at}</span>{/if}
+					{#if editing.status !== 'draft' && editing.published_at}<span
+							>Dipublikasikan: {editing.published_at}</span
+						>{/if}
+					{#if editing.catatan_revisi}<span>Revisi: {editing.catatan_revisi}</span>{/if}
+					{#if editing.alasan_audit}<span>Alasan: {editing.alasan_audit}</span>{/if}
+				</div>
+				{#if auditLoading}
+					<p>Memuat riwayat audit...</p>
+				{:else if auditItems.length > 0}
+					<ul class="max-h-40 space-y-1 overflow-y-auto border-t border-slate-200 pt-2">
+						{#each auditItems as log (log.id + log.sumber)}
+							<li>
+								<span class="font-mono">{log.server_time}</span> —
+								<span class="font-medium">{log.aksi}</span>
+								<span class="text-slate-400">({log.sumber})</span>
+								{#if log.actor_nama || log.actor_id}
+									oleh {log.actor_nama || `#${log.actor_id}`}{/if}
+								{#if log.alasan}
+									— {log.alasan}{/if}
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p>Belum ada riwayat audit.</p>
+				{/if}
+				<p class="text-[11px] text-slate-500">
+					Catatan ini hanya internal, tidak tercetak pada Word/PDF/Excel.
+				</p>
+			</div>
+		{/if}
 		{#if modalMode === 'tambah' && !isManual && nextInfo}
 			<div class="rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">
 				Pratinjau nomor berikutnya: <span class="font-mono font-semibold"
@@ -1023,10 +1107,20 @@
 			>
 			<button
 				type="submit"
+				onclick={() => (submitIntent = 'save')}
 				disabled={isSubmitting}
 				class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
 				>{isSubmitting ? 'Menyimpan...' : 'Simpan'}</button
 			>
+			{#if isOperator && (modalMode === 'tambah' || editing?.status === 'draft')}
+				<button
+					type="submit"
+					onclick={() => (submitIntent = 'publish')}
+					disabled={isSubmitting}
+					class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+					>{isSubmitting ? 'Memproses...' : 'Simpan & Terbitkan'}</button
+				>
+			{/if}
 		</div>
 	</form>
 </Modal>

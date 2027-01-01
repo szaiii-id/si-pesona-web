@@ -95,3 +95,14 @@ export interface NextNomorSurat {
 	kode_klasifikasi: string;
 	kode_instansi: string;
 }
+
+export interface AuditInternal {
+	id: number;
+	sumber: string;
+	aksi: string;
+	actor_id: number | null;
+	actor_nama: string;
+	server_time: string;
+	alasan: string;
+	metadata: Record<string, unknown>;
+}

@@ -7,7 +7,8 @@
 	import DateRangeCalendar from '$lib/components/cuti/DateRangeCalendar.svelte';
 	import NomorSuratFields from '$lib/components/cuti/NomorSuratFields.svelte';
 	import { parseLocalDate } from '$lib/utils/tanggal';
-	import { formatNomorSuratCuti, parseTahunSurat } from '$lib/utils/nomorSurat';
+	import { parseTahunSurat } from '$lib/utils/nomorSurat';
+	import { user } from '$lib/stores/authStore';
 
 	let { data }: { data: PageData } = $props();
 
@@ -28,19 +29,13 @@
 	let namaInstansi = data.cuti.nama_instansi || '';
 	const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' });
 	const isBackdateCuti = $derived(Boolean(form.tanggal_surat && form.tanggal_surat < todayIso));
-	let previewNomorSurat = $derived(
-		formatNomorSuratCuti({
-			kode_klasifikasi_surat: form.kode_klasifikasi_surat,
-			nomor_surat_keluar: form.nomor_surat_keluar,
-			nama_instansi: namaInstansi,
-			tahun_surat: form.tahun_surat
-		})
-	);
+	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 
 	let dataTambahan = $state<DataTambahan>({ ...(data.cuti.data_tambahan ?? {}) });
 	let lampiranFiles = $state<LampiranFileInput[]>([]);
 
 	let isSubmitting = $state(false);
+	let submitIntent = $state<'save' | 'publish'>('save');
 	let errorMessage = $state<string | null>(null);
 	let activeSatuanDurasi = $state<SatuanDurasi | ''>('');
 	let holidayRefreshKey = $state(0);
@@ -87,6 +82,7 @@
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 		if (isSubmitting) return;
+		const intent = submitIntent;
 
 		errorMessage = null;
 		if (!validateDates()) return;
@@ -103,7 +99,7 @@
 		isSubmitting = true;
 
 		try {
-			await pengajuanCutiService.update(
+			let result = await pengajuanCutiService.update(
 				data.cuti.id,
 				{
 					jenis_cuti_id: form.jenis_cuti_id,
@@ -113,7 +109,7 @@
 					alamat_selama_cuti: form.alamat_selama_cuti,
 					telepon_selama_cuti: form.telepon_selama_cuti,
 					kode_klasifikasi_surat: form.kode_klasifikasi_surat.trim(),
-					nomor_surat_keluar: form.nomor_surat_keluar.trim(),
+					nomor_surat_keluar: '',
 					tahun_surat: tahunSurat,
 					tanggal_surat: form.tanggal_surat,
 					tanggal_libur: data.cuti.tanggal_libur,
@@ -122,11 +118,27 @@
 				},
 				lampiranFiles
 			);
+			if (intent === 'publish' && isOperator) {
+				const nomor =
+					window.prompt('Nomor urut manual (kosongkan untuk otomatis):', '')?.trim() ?? '';
+				try {
+					result = await pengajuanCutiService.publish(result.id, {
+						nomor_urut: nomor || undefined,
+						alasan_audit: form.alasan_audit.trim()
+					});
+				} catch (publishErr: any) {
+					errorMessage = `Draft tersimpan, tetapi gagal diterbitkan: ${
+						publishErr?.message || 'kesalahan tidak diketahui'
+					}`;
+					return;
+				}
+			}
 
-			goto(`/cuti/${data.cuti.id}`);
+			goto(`/cuti/${result.id}`);
 		} catch (err: any) {
 			applyServerError(err.message || 'Gagal menyimpan perubahan.');
 		} finally {
+			submitIntent = 'save';
 			isSubmitting = false;
 		}
 	}
@@ -274,11 +286,9 @@
 		{/if}
 		<NomorSuratFields
 			bind:kode_klasifikasi_surat={form.kode_klasifikasi_surat}
-			bind:nomor_surat_keluar={form.nomor_surat_keluar}
 			bind:tahun_surat={form.tahun_surat}
 			nama_instansi={namaInstansi}
 			bind:tanggal_surat={form.tanggal_surat}
-			preview={previewNomorSurat}
 		/>
 
 		<!-- Aksi -->
@@ -291,11 +301,22 @@
 			</a>
 			<button
 				type="submit"
+				onclick={() => (submitIntent = 'save')}
 				disabled={isSubmitting}
 				class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
 			>
 				{isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan'}
 			</button>
+			{#if isOperator}
+				<button
+					type="submit"
+					onclick={() => (submitIntent = 'publish')}
+					disabled={isSubmitting}
+					class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+				>
+					{isSubmitting ? 'Memproses...' : 'Simpan & Terbitkan'}
+				</button>
+			{/if}
 		</div>
 	</form>
 </div>

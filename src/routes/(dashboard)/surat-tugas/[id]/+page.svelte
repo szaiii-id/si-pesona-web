@@ -294,20 +294,24 @@
 					>
 						Buat SPPD dari SPT
 					</button>
-					<a
-						href={`/surat-tugas/${spt.id}/edit`}
-						class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
-					>
-						Edit
-					</a>
-					<button
-						type="button"
-						onclick={handleDelete}
-						disabled={isDeleting}
-						class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
-					>
-						{isDeleting ? 'Menghapus...' : 'Hapus'}
-					</button>
+					{#if !spt.submitted_at}
+						<a
+							href={`/surat-tugas/${spt.id}/edit`}
+							class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
+						>
+							Edit
+						</a>
+						{#if (spt.status ?? 'draft') === 'draft'}
+							<button
+								type="button"
+								onclick={handleDelete}
+								disabled={isDeleting}
+								class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+							>
+								{isDeleting ? 'Menghapus...' : 'Hapus'}
+							</button>
+						{/if}
+					{/if}
 				{/if}
 			</div>
 		</div>
@@ -328,12 +332,14 @@
 			{successMessage}
 		</div>
 	{/if}
-	{#if spt.alasan_audit || spt.published_at}
+	{#if spt.alasan_audit || spt.published_at || spt.submitted_at || spt.catatan_revisi}
 		<div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
 			<p class="font-semibold text-slate-700">Catatan internal (tidak tercetak)</p>
 			{#if spt.status}<span class="mr-2 rounded bg-white px-2 py-0.5">{spt.status}</span>{/if}
+			{#if spt.submitted_at}<span class="mr-2">Diajukan: {spt.submitted_at}</span>{/if}
 			{#if spt.published_at}<span>Dipublikasikan: {spt.published_at}</span>{/if}
 			{#if spt.alasan_audit}<p class="mt-1">Alasan: {spt.alasan_audit}</p>{/if}
+			{#if spt.catatan_revisi}<p class="mt-1">Revisi: {spt.catatan_revisi}</p>{/if}
 		</div>
 	{/if}
 
