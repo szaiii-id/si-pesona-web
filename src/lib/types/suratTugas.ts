@@ -2,6 +2,9 @@ export interface SuratTugasPeserta {
 	id: number;
 	pegawai_id: number | null;
 	nama: string;
+	nama_panggilan?: string;
+	satuan_kerja_alias?: string;
+	satuan_kerja_nama?: string;
 	nip: string;
 	jabatan: string;
 	pangkat_golongan: string | null;
