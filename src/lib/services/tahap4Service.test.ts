@@ -142,6 +142,13 @@ describe('perjalanan dinas services tahap 4', () => {
 		});
 		await sppdService.dokumenRincianBiaya(2, 'pdf');
 		expect(apiClient.download).toHaveBeenCalledWith('/sppd/2/rincian-biaya/dokumen?format=pdf');
+
+		vi.mocked(apiClient.download).mockResolvedValueOnce({
+			blob: new Blob(['pdf']),
+			filename: 'dpr_2.pdf'
+		});
+		await sppdService.dokumenDPR(2, 'pdf');
+		expect(apiClient.download).toHaveBeenCalledWith('/sppd/2/rincian-biaya/dpr?format=pdf');
 	});
 
 	it('sppdService mengelola bukti riil dan form upload', async () => {
