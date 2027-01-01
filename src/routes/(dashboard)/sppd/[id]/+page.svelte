@@ -4,7 +4,8 @@
 	import { user } from '$lib/stores/authStore';
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
-	import { sppdService } from '$lib/services/sppdService';
+	import { sppdDokumenFilename, sppdService } from '$lib/services/sppdService';
+	import type { SppdLembar } from '$lib/types/sppd';
 	import RincianBiayaPanel from '$lib/components/sppd/RincianBiayaPanel.svelte';
 	import BuktiRiilPanel from '$lib/components/sppd/BuktiRiilPanel.svelte';
 	import KwitansiSppdPanel from '$lib/components/sppd/KwitansiSppdPanel.svelte';
@@ -17,7 +18,7 @@
 	let sppd = $state(data.sppd);
 	let errorMessage = $state<string | null>(null);
 	let successMessage = $state<string | null>(null);
-	let downloading = $state<'docx' | 'pdf' | null>(null);
+	let downloading = $state<string | null>(null);
 	let actionLoading = $state<string | null>(null);
 	let isDeleting = $state(false);
 	let exporting = $state(false);
@@ -28,16 +29,28 @@
 
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 	const canExport = $derived(isOperator || $user?.role === 'pimpinan');
+	const canPrint = $derived(isOperator || $user?.role === 'pimpinan');
 
-	async function handleCetak(format: 'docx' | 'pdf') {
+	const lembarOptions: { value: SppdLembar; label: string }[] = [
+		{ value: '1', label: 'Lembar 1' },
+		{ value: '2', label: 'Lembar 2 (Visum)' },
+		{ value: 'all', label: 'Lengkap (1+2)' }
+	];
+
+	function lembarLabel(lembar: SppdLembar): string {
+		return lembar === '2' ? 'Lembar 2 (Visum)' : lembar === 'all' ? 'Lengkap' : 'Lembar 1';
+	}
+
+	async function handleCetak(format: 'docx' | 'pdf', lembar: SppdLembar = '1') {
 		if (downloading) return;
-		downloading = format;
+		const key = `${format}-${lembar}`;
+		downloading = key;
 		errorMessage = null;
 		try {
-			const { blob, filename } = await sppdService.dokumen(sppd.id, format);
-			const fallback = `sppd_${sppd.nomor_urut ?? sppd.id}.${format}`;
+			const { blob, filename } = await sppdService.dokumen(sppd.id, format, lembar);
+			const fallback = sppdDokumenFilename(sppd.nomor_urut ?? sppd.id, format, lembar);
 			triggerDownload(blob, filename || fallback);
-			successMessage = `Dokumen ${format.toUpperCase()} berhasil diunduh.`;
+			successMessage = `Dokumen ${format.toUpperCase()} ${lembarLabel(lembar)} berhasil diunduh.`;
 		} catch (err: unknown) {
 			errorMessage = err instanceof Error ? err.message : 'Gagal mengunduh dokumen SPPD.';
 		} finally {
@@ -170,40 +183,75 @@
 					{sppd.status}
 				</span>
 			</div>
-			<div class="flex flex-wrap gap-2">
-				<button
-					type="button"
-					onclick={() => handleCetak('docx')}
-					disabled={downloading !== null}
-					class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-				>
-					{downloading === 'docx' ? 'Menyiapkan...' : 'Cetak Word (.docx)'}
-				</button>
-				<button
-					type="button"
-					onclick={() => handleCetak('pdf')}
-					disabled={downloading !== null}
-					class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
-				>
-					{downloading === 'pdf' ? 'Menyiapkan...' : 'Cetak PDF (.pdf)'}
-				</button>
-				{#if canExport}
-					<button
-						type="button"
-						onclick={handleExport}
-						disabled={exporting}
-						class="rounded-lg bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+			<div class="flex flex-col gap-2 md:items-end">
+				<div class="flex flex-wrap gap-2">
+					{#if canPrint}
+						<button
+							type="button"
+							onclick={() => handleCetak('docx', '1')}
+							disabled={downloading !== null}
+							class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+						>
+							{downloading === 'docx-1' ? 'Menyiapkan...' : 'Cetak Word (.docx)'}
+						</button>
+						<button
+							type="button"
+							onclick={() => handleCetak('pdf', '1')}
+							disabled={downloading !== null}
+							class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+						>
+							{downloading === 'pdf-1' ? 'Menyiapkan...' : 'Cetak PDF (.pdf)'}
+						</button>
+					{/if}
+					{#if canExport}
+						<button
+							type="button"
+							onclick={handleExport}
+							disabled={exporting}
+							class="rounded-lg bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+						>
+							{exporting ? 'Mengekspor...' : 'Export Excel'}
+						</button>
+					{/if}
+					{#if isOperator && sppd.status !== 'batal'}
+						<a
+							href={`/sppd/${sppd.id}/edit`}
+							class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
+						>
+							Edit
+						</a>
+					{/if}
+				</div>
+				{#if canPrint}
+					<div
+						class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-gray-100 bg-white px-3 py-2 shadow-sm"
+						data-testid="sppd-opsi-lembar"
 					>
-						{exporting ? 'Mengekspor...' : 'Export Excel'}
-					</button>
-				{/if}
-				{#if isOperator && sppd.status !== 'batal'}
-					<a
-						href={`/sppd/${sppd.id}/edit`}
-						class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
-					>
-						Edit
-					</a>
+						<span class="text-xs font-medium text-gray-500">Opsi cetak lembar:</span>
+						{#each lembarOptions as opt (opt.value)}
+							<div class="flex items-center gap-1">
+								<span class="text-xs text-gray-500">{opt.label}</span>
+								<button
+									type="button"
+									onclick={() => handleCetak('docx', opt.value)}
+									disabled={downloading !== null}
+									aria-label={`Cetak ${opt.label} DOCX`}
+									class="rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+								>
+									Word
+								</button>
+								<button
+									type="button"
+									onclick={() => handleCetak('pdf', opt.value)}
+									disabled={downloading !== null}
+									aria-label={`Cetak ${opt.label} PDF`}
+									class="rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+								>
+									PDF
+								</button>
+							</div>
+						{/each}
+					</div>
 				{/if}
 			</div>
 		</div>

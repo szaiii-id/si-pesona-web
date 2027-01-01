@@ -4,6 +4,7 @@ import type {
 	Sppd,
 	SppdBatchResponse,
 	SppdFilter,
+	SppdLembar,
 	SppdListResponse,
 	SppdPayload
 } from '../types/sppd';
@@ -72,8 +73,12 @@ export const sppdService = {
 		});
 	},
 
-	dokumen: async (id: number, format: 'docx' | 'pdf'): Promise<DownloadResult> => {
-		return apiClient.download(`${ENDPOINT}/${id}/dokumen?format=${format}`);
+	dokumen: async (
+		id: number,
+		format: 'docx' | 'pdf',
+		lembar: SppdLembar = '1'
+	): Promise<DownloadResult> => {
+		return apiClient.download(`${ENDPOINT}/${id}/dokumen?format=${format}&lembar=${lembar}`);
 	},
 
 	exportExcel: async (tahun: number, includeBatal = false): Promise<void> => {
@@ -171,3 +176,12 @@ export const sppdService = {
 		return apiClient.download(`/bukti-perjalanan/${buktiId}${preview ? '?preview=1' : ''}`);
 	}
 };
+
+export function sppdDokumenFilename(
+	identifier: number | string,
+	format: 'docx' | 'pdf',
+	lembar: SppdLembar
+): string {
+	const suffix = lembar === '2' ? '-lembar-2' : lembar === 'all' ? '-lengkap' : '';
+	return `sppd_${identifier}${suffix}.${format}`;
+}
