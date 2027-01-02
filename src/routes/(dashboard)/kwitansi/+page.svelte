@@ -19,6 +19,8 @@
 	let exporting = $state(false);
 	let exportTahun = $state(currentYearWita);
 	let includeBatalExport = $state(true);
+	let bukuTahun = $state(currentYearWita);
+	let includeBatalBukuExport = $state(false);
 	let tahunInput = $state(String(new Date().getFullYear()));
 	let statusInput = $state('');
 	let qInput = $state('');
@@ -78,6 +80,28 @@
 		return `Rp ${new Intl.NumberFormat('id-ID').format(n)}`;
 	}
 
+	async function handleExportBuku() {
+		if (exporting) return;
+		exporting = true;
+		errorMessage = null;
+		successMessage = null;
+		try {
+			const tahun = Number(bukuTahun);
+			if (!Number.isInteger(tahun) || tahun < 1900 || tahun > 2200) {
+				throw new Error('Tahun export harus antara 1900 dan 2200.');
+			}
+			await laporanKeuanganService.exportBukuPengeluaranSPD({
+				tahun,
+				includeBatal: includeBatalBukuExport
+			});
+			successMessage = `Export Buku Pengeluaran SPD ${tahun} berhasil diunduh.`;
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal export Buku Pengeluaran SPD.';
+		} finally {
+			exporting = false;
+		}
+	}
+
 	async function handleExportRekap() {
 		if (exporting) return;
 		exporting = true;
@@ -103,13 +127,13 @@
 </script>
 
 <svelte:head>
-	<title>Kwitansi &amp; BKU — SI-PESONA</title>
+	<title>Kwitansi &amp; Pengeluaran SPD — SI-PESONA</title>
 </svelte:head>
 
 <div class="mx-auto max-w-7xl p-4 md:p-6" data-testid="kwitansi-board">
 	<div class="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold text-gray-800">Kwitansi &amp; BKU</h1>
+			<h1 class="text-2xl font-bold text-gray-800">Kwitansi &amp; Pengeluaran SPD</h1>
 			<p class="mt-1 text-sm text-gray-500">
 				Kelola kwitansi hibrid dari rincian biaya SPPD atau input mandiri.
 			</p>
@@ -138,6 +162,29 @@
 					class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
 				>
 					{exporting ? 'Mengekspor...' : 'Export Rekap Rincian Biaya'}
+				</button>
+				<label class="flex items-center gap-2 text-xs text-gray-600">
+					<span>Tahun Buku</span>
+					<input
+						type="number"
+						min="1900"
+						max="2200"
+						bind:value={bukuTahun}
+						aria-label="Tahun export Buku Pengeluaran SPD"
+						class="w-24 rounded-lg border border-gray-200 px-2 py-1.5 text-sm"
+					/>
+				</label>
+				<label class="flex items-center gap-1.5 text-xs text-gray-600">
+					<input type="checkbox" bind:checked={includeBatalBukuExport} />
+					Sertakan batal
+				</label>
+				<button
+					type="button"
+					onclick={handleExportBuku}
+					disabled={exporting}
+					class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-50"
+				>
+					{exporting ? 'Mengekspor...' : 'Export Buku Pengeluaran SPD'}
 				</button>
 			{/if}
 			{#if isOperator}
