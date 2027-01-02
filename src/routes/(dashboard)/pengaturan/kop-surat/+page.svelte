@@ -3,6 +3,8 @@
 	import { instansiService, instansiLogoUrl } from '$lib/services/instansiService';
 	import type { Instansi } from '$lib/types/instansi';
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
+	import { user } from '$lib/stores/authStore';
+	import type { KopSnapshotSummary } from '$lib/types/kopSnapshot';
 
 	let { data }: { data: PageData } = $props();
 
@@ -53,7 +55,57 @@
 	let errorMessage = $state<string | null>(data.error);
 	let successMessage = $state<string | null>(null);
 
+	const isAdmin = $derived($user?.role === 'admin');
+	let kopSnapshots = $state.raw<KopSnapshotSummary[]>([]);
+	let legacyUnpinnedCount = $state(0);
+	let loadingSnapshots = $state(false);
+	let backfilling = $state(false);
+
 	const logoSrc = $derived(localLogoPreview || instansiLogoUrl(instansi));
+
+	function formatDateTime(value: string): string {
+		if (!value) return '-';
+		const d = new Date(value);
+		return Number.isNaN(d.getTime())
+			? value
+			: d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+	}
+
+	async function loadKopSnapshots() {
+		if (!isAdmin) return;
+		loadingSnapshots = true;
+		try {
+			const res = await instansiService.listKopSnapshots();
+			kopSnapshots = res.data ?? [];
+			legacyUnpinnedCount = res.legacy_unpinned_count ?? 0;
+		} catch {
+			// Riwayat bersifat informasi tambahan; jangan ganggu form utama.
+			kopSnapshots = [];
+			legacyUnpinnedCount = 0;
+		} finally {
+			loadingSnapshots = false;
+		}
+	}
+
+	async function handleBackfillKop() {
+		if (!isAdmin || backfilling) return;
+		backfilling = true;
+		clearMessages();
+		try {
+			const res = await instansiService.backfillKopSnapshots();
+			successMessage = `Backfill arsip kop selesai: ${res.total} dokumen final dibekukan.`;
+			await loadKopSnapshots();
+		} catch (error) {
+			errorMessage =
+				error instanceof Error ? error.message : 'Gagal menjalankan backfill arsip kop.';
+		} finally {
+			backfilling = false;
+		}
+	}
+
+	$effect(() => {
+		if (isAdmin) void loadKopSnapshots();
+	});
 
 	function clearMessages() {
 		errorMessage = null;
@@ -641,6 +693,10 @@
 
 		<div class="space-y-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
 			<h2 class="text-sm font-semibold tracking-wider text-gray-500 uppercase">Logo Kop</h2>
+			<p class="rounded-lg border border-blue-100 bg-blue-50 p-3 text-xs text-blue-800">
+				Perubahan kop &amp; logo hanya berlaku untuk draft dan dokumen baru; dokumen yang sudah
+				terbit tetap memakai arsip kop saat diterbitkan.
+			</p>
 
 			<div
 				class="flex min-h-36 items-center justify-center rounded-lg border border-dashed border-gray-300 bg-gray-50 p-4"
@@ -706,4 +762,69 @@
 			</div>
 		</div>
 	</div>
+
+	{#if isAdmin}
+		<div class="mt-6 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+			<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+				<div>
+					<h2 class="text-sm font-semibold tracking-wider text-gray-500 uppercase">
+						Riwayat Versi Kop
+					</h2>
+					<p class="mt-1 text-xs text-gray-500">
+						Arsip kop yang sudah dipakai dokumen terbit. Baris snapshot bersifat permanen.
+					</p>
+				</div>
+				{#if legacyUnpinnedCount > 0}
+					<button
+						type="button"
+						onclick={handleBackfillKop}
+						disabled={backfilling}
+						class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+					>
+						{backfilling ? 'Membekukan...' : `Bekukan Arsip Lama (${legacyUnpinnedCount})`}
+					</button>
+				{/if}
+			</div>
+			{#if loadingSnapshots}
+				<p class="py-4 text-sm text-gray-400">Memuat riwayat kop...</p>
+			{:else if kopSnapshots.length === 0}
+				<p class="py-4 text-sm text-gray-400">
+					Belum ada snapshot kop. Snapshot dibuat otomatis saat dokumen diterbitkan atau saat
+					pengaturan kop diubah.
+				</p>
+			{:else}
+				<div class="overflow-x-auto">
+					<table class="w-full min-w-[640px] border-collapse text-left text-sm">
+						<thead>
+							<tr class="border-b border-gray-100 bg-gray-50 text-xs text-gray-500 uppercase">
+								<th class="px-3 py-2">Tanggal</th>
+								<th class="px-3 py-2">Instansi</th>
+								<th class="px-3 py-2">Logo</th>
+								<th class="px-3 py-2">Sumber</th>
+								<th class="px-3 py-2 text-right">Dokumen</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-100">
+							{#each kopSnapshots as item (item.id)}
+								<tr class="align-top">
+									<td class="px-3 py-2 text-xs text-gray-600">{formatDateTime(item.captured_at)}</td
+									>
+									<td class="px-3 py-2">
+										<p class="font-medium text-gray-800">{item.nama_instansi || '-'}</p>
+									</td>
+									<td class="px-3 py-2 text-xs">
+										{item.has_logo ? 'Ada' : 'Tanpa logo'}
+									</td>
+									<td class="px-3 py-2 text-xs text-gray-600">{item.source_reason}</td>
+									<td class="px-3 py-2 text-right text-xs font-medium text-gray-700">
+										{item.document_count}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
+		</div>
+	{/if}
 </div>

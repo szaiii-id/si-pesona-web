@@ -1,5 +1,6 @@
 import { apiClient, BASE_URL } from '$lib/api/client';
 import type { Instansi, UpdateInstansiRequest } from '$lib/types/instansi';
+import type { KopBackfillResponse, KopSnapshotListResponse } from '$lib/types/kopSnapshot';
 
 const ENDPOINT = '/pengaturan/instansi';
 
@@ -33,5 +34,13 @@ export const instansiService = {
 
 	deleteLogo: async (): Promise<Instansi> => {
 		return apiClient.delete<Instansi>(`${ENDPOINT}/logo`);
+	},
+
+	listKopSnapshots: async (): Promise<KopSnapshotListResponse> => {
+		return apiClient.get<KopSnapshotListResponse>('/pengaturan-instansi/kop-snapshots');
+	},
+
+	backfillKopSnapshots: async (): Promise<KopBackfillResponse> => {
+		return apiClient.post<KopBackfillResponse>('/pengaturan-instansi/kop-snapshots/backfill');
 	}
 };
