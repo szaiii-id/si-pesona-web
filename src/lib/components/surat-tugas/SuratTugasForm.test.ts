@@ -348,7 +348,7 @@ describe('SuratTugasForm', () => {
 		expect(payload.tanpa_paraf_hierarki).toBe(true);
 	});
 
-	it('otomatis menandai inisiatif pimpinan bila pengaju adalah pejabat atas', async () => {
+	it('otomatis menandai tanpa paraf bila peserta utama adalah pejabat atas', async () => {
 		vi.mocked(instansiService.get).mockResolvedValue({
 			...instansi,
 			pejabat_atas_nip: '197508222010011005'
@@ -365,6 +365,45 @@ describe('SuratTugasForm', () => {
 		await waitFor(() => expect(suratTugasService.update).toHaveBeenCalledTimes(1));
 		const [, payload] = vi.mocked(suratTugasService.update).mock.calls[0];
 		expect(payload.tanpa_paraf_hierarki).toBe(true);
+	});
+
+	it('paraf tetap tampil saat pimpinan membuat SPT untuk staf', async () => {
+		vi.mocked(instansiService.get).mockResolvedValue({
+			...instansi,
+			pejabat_atas_nip: '197508222010011005'
+		});
+		const onSaved = vi.fn();
+		const stafPeserta = {
+			...existing.peserta[0],
+			id: 2,
+			pegawai_id: 12,
+			nama: 'ST MILIAN SARI',
+			nama_panggilan: 'Milian',
+			nip: '197003251994032004'
+		};
+		render(SuratTugasForm, {
+			props: {
+				mode: 'edit',
+				initial: {
+					...existing,
+					tanpa_paraf_hierarki: false,
+					pengaju_pegawai_id: 11,
+					pengaju_nama: 'AHMADIN SE',
+					pengaju_nip: '197508222010011005',
+					peserta: [stafPeserta]
+				},
+				onSaved
+			}
+		});
+		const checkbox = screen.getByLabelText(/Sembunyikan paraf jabatan/i);
+		await waitFor(() => expect(instansiService.get).toHaveBeenCalled());
+		await waitFor(() => expect(checkbox).not.toBeChecked());
+		expect(checkbox).toBeEnabled();
+		await fillAuditIfPresent();
+		await fireEvent.click(screen.getByRole('button', { name: 'Simpan Draft' }));
+		await waitFor(() => expect(suratTugasService.update).toHaveBeenCalledTimes(1));
+		const [, payload] = vi.mocked(suratTugasService.update).mock.calls[0];
+		expect(payload.tanpa_paraf_hierarki).toBe(false);
 	});
 
 	it('menolak tanggal selesai lebih awal dari tanggal mulai di sisi klien', async () => {

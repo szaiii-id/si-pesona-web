@@ -33,12 +33,12 @@
 		return (value ?? '').replace(/\D/g, '');
 	}
 
-	const isPimpinanInisiator = $derived.by(() => {
-		const nipPengaju = digitsOnly(data.cuti.nip);
+	const isPegawaiPimpinan = $derived.by(() => {
+		const nipPegawai = digitsOnly(data.cuti.nip);
 		const nipPejabatAtas = digitsOnly(data.instansi?.pejabat_atas_nip ?? '');
-		return nipPengaju !== '' && nipPejabatAtas !== '' && nipPengaju === nipPejabatAtas;
+		return nipPegawai !== '' && nipPejabatAtas !== '' && nipPegawai === nipPejabatAtas;
 	});
-	const tanpaParafEfektif = $derived(form.tanpa_paraf_hierarki || isPimpinanInisiator);
+	const tanpaParafEfektif = $derived(form.tanpa_paraf_hierarki || isPegawaiPimpinan);
 	const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' });
 	const isBackdateCuti = $derived(Boolean(form.tanggal_surat && form.tanggal_surat < todayIso));
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
@@ -314,18 +314,20 @@
 					id="cuti_tanpa_paraf"
 					type="checkbox"
 					checked={tanpaParafEfektif}
-					disabled={isPimpinanInisiator}
+					disabled={isPegawaiPimpinan}
 					onchange={(event) =>
 						(form.tanpa_paraf_hierarki = (event.currentTarget as HTMLInputElement).checked)}
 					class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
 				/>
 				<span>
-					Sembunyikan paraf jabatan (inisiatif pimpinan)
+					Sembunyikan paraf jabatan
 					<span class="mt-1 block text-xs text-gray-500">
-						{#if isPimpinanInisiator}
-							Pengaju adalah pimpinan/pejabat atas, sehingga tabel paraf otomatis disembunyikan.
+						{#if isPegawaiPimpinan}
+							Pegawai yang dibuatkan surat cuti adalah pimpinan/pejabat atas, sehingga tabel paraf
+							otomatis disembunyikan. Tanda tangan tetap pimpinan.
 						{:else}
-							Tanda tangan tetap pejabat atas/pimpinan bila tabel paraf disembunyikan.
+							Paraf jabatan tetap ditampilkan meskipun cuti diajukan oleh pimpinan untuk pegawai
+							lain.
 						{/if}
 					</span>
 				</span>

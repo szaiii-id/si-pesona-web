@@ -98,12 +98,12 @@
 		return (value ?? '').replace(/\D/g, '');
 	}
 
-	const isPengajuPimpinan = $derived.by(() => {
-		const nipPengaju = digitsOnly(selectedPengaju?.nip);
+	const isPesertaUtamaPimpinan = $derived.by(() => {
+		const nipPesertaUtama = digitsOnly(selectedPeserta[0]?.nip);
 		const nipPejabatAtas = digitsOnly(instansiPejabatAtasNip);
-		return nipPengaju !== '' && nipPejabatAtas !== '' && nipPengaju === nipPejabatAtas;
+		return nipPesertaUtama !== '' && nipPejabatAtas !== '' && nipPesertaUtama === nipPejabatAtas;
 	});
-	const tanpaParafEfektif = $derived(form.tanpa_paraf_hierarki || isPengajuPimpinan);
+	const tanpaParafEfektif = $derived(form.tanpa_paraf_hierarki || isPesertaUtamaPimpinan);
 	const backdate = $derived(Boolean(form.tanggal_surat && form.tanggal_surat < today));
 	const susulan = $derived(
 		Boolean(
@@ -794,18 +794,20 @@
 				id="spt_tanpa_paraf"
 				type="checkbox"
 				checked={tanpaParafEfektif}
-				disabled={isPengajuPimpinan}
+				disabled={isPesertaUtamaPimpinan}
 				onchange={(event) =>
 					(form.tanpa_paraf_hierarki = (event.currentTarget as HTMLInputElement).checked)}
 				class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
 			/>
 			<span>
-				Sembunyikan paraf jabatan (inisiatif pimpinan)
+				Sembunyikan paraf jabatan
 				<span class="mt-1 block text-xs text-gray-500">
-					{#if isPengajuPimpinan}
-						Pengaju adalah pimpinan/pejabat atas, sehingga tabel paraf otomatis disembunyikan.
+					{#if isPesertaUtamaPimpinan}
+						Peserta utama yang ditugaskan adalah pimpinan/pejabat atas, sehingga tabel paraf
+						otomatis disembunyikan. Tanda tangan tetap pimpinan.
 					{:else}
-						Centang bila surat diminta langsung oleh pimpinan. Tanda tangan tetap pimpinan.
+						Paraf jabatan tetap ditampilkan meskipun surat dibuat oleh pimpinan. Centang hanya bila
+						tabel paraf memang ingin disembunyikan.
 					{/if}
 				</span>
 			</span>
