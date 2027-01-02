@@ -7,6 +7,7 @@
 
 	const PAGE_SIZE = 10;
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
+	const isPegawai = $derived($user?.role === 'pegawai');
 	const canExport = $derived(isOperator || $user?.role === 'pimpinan');
 
 	let items = $state.raw<Sppd[]>([]);
@@ -20,7 +21,7 @@
 	let bulanInput = $state('');
 	let statusInput = $state('');
 	let qInput = $state('');
-	let includeBatal = $state(false);
+	let includeBatal = $state(true);
 	let page = $state(1);
 	let reloadKey = $state(0);
 	let requestSeq = 0;
@@ -115,7 +116,7 @@
 					{exporting ? 'Mengekspor...' : 'Export Excel SPPD'}
 				</button>
 			{/if}
-			{#if isOperator}
+			{#if isOperator || isPegawai}
 				<a
 					href="/sppd/tambah"
 					class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"

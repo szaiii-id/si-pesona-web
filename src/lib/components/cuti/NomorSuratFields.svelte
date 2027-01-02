@@ -4,20 +4,16 @@
 
 	interface Props {
 		kode_klasifikasi_surat?: string;
-		nomor_surat_keluar?: string;
 		tahun_surat?: string;
 		nama_instansi?: string;
 		tanggal_surat?: string;
-		preview?: string;
 	}
 
 	let {
 		kode_klasifikasi_surat = $bindable(''),
-		nomor_surat_keluar = $bindable(''),
 		tahun_surat = $bindable(''),
 		nama_instansi = '',
-		tanggal_surat = $bindable(''),
-		preview = ''
+		tanggal_surat = $bindable('')
 	}: Props = $props();
 
 	let nextNomor = $state<NextNomorSurat | null>(null);
@@ -25,9 +21,15 @@
 	let nextError = $state('');
 	let nextSeq = 0;
 
+	let tahunDerived = $derived((tanggal_surat ?? '').slice(0, 4));
+
 	$effect(() => {
-		const tahun = Number(tahun_surat);
-		if (!Number.isInteger(tahun) || tahun < 1900 || tahun > 2200) {
+		if (tahunDerived && tahunDerived !== tahun_surat) tahun_surat = tahunDerived;
+	});
+
+	$effect(() => {
+		const tanggal = (tanggal_surat ?? '').trim();
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
 			nextNomor = null;
 			loadingNext = false;
 			nextError = '';
@@ -37,7 +39,7 @@
 		loadingNext = true;
 		nextError = '';
 		nomorSuratService
-			.nextNumber('surat_keluar', tahun)
+			.nextNumber('surat_keluar', tanggal)
 			.then((res) => {
 				if (seq !== nextSeq) return;
 				nextNomor = res;
@@ -52,15 +54,8 @@
 			});
 	});
 
-	let manualNumber = $derived(nomor_surat_keluar.trim() !== '');
-	let autoMode = $derived(!manualNumber && nextNomor?.mode_penomoran === 'auto');
-	let previewNomor = $derived(
-		manualNumber
-			? preview
-			: autoMode && nextNomor?.nomor_lengkap
-				? nextNomor.nomor_lengkap
-				: preview
-	);
+	let autoMode = $derived(nextNomor?.mode_penomoran === 'auto');
+	let previewNomor = $derived(autoMode && nextNomor?.nomor_lengkap ? nextNomor.nomor_lengkap : '');
 </script>
 
 <div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
@@ -83,33 +78,6 @@
 		</div>
 
 		<div>
-			<label for="nomor_surat_keluar" class="mb-1 block text-sm font-medium text-gray-700">
-				Nomor Surat Keluar
-			</label>
-			<input
-				id="nomor_surat_keluar"
-				type="text"
-				bind:value={nomor_surat_keluar}
-				maxlength="50"
-				placeholder="cth: 1893"
-				class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-			/>
-			<p class="mt-1 text-xs text-gray-500">
-				Kosongkan untuk memakai nomor otomatis dari buku Surat Keluar, atau isi manual bila
-				diperlukan.
-			</p>
-			{#if manualNumber}
-				<button
-					type="button"
-					onclick={() => (nomor_surat_keluar = '')}
-					class="mt-1 text-xs font-medium text-blue-600 hover:text-blue-700"
-				>
-					Kosongkan untuk nomor otomatis
-				</button>
-			{/if}
-		</div>
-
-		<div>
 			<label for="nama_instansi" class="mb-1 block text-sm font-medium text-gray-700">
 				Nama Instansi
 			</label>
@@ -125,20 +93,16 @@
 
 		<div>
 			<label for="tahun_surat" class="mb-1 block text-sm font-medium text-gray-700">
-				Tahun Surat <span class="text-red-500">*</span>
+				Tahun Surat
 			</label>
 			<input
 				id="tahun_surat"
-				type="number"
-				min="1900"
-				max="2200"
-				step="1"
-				value={tahun_surat}
-				oninput={(event) => (tahun_surat = event.currentTarget.value)}
-				required
-				class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				type="text"
+				value={tahunDerived}
+				readonly
+				class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 focus:outline-none"
 			/>
-			<p class="mt-1 text-xs text-gray-500">Default tahun berjalan; dapat disesuaikan.</p>
+			<p class="mt-1 text-xs text-gray-500">Mengikuti tanggal surat.</p>
 		</div>
 
 		<div>
@@ -160,24 +124,19 @@
 				data-testid="preview-nomor-surat"
 				class="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 font-mono text-sm break-all text-blue-800"
 			>
-				{previewNomor}
+				{previewNomor || '—'}
 			</div>
-			{#if loadingNext && !manualNumber}
+			{#if loadingNext}
 				<p class="mt-1 text-xs text-gray-500">Memuat pratinjau nomor otomatis...</p>
 			{:else if autoMode && nextNomor?.nomor_lengkap}
 				<p data-testid="auto-next-nomor" class="mt-1 text-xs text-emerald-700">
 					Nomor otomatis berikutnya dari buku Surat Keluar: {nextNomor.nomor_lengkap}
 				</p>
-			{:else if nextError && !manualNumber}
+			{:else if nextError}
 				<p class="mt-1 text-xs text-amber-700">{nextError}</p>
-			{:else if !manualNumber && nextNomor?.mode_penomoran === 'manual'}
+			{:else if nextNomor?.mode_penomoran === 'manual'}
 				<p class="mt-1 text-xs text-amber-700">
-					Buku Surat Keluar sedang memakai mode manual; isi nomor surat keluar secara manual.
-				</p>
-			{:else}
-				<p class="mt-1 text-xs text-gray-500">
-					Nomor lengkap dibentuk otomatis: kode klasifikasi / nomor surat keluar / nama instansi /
-					tahun.
+					Buku Surat Keluar sedang memakai mode manual; nomor urut diminta saat dokumen diterbitkan.
 				</p>
 			{/if}
 		</div>

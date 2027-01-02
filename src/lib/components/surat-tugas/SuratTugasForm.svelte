@@ -7,6 +7,7 @@
 	import type { SuratTugas, SuratTugasPayload } from '$lib/types/suratTugas';
 	import { susunDaftarUntuk } from '$lib/utils/suratTugas';
 	import { tanggalHariIni } from '$lib/utils/tanggal';
+	import { user } from '$lib/stores/authStore';
 	import { tick } from 'svelte';
 
 	interface Props {
@@ -20,6 +21,7 @@
 	const today = tanggalHariIni();
 	const currentYear = String(new Date().getFullYear());
 	const uid = $props.id();
+	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 
 	interface SelectedPeserta {
 		pegawai_id: number;
@@ -46,6 +48,7 @@
 	let form = $state({
 		tanggal_surat: initial?.tanggal_surat ?? today,
 		tahun_surat: String(initial?.tahun_surat ?? currentYear),
+		alasan_audit: initial?.alasan_audit ?? '',
 		kode_klasifikasi_spt: initial?.kode_klasifikasi_spt ?? '',
 		perihal: initial?.perihal ?? '',
 		dasar: initial?.dasar?.length ? [...initial.dasar] : [''],
@@ -86,6 +89,14 @@
 				? { pegawai_id: null, nama: initial.pengaju_nama, nip: initial.pengaju_nip ?? '' }
 				: null
 	);
+	const tahunSuratDerived = $derived(form.tanggal_surat.slice(0, 4));
+	const postDate = $derived(Boolean(form.tanggal_surat && form.tanggal_surat > today));
+	const backdate = $derived(Boolean(form.tanggal_surat && form.tanggal_surat < today));
+	const susulan = $derived(
+		Boolean(
+			form.tanggal_surat && form.tanggal_surat === today && form.tanggal_surat > form.tanggal_mulai
+		)
+	);
 
 	let searchQuery = $state('');
 	let searchResults = $state.raw<Pegawai[]>([]);
@@ -99,6 +110,8 @@
 
 	let isSubmitting = $state(false);
 	let formError = $state('');
+	let submitIntent = $state<'save' | 'publish'>('save');
+	let savedId = $state<number | null>(null);
 
 	const tahunSuratParsed = $derived.by(() => parseTahunSurat(form.tahun_surat));
 
@@ -130,8 +143,11 @@
 		nama_panggilan?: string;
 		satuan_kerja_alias?: string;
 		satuan_kerja_nama?: string;
+		jabatan?: string;
 	}): string {
 		const nama = (p.nama_panggilan ?? '').trim() || (p.nama ?? '').trim();
+		const jabatan = (p.jabatan ?? '').trim().toLowerCase();
+		if (jabatan.startsWith('kepala dinas')) return `${nama} (KADIS)`;
 		const bidang = (p.satuan_kerja_alias ?? '').trim() || (p.satuan_kerja_nama ?? '').trim();
 		return bidang ? `${nama} (${bidang})` : nama;
 	}
@@ -283,12 +299,15 @@
 			return 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.';
 		}
 		if (selectedPeserta.length === 0) return 'Minimal satu peserta wajib dipilih.';
+		if ((backdate || susulan) && !form.alasan_audit.trim())
+			return 'Catatan internal wajib diisi untuk backdate atau penugasan susulan.';
 		return '';
 	}
 
 	async function handleSubmit(event: Event) {
 		event.preventDefault();
 		if (isSubmitting) return;
+		const intent = submitIntent;
 		formError = validateForm();
 		if (formError) return;
 		const untukItems = daftarUntukBersih();
@@ -296,7 +315,8 @@
 		try {
 			const payload: SuratTugasPayload = {
 				tanggal_surat: form.tanggal_surat,
-				tahun_surat: tahunSuratParsed as number,
+				tahun_surat: Number(tahunSuratDerived) || (tahunSuratParsed as number),
+				alasan_audit: form.alasan_audit.trim(),
 				kode_klasifikasi_spt: form.kode_klasifikasi_spt.trim(),
 				perihal: form.perihal.trim(),
 				dasar: form.dasar.map((v) => v.trim()).filter((v) => v !== ''),
@@ -310,10 +330,23 @@
 				pengaju_nama: selectedPengaju?.nama ?? '',
 				peserta: selectedPeserta.map((p) => ({ pegawai_id: p.pegawai_id }))
 			};
-			const saved =
-				mode === 'tambah'
+			let saved =
+				mode === 'tambah' && savedId === null
 					? await suratTugasService.create(payload)
-					: await suratTugasService.update(initial!.id, payload);
+					: await suratTugasService.update(savedId ?? initial!.id, payload);
+			savedId = saved.id;
+			if (intent === 'publish') {
+				try {
+					saved = await suratTugasService.publish(saved.id, {
+						alasan_audit: form.alasan_audit.trim()
+					});
+				} catch (publishErr: unknown) {
+					formError = `Draft tersimpan, tetapi gagal diterbitkan: ${
+						publishErr instanceof Error ? publishErr.message : 'kesalahan tidak diketahui'
+					}`;
+					return;
+				}
+			}
 			if (onSaved) {
 				await onSaved(saved);
 			} else {
@@ -323,6 +356,7 @@
 		} catch (err: unknown) {
 			formError = err instanceof Error ? err.message : 'Gagal menyimpan Surat Perintah Tugas.';
 		} finally {
+			submitIntent = 'save';
 			isSubmitting = false;
 		}
 	}
@@ -332,6 +366,19 @@
 	{#if formError}
 		<div class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
 			{formError}
+		</div>
+	{/if}
+	{#if postDate}
+		<div class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+			Surat bertanggal setelah hari ini hanya dapat disimpan sebagai Draft sampai tanggal tiba.
+		</div>
+	{:else if backdate}
+		<div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+			Backdate — wajib catatan internal; penerbitan khusus Admin.
+		</div>
+	{:else if susulan}
+		<div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+			Penugasan susulan — wajib catatan internal.
 		</div>
 	{/if}
 
@@ -354,22 +401,16 @@
 			</div>
 			<div>
 				<label for="spt_tahun_surat" class="mb-1 block text-sm font-medium text-gray-700"
-					>Tahun Surat <span class="text-red-500">*</span></label
+					>Tahun Surat</label
 				>
 				<input
 					id="spt_tahun_surat"
-					type="number"
-					min="1900"
-					max="2200"
-					step="1"
-					value={form.tahun_surat}
-					oninput={(event) => (form.tahun_surat = event.currentTarget.value)}
-					required
-					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+					type="text"
+					value={tahunSuratDerived}
+					readonly
+					class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 focus:outline-none"
 				/>
-				<p class="mt-1 text-xs text-gray-500">
-					Default tahun berjalan; dapat diubah untuk penomoran tahun lain.
-				</p>
+				<p class="mt-1 text-xs text-gray-500">Mengikuti tanggal surat.</p>
 			</div>
 			<div class="md:col-span-2">
 				<label for="spt_perihal" class="mb-1 block text-sm font-medium text-gray-700"
@@ -740,10 +781,36 @@
 		</a>
 		<button
 			type="submit"
+			onclick={() => (submitIntent = 'save')}
 			disabled={isSubmitting}
 			class="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
 		>
-			{isSubmitting ? 'Menyimpan...' : 'Simpan SPT'}
+			{isSubmitting ? 'Menyimpan...' : 'Simpan Draft'}
 		</button>
+		{#if isOperator}
+			<button
+				type="submit"
+				onclick={() => (submitIntent = 'publish')}
+				disabled={isSubmitting}
+				class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+			>
+				{isSubmitting ? 'Memproses...' : 'Simpan & Terbitkan'}
+			</button>
+		{/if}
 	</div>
+	{#if backdate || susulan}
+		<section class="rounded-xl border border-amber-200 bg-amber-50 p-5">
+			<label for="spt_alasan_audit" class="mb-1 block text-sm font-medium text-amber-900">
+				Catatan Internal (tidak tercetak)
+			</label>
+			<textarea
+				id="spt_alasan_audit"
+				bind:value={form.alasan_audit}
+				rows="2"
+				maxlength="2000"
+				required
+				class="w-full rounded-lg border border-amber-200 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
+			></textarea>
+		</section>
+	{/if}
 </form>

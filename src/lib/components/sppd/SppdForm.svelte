@@ -5,6 +5,7 @@
 	import type { Pegawai } from '$lib/types/pegawai';
 	import type { Sppd, SppdPayload, SppdPengikut } from '$lib/types/sppd';
 	import { parseLocalDate, tanggalHariIni } from '$lib/utils/tanggal';
+	import { user } from '$lib/stores/authStore';
 
 	interface Props {
 		mode: 'tambah' | 'edit';
@@ -16,16 +17,17 @@
 
 	const today = tanggalHariIni();
 	const currentYear = String(new Date().getFullYear());
+	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 
 	let form = $state({
 		pegawai_id: initial?.pegawai_id ?? 0,
 		surat_tugas_id: initial?.surat_tugas_id ?? null,
 		pengaju_pegawai_id: initial?.pengaju_pegawai_id ?? null,
 		tahun_surat: String(initial?.tahun_surat ?? currentYear),
+		alasan_audit: initial?.alasan_audit ?? '',
 		kode_klasifikasi: initial?.kode_klasifikasi ?? '',
 		perihal: initial?.perihal ?? '',
 		lembar_ke: initial?.lembar_ke ?? '',
-		tanggal_surat: initial?.tanggal_surat ?? today,
 		tanggal_dikeluarkan: initial?.tanggal_dikeluarkan ?? today,
 		tempat_dikeluarkan: initial?.tempat_dikeluarkan ?? '',
 		pegawai_label_identitas: initial?.pegawai_label_identitas ?? 'NIP',
@@ -69,9 +71,21 @@
 	let searchResults = $state.raw<Pegawai[]>([]);
 	let searching = $state(false);
 	let searchSeq = 0;
+	const tahunDerived = $derived(form.tanggal_dikeluarkan.slice(0, 4));
+	const postDate = $derived(Boolean(form.tanggal_dikeluarkan && form.tanggal_dikeluarkan > today));
+	const backdate = $derived(Boolean(form.tanggal_dikeluarkan && form.tanggal_dikeluarkan < today));
+	const susulan = $derived(
+		Boolean(
+			form.tanggal_dikeluarkan &&
+			form.tanggal_dikeluarkan === today &&
+			form.tanggal_dikeluarkan > form.tanggal_berangkat
+		)
+	);
 
 	let isSubmitting = $state(false);
 	let formError = $state('');
+	let submitIntent = $state<'save' | 'publish'>('save');
+	let savedId = $state<number | null>(null);
 
 	let lamaHari = $derived.by(() => {
 		const mulai = parseLocalDate(form.tanggal_berangkat);
@@ -165,9 +179,8 @@
 		const kembali = parseLocalDate(form.tanggal_kembali);
 		if (!berangkat || !kembali) return 'Format tanggal tidak valid.';
 		if (kembali < berangkat) return 'Tanggal kembali tidak boleh sebelum tanggal berangkat.';
-		const tahun = Number(form.tahun_surat);
-		if (!Number.isInteger(tahun) || tahun < 1900 || tahun > 2200) {
-			return 'Tahun surat harus 1900-2200.';
+		if ((backdate || susulan) && !form.alasan_audit.trim()) {
+			return 'Catatan internal wajib diisi untuk backdate atau penugasan susulan.';
 		}
 		return '';
 	}
@@ -175,17 +188,17 @@
 	async function handleSubmit(event: Event) {
 		event.preventDefault();
 		if (isSubmitting) return;
+		const intent = submitIntent;
 		formError = validate();
 		if (formError) return;
 
 		const payload: SppdPayload = {
 			pegawai_id: form.pegawai_id,
 			surat_tugas_id: form.surat_tugas_id,
-			tahun_surat: Number(form.tahun_surat),
+			tahun_surat: Number(tahunDerived) || Number(form.tahun_surat),
 			kode_klasifikasi: form.kode_klasifikasi.trim(),
 			perihal: form.perihal.trim(),
 			lembar_ke: form.lembar_ke.trim(),
-			tanggal_surat: form.tanggal_surat,
 			tanggal_dikeluarkan: form.tanggal_dikeluarkan,
 			tempat_dikeluarkan: form.tempat_dikeluarkan.trim(),
 			pegawai_label_identitas: form.pegawai_label_identitas.trim(),
@@ -216,21 +229,36 @@
 			penandatangan_label: form.penandatangan_label.trim(),
 			penandatangan_nama: form.penandatangan_nama.trim(),
 			penandatangan_pangkat: form.penandatangan_pangkat.trim() || null,
-			penandatangan_nip: form.penandatangan_nip.trim()
+			penandatangan_nip: form.penandatangan_nip.trim(),
+			alasan_audit: form.alasan_audit.trim()
 		};
-		if (mode === 'tambah') payload.status = 'draft';
+		if (mode === 'tambah' && savedId === null) payload.status = 'draft';
 
 		isSubmitting = true;
 		formError = '';
 		try {
-			const saved =
-				mode === 'edit' && initial
-					? await sppdService.update(initial.id, payload)
+			let saved: Sppd =
+				mode === 'edit' || savedId !== null
+					? await sppdService.update(savedId ?? initial!.id, payload)
 					: await sppdService.create(payload);
+			savedId = saved.id;
+			if (intent === 'publish') {
+				try {
+					saved = await sppdService.publish(saved.id, {
+						alasan_audit: form.alasan_audit.trim()
+					});
+				} catch (publishErr: unknown) {
+					formError = `Draft tersimpan, tetapi gagal diterbitkan: ${
+						publishErr instanceof Error ? publishErr.message : 'kesalahan tidak diketahui'
+					}`;
+					return;
+				}
+			}
 			await onSaved?.(saved);
 		} catch (err: unknown) {
 			formError = err instanceof Error ? err.message : 'Gagal menyimpan SPPD.';
 		} finally {
+			submitIntent = 'save';
 			isSubmitting = false;
 		}
 	}
@@ -240,6 +268,19 @@
 	{#if formError}
 		<div class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
 			{formError}
+		</div>
+	{/if}
+	{#if postDate}
+		<div class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+			Hanya dapat disimpan sebagai Draft sampai tanggal tiba.
+		</div>
+	{:else if backdate}
+		<div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+			Backdate — wajib catatan internal; penerbitan khusus Admin.
+		</div>
+	{:else if susulan}
+		<div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+			Penugasan susulan — wajib catatan internal.
 		</div>
 	{/if}
 
@@ -376,11 +417,10 @@
 				>
 				<input
 					id="sppd_tahun_surat"
-					type="number"
-					min="1900"
-					max="2200"
-					bind:value={form.tahun_surat}
-					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+					type="text"
+					value={tahunDerived}
+					readonly
+					class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 focus:outline-none"
 				/>
 			</div>
 			<div>
@@ -407,17 +447,7 @@
 					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
 				/>
 			</div>
-			<div>
-				<label for="sppd_tanggal_surat" class="mb-1 block text-sm font-medium text-gray-700"
-					>Tanggal Surat</label
-				>
-				<input
-					id="sppd_tanggal_surat"
-					type="date"
-					bind:value={form.tanggal_surat}
-					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-				/>
-			</div>
+
 			<div>
 				<label for="sppd_maksud" class="mb-1 block text-sm font-medium text-gray-700">Maksud</label>
 				<textarea
@@ -733,10 +763,36 @@
 	<div class="flex justify-end gap-3">
 		<button
 			type="submit"
+			onclick={() => (submitIntent = 'save')}
 			disabled={isSubmitting}
 			class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
 		>
-			{isSubmitting ? 'Menyimpan...' : mode === 'edit' ? 'Simpan Perubahan' : 'Simpan SPPD'}
+			{isSubmitting ? 'Menyimpan...' : mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Draft'}
 		</button>
+		{#if isOperator}
+			<button
+				type="submit"
+				onclick={() => (submitIntent = 'publish')}
+				disabled={isSubmitting}
+				class="rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+			>
+				{isSubmitting ? 'Memproses...' : 'Simpan & Terbitkan'}
+			</button>
+		{/if}
 	</div>
+	{#if backdate || susulan}
+		<section class="rounded-xl border border-amber-200 bg-amber-50 p-5">
+			<label for="sppd_alasan_audit" class="mb-1 block text-sm font-medium text-amber-900">
+				Catatan Internal (tidak tercetak)
+			</label>
+			<textarea
+				id="sppd_alasan_audit"
+				bind:value={form.alasan_audit}
+				rows="2"
+				maxlength="2000"
+				required
+				class="w-full rounded-lg border border-amber-200 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
+			></textarea>
+		</section>
+	{/if}
 </form>

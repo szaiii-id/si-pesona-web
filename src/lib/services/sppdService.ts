@@ -59,8 +59,14 @@ export const sppdService = {
 		return apiClient.delete<void>(`${ENDPOINT}/${id}`);
 	},
 
-	publish: async (id: number): Promise<Sppd> => {
-		return apiClient.post<Sppd>(`${ENDPOINT}/${id}/terbitkan`);
+	submit: async (id: number, alasanAudit = ''): Promise<Sppd> => {
+		return apiClient.post<Sppd>(`${ENDPOINT}/${id}/submit`, { alasan_audit: alasanAudit });
+	},
+	returnToDraft: async (id: number, catatanRevisi: string): Promise<Sppd> => {
+		return apiClient.post<Sppd>(`${ENDPOINT}/${id}/return`, { catatan_revisi: catatanRevisi });
+	},
+	publish: async (id: number, payload: { alasan_audit?: string } = {}): Promise<Sppd> => {
+		return apiClient.post<Sppd>(`${ENDPOINT}/${id}/terbitkan`, payload);
 	},
 
 	finish: async (id: number): Promise<Sppd> => {
@@ -81,7 +87,7 @@ export const sppdService = {
 		return apiClient.download(`${ENDPOINT}/${id}/dokumen?format=${format}&lembar=${lembar}`);
 	},
 
-	exportExcel: async (tahun: number, includeBatal = false): Promise<void> => {
+	exportExcel: async (tahun: number, includeBatal = true): Promise<void> => {
 		const params = new URLSearchParams({ tahun: String(tahun) });
 		if (includeBatal) params.set('include_batal', 'true');
 		const { blob, filename } = await apiClient.download(

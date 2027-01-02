@@ -7,7 +7,8 @@
 	import DateRangeCalendar from '$lib/components/cuti/DateRangeCalendar.svelte';
 	import NomorSuratFields from '$lib/components/cuti/NomorSuratFields.svelte';
 	import { parseLocalDate } from '$lib/utils/tanggal';
-	import { formatNomorSuratCuti, parseTahunSurat } from '$lib/utils/nomorSurat';
+	import { parseTahunSurat } from '$lib/utils/nomorSurat';
+	import { user } from '$lib/stores/authStore';
 
 	let { data }: { data: PageData } = $props();
 
@@ -21,23 +22,20 @@
 		kode_klasifikasi_surat: data.cuti.kode_klasifikasi_surat || '',
 		nomor_surat_keluar: data.cuti.nomor_surat_keluar || '',
 		tahun_surat: String(data.cuti.tahun_surat || new Date().getFullYear()),
-		tanggal_surat: data.cuti.tanggal_surat
+		tanggal_surat: data.cuti.tanggal_surat,
+		alasan_audit: data.cuti.alasan_audit ?? ''
 	});
 
 	let namaInstansi = data.cuti.nama_instansi || '';
-	let previewNomorSurat = $derived(
-		formatNomorSuratCuti({
-			kode_klasifikasi_surat: form.kode_klasifikasi_surat,
-			nomor_surat_keluar: form.nomor_surat_keluar,
-			nama_instansi: namaInstansi,
-			tahun_surat: form.tahun_surat
-		})
-	);
+	const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' });
+	const isBackdateCuti = $derived(Boolean(form.tanggal_surat && form.tanggal_surat < todayIso));
+	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 
 	let dataTambahan = $state<DataTambahan>({ ...(data.cuti.data_tambahan ?? {}) });
 	let lampiranFiles = $state<LampiranFileInput[]>([]);
 
 	let isSubmitting = $state(false);
+	let submitIntent = $state<'save' | 'publish'>('save');
 	let errorMessage = $state<string | null>(null);
 	let activeSatuanDurasi = $state<SatuanDurasi | ''>('');
 	let holidayRefreshKey = $state(0);
@@ -84,9 +82,14 @@
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 		if (isSubmitting) return;
+		const intent = submitIntent;
 
 		errorMessage = null;
 		if (!validateDates()) return;
+		if (isBackdateCuti && !form.alasan_audit.trim()) {
+			errorMessage = 'Backdate wajib mengisi catatan internal.';
+			return;
+		}
 		const tahunSurat = parseTahunSurat(form.tahun_surat);
 		if (tahunSurat === null) {
 			errorMessage = 'Tahun surat wajib diisi (1900-2200).';
@@ -96,7 +99,7 @@
 		isSubmitting = true;
 
 		try {
-			await pengajuanCutiService.update(
+			let result = await pengajuanCutiService.update(
 				data.cuti.id,
 				{
 					jenis_cuti_id: form.jenis_cuti_id,
@@ -106,19 +109,36 @@
 					alamat_selama_cuti: form.alamat_selama_cuti,
 					telepon_selama_cuti: form.telepon_selama_cuti,
 					kode_klasifikasi_surat: form.kode_klasifikasi_surat.trim(),
-					nomor_surat_keluar: form.nomor_surat_keluar.trim(),
+					nomor_surat_keluar: '',
 					tahun_surat: tahunSurat,
 					tanggal_surat: form.tanggal_surat,
 					tanggal_libur: data.cuti.tanggal_libur,
+					alasan_audit: form.alasan_audit.trim(),
 					data_tambahan: dataTambahan
 				},
 				lampiranFiles
 			);
+			if (intent === 'publish' && isOperator) {
+				const nomor =
+					window.prompt('Nomor urut manual (kosongkan untuk otomatis):', '')?.trim() ?? '';
+				try {
+					result = await pengajuanCutiService.publish(result.id, {
+						nomor_urut: nomor || undefined,
+						alasan_audit: form.alasan_audit.trim()
+					});
+				} catch (publishErr: any) {
+					errorMessage = `Draft tersimpan, tetapi gagal diterbitkan: ${
+						publishErr?.message || 'kesalahan tidak diketahui'
+					}`;
+					return;
+				}
+			}
 
-			goto(`/cuti/${data.cuti.id}`);
+			goto(`/cuti/${result.id}`);
 		} catch (err: any) {
 			applyServerError(err.message || 'Gagal menyimpan perubahan.');
 		} finally {
+			submitIntent = 'save';
 			isSubmitting = false;
 		}
 	}
@@ -251,13 +271,24 @@
 		</div>
 
 		<!-- Surat -->
+		{#if isBackdateCuti}
+			<div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+				<p class="mb-2 text-sm text-amber-800">
+					Backdate — wajib catatan internal; penerbitan khusus Admin.
+				</p>
+				<textarea
+					bind:value={form.alasan_audit}
+					rows="2"
+					maxlength="2000"
+					placeholder="Catatan internal (tidak tercetak)"
+					class="w-full rounded-lg border border-amber-200 px-3 py-2 text-sm"></textarea>
+			</div>
+		{/if}
 		<NomorSuratFields
 			bind:kode_klasifikasi_surat={form.kode_klasifikasi_surat}
-			bind:nomor_surat_keluar={form.nomor_surat_keluar}
 			bind:tahun_surat={form.tahun_surat}
 			nama_instansi={namaInstansi}
 			bind:tanggal_surat={form.tanggal_surat}
-			preview={previewNomorSurat}
 		/>
 
 		<!-- Aksi -->
@@ -270,11 +301,22 @@
 			</a>
 			<button
 				type="submit"
+				onclick={() => (submitIntent = 'save')}
 				disabled={isSubmitting}
 				class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
 			>
 				{isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan'}
 			</button>
+			{#if isOperator}
+				<button
+					type="submit"
+					onclick={() => (submitIntent = 'publish')}
+					disabled={isSubmitting}
+					class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+				>
+					{isSubmitting ? 'Memproses...' : 'Simpan & Terbitkan'}
+				</button>
+			{/if}
 		</div>
 	</form>
 </div>

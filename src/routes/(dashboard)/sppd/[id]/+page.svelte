@@ -28,6 +28,7 @@
 	let activeTab = $state<'detail' | 'rincian' | 'bukti' | 'kwitansi'>('detail');
 
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
+	const isPegawai = $derived($user?.role === 'pegawai');
 	const canExport = $derived(isOperator || $user?.role === 'pimpinan');
 	const canPrint = $derived(isOperator || $user?.role === 'pimpinan');
 
@@ -78,12 +79,42 @@
 		actionLoading = 'terbitkan';
 		errorMessage = null;
 		try {
-			sppd = await sppdService.publish(sppd.id);
+			const alasan =
+				window
+					.prompt('Catatan internal (wajib untuk backdate/susulan):', sppd.alasan_audit ?? '')
+					?.trim() ?? '';
+			sppd = await sppdService.publish(sppd.id, { alasan_audit: alasan });
 			successMessage = 'SPPD berhasil diterbitkan.';
 		} catch (err: unknown) {
 			errorMessage = err instanceof Error ? err.message : 'Gagal menerbitkan SPPD.';
 		} finally {
 			actionLoading = null;
+		}
+	}
+
+	async function handleSubmitDraft() {
+		errorMessage = null;
+		try {
+			const alasan =
+				window
+					.prompt('Catatan internal (wajib untuk backdate/susulan):', sppd.alasan_audit ?? '')
+					?.trim() ?? '';
+			sppd = await sppdService.submit(sppd.id, alasan);
+			successMessage = 'SPPD berhasil diajukan ke TU.';
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal mengajukan SPPD.';
+		}
+	}
+
+	async function handleReturnDraft() {
+		errorMessage = null;
+		try {
+			const catatan = window.prompt('Catatan revisi wajib:', '')?.trim() ?? '';
+			if (!catatan) return;
+			sppd = await sppdService.returnToDraft(sppd.id, catatan);
+			successMessage = 'SPPD dikembalikan ke draft.';
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal mengembalikan draft SPPD.';
 		}
 	}
 
@@ -213,7 +244,7 @@
 							{exporting ? 'Mengekspor...' : 'Export Excel'}
 						</button>
 					{/if}
-					{#if isOperator && sppd.status !== 'batal'}
+					{#if (isOperator || isPegawai) && sppd.status === 'draft' && !sppd.submitted_at && (isOperator || sppd.created_by === $user?.id)}
 						<a
 							href={`/sppd/${sppd.id}/edit`}
 							class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
@@ -282,6 +313,15 @@
 			</ul>
 		</div>
 	{/if}
+	{#if sppd.alasan_audit || sppd.published_at || sppd.submitted_at || sppd.catatan_revisi}
+		<div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+			<p class="font-semibold text-slate-700">Catatan internal (tidak tercetak)</p>
+			{#if sppd.submitted_at}<span class="mr-2">Diajukan: {sppd.submitted_at}</span>{/if}
+			{#if sppd.published_at}<span>Dipublikasikan: {sppd.published_at}</span>{/if}
+			{#if sppd.alasan_audit}<p class="mt-1">Alasan: {sppd.alasan_audit}</p>{/if}
+			{#if sppd.catatan_revisi}<p class="mt-1">Revisi: {sppd.catatan_revisi}</p>{/if}
+		</div>
+	{/if}
 	{#if sppd.status === 'batal' && sppd.alasan_batal}
 		<div class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
 			<p class="font-semibold">[BATAL]</p>
@@ -289,9 +329,18 @@
 		</div>
 	{/if}
 
-	{#if isOperator}
+	{#if isOperator || isPegawai}
 		<div class="mb-4 flex flex-wrap gap-2 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-			{#if sppd.status === 'draft'}
+			{#if isPegawai && sppd.status === 'draft' && !sppd.submitted_at}
+				<button
+					type="button"
+					onclick={handleSubmitDraft}
+					class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+				>
+					Ajukan ke TU
+				</button>
+			{/if}
+			{#if isOperator && sppd.status === 'draft'}
 				<button
 					type="button"
 					onclick={handlePublish}
@@ -300,14 +349,24 @@
 				>
 					{actionLoading === 'terbitkan' ? 'Memproses...' : 'Terbitkan'}
 				</button>
-				<button
-					type="button"
-					onclick={handleDelete}
-					disabled={isDeleting || actionLoading !== null}
-					class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
-				>
-					{isDeleting ? 'Menghapus...' : 'Hapus Draft'}
-				</button>
+				{#if sppd.submitted_at}
+					<button
+						type="button"
+						onclick={handleReturnDraft}
+						class="rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100"
+					>
+						Kembalikan ke Draft
+					</button>
+				{:else}
+					<button
+						type="button"
+						onclick={handleDelete}
+						disabled={isDeleting || actionLoading !== null}
+						class="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+					>
+						{isDeleting ? 'Menghapus...' : 'Hapus Draft'}
+					</button>
+				{/if}
 			{/if}
 			{#if sppd.status === 'terbit'}
 				<button
@@ -319,7 +378,7 @@
 					{actionLoading === 'selesai' ? 'Memproses...' : 'Selesai'}
 				</button>
 			{/if}
-			{#if sppd.status !== 'batal'}
+			{#if isOperator && sppd.status !== 'batal'}
 				<button
 					type="button"
 					onclick={openCancel}

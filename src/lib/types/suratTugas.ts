@@ -16,6 +16,15 @@ export interface SuratTugas {
 	tahun_surat: number;
 	kode_klasifikasi_spt: string;
 	nomor_urut: number | null;
+	nomor_urut_formatted?: string;
+	status?: 'draft' | 'terbit' | 'batal';
+	alasan_batal?: string;
+	alasan_audit?: string;
+	submitted_at?: string | null;
+	submitted_by?: number | null;
+	catatan_revisi?: string;
+	published_at?: string | null;
+	published_by?: number | null;
 	nomor_surat: string;
 	tanggal_surat: string;
 	perihal: string;
@@ -78,11 +87,13 @@ export interface SuratTugasPayload {
 	pengaju_pegawai_id: number | null;
 	pengaju_nama?: string;
 	peserta: SuratTugasPesertaPayload[];
+	alasan_audit?: string;
 }
 
 export interface NextNomorSuratTugas {
 	tahun: number;
 	nomor_urut: number;
+	nomor_urut_formatted?: string;
 	nomor_surat: string;
 }
 

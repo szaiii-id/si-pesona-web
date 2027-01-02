@@ -9,7 +9,7 @@ export interface SppdPengikut {
 
 export interface Sppd {
 	id: number;
-	nomor_surat_id: number;
+	nomor_surat_id: number | null;
 	surat_tugas_id: number | null;
 	pegawai_id: number;
 	pengaju_pegawai_id: number | null;
@@ -48,10 +48,17 @@ export interface Sppd {
 	penandatangan_nip: string;
 	status: SppdStatus;
 	alasan_batal: string;
+	alasan_audit?: string;
+	submitted_at?: string | null;
+	submitted_by?: number | null;
+	catatan_revisi?: string;
+	published_at?: string | null;
+	published_by?: number | null;
 	kode_klasifikasi: string;
 	kode_instansi?: string;
 	tanggal_surat: string;
 	nomor_urut: number | null;
+	nomor_urut_formatted?: string;
 	nomor_lengkap: string;
 	nomor_status: string;
 	created_by: number | null;
@@ -88,7 +95,7 @@ export interface SppdPayload {
 	kode_klasifikasi: string;
 	perihal: string;
 	lembar_ke: string;
-	tanggal_surat: string;
+	tanggal_surat?: string;
 	tanggal_dikeluarkan: string;
 	tempat_dikeluarkan: string;
 	pegawai_label_identitas: string;
@@ -117,6 +124,7 @@ export interface SppdPayload {
 	penandatangan_pangkat: string | null;
 	penandatangan_nip: string;
 	status?: 'draft' | 'terbit';
+	alasan_audit?: string;
 }
 
 export interface GenerateSppdFromSptPayload {

@@ -29,3 +29,11 @@ export function parseTahunSurat(value: string | number): number | null {
 	const n = Number(raw);
 	return Number.isInteger(n) && n >= 1900 && n <= 2200 ? n : null;
 }
+
+/** Format nomor urut minimal 4 digit, tanpa memotong nilai 5 digit ke atas. */
+export function formatNomorUrut(n: number | string | null | undefined): string {
+	if (n === null || n === undefined || n === '') return '';
+	const raw = String(n).trim();
+	if (!/^\d+$/.test(raw)) return raw;
+	return raw.padStart(4, '0');
+}

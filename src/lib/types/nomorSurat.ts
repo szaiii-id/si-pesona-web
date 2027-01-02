@@ -22,7 +22,7 @@ export interface NomorSurat {
 	jenis_nama: string;
 	tahun: number;
 	nomor_urut: number | null;
-	nomor_sisipan: string | null;
+	nomor_urut_formatted?: string;
 	kode_klasifikasi: string;
 	kode_instansi: string;
 	nomor_lengkap: string;
@@ -36,6 +36,14 @@ export interface NomorSurat {
 	source_id: number | null;
 	status: 'draft' | 'terbit' | 'batal';
 	alasan_batal: string;
+	alasan_audit?: string;
+	is_backdate?: boolean;
+	is_susulan?: boolean;
+	submitted_at?: string | null;
+	submitted_by?: number | null;
+	catatan_revisi?: string;
+	published_at?: string | null;
+	published_by?: number | null;
 	lampiran_nama_asli: string | null;
 	lampiran_mime: string | null;
 	lampiran_ukuran: number | null;
@@ -68,14 +76,13 @@ export interface NomorSuratFilter {
 export interface NomorSuratPayload {
 	tahun?: number;
 	nomor_urut?: number | null;
-	nomor_sisipan: string;
 	kode_klasifikasi: string;
 	tanggal_surat: string;
 	perihal: string;
 	bidang_nama: string;
 	pengaju_nama: string;
 	keterangan: string;
-	status?: 'draft' | 'terbit';
+	alasan_audit?: string;
 }
 
 export interface NextNomorSurat {
@@ -83,7 +90,19 @@ export interface NextNomorSurat {
 	tahun: number;
 	mode_penomoran: 'auto' | 'manual';
 	nomor_urut: number | null;
+	nomor_urut_formatted?: string;
 	nomor_lengkap: string;
 	kode_klasifikasi: string;
 	kode_instansi: string;
+}
+
+export interface AuditInternal {
+	id: number;
+	sumber: string;
+	aksi: string;
+	actor_id: number | null;
+	actor_nama: string;
+	server_time: string;
+	alasan: string;
+	metadata: Record<string, unknown>;
 }

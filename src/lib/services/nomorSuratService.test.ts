@@ -22,7 +22,7 @@ const item: NomorSurat = {
 	jenis_nama: 'Nota Dinas',
 	tahun: 2026,
 	nomor_urut: 12,
-	nomor_sisipan: null,
+	nomor_urut_formatted: '0012',
 	kode_klasifikasi: '800',
 	kode_instansi: 'DISPAR',
 	nomor_lengkap: '800/12/DISPAR/2026',
@@ -82,9 +82,9 @@ describe('nomorSuratService', () => {
 			kode_klasifikasi: '800',
 			kode_instansi: 'DISPAR'
 		});
-		await nomorSuratService.nextNumber('nota_dinas', 2026, 'A');
+		await nomorSuratService.nextNumber('nota_dinas', '2026-01-15');
 		expect(apiClient.get).toHaveBeenCalledWith(
-			'/nomor-surat/nota_dinas/next-number?tahun=2026&nomor_sisipan=A'
+			'/nomor-surat/nota_dinas/next-number?tanggal=2026-01-15'
 		);
 
 		const payload = {
@@ -94,7 +94,7 @@ describe('nomorSuratService', () => {
 			pengaju_nama: '',
 			keterangan: '',
 			kode_klasifikasi: '',
-			nomor_sisipan: ''
+			alasan_audit: ''
 		};
 		vi.mocked(apiClient.post).mockResolvedValueOnce(item);
 		await nomorSuratService.create('nota_dinas', payload);
@@ -106,7 +106,7 @@ describe('nomorSuratService', () => {
 
 		vi.mocked(apiClient.post).mockResolvedValueOnce(item);
 		await nomorSuratService.publish('nota_dinas', 1);
-		expect(apiClient.post).toHaveBeenCalledWith('/nomor-surat/nota_dinas/1/terbitkan');
+		expect(apiClient.post).toHaveBeenCalledWith('/nomor-surat/nota_dinas/1/terbitkan', {});
 
 		vi.mocked(apiClient.post).mockResolvedValueOnce(item);
 		await nomorSuratService.cancel('nota_dinas', 1, 'Salah');
