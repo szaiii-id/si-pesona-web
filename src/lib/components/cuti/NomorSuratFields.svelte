@@ -58,7 +58,17 @@
 	});
 
 	let autoMode = $derived(nextNomor?.mode_penomoran === 'auto');
-	let previewNomor = $derived(autoMode && nextNomor?.nomor_lengkap ? nextNomor.nomor_lengkap : '');
+	let previewNomor = $derived.by(() => {
+		if (!autoMode || !nextNomor?.nomor_lengkap) return '';
+		const kode = (kode_klasifikasi_surat ?? '').trim();
+		if (!kode) return nextNomor.nomor_lengkap;
+		const parts = nextNomor.nomor_lengkap.split('/');
+		if (parts.length > 1 && /^\d{3}(\.\d+)*$/.test(parts[0].trim())) {
+			parts[0] = kode;
+			return parts.join('/');
+		}
+		return nextNomor.nomor_lengkap;
+	});
 </script>
 
 <div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
@@ -133,7 +143,7 @@
 				<p class="mt-1 text-xs text-gray-500">Memuat pratinjau nomor otomatis...</p>
 			{:else if autoMode && nextNomor?.nomor_lengkap}
 				<p data-testid="auto-next-nomor" class="mt-1 text-xs text-emerald-700">
-					Nomor otomatis berikutnya dari buku Surat Keluar: {nextNomor.nomor_lengkap}
+					Nomor otomatis berikutnya dari buku Surat Keluar: {previewNomor}
 				</p>
 			{:else if nextError}
 				<p class="mt-1 text-xs text-amber-700">{nextError}</p>
