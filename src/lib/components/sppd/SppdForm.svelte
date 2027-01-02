@@ -27,7 +27,7 @@
 		alasan_audit: initial?.alasan_audit ?? '',
 		kode_klasifikasi: initial?.kode_klasifikasi ?? '',
 		perihal: initial?.perihal ?? '',
-		lembar_ke: initial?.lembar_ke ?? '',
+		lembar_ke: initial?.lembar_ke || '1',
 		tanggal_dikeluarkan: initial?.tanggal_dikeluarkan ?? today,
 		tempat_dikeluarkan: initial?.tempat_dikeluarkan ?? '',
 		pegawai_label_identitas: initial?.pegawai_label_identitas ?? 'NIP',
