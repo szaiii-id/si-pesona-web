@@ -27,7 +27,7 @@
 		alasan_audit: initial?.alasan_audit ?? '',
 		kode_klasifikasi: initial?.kode_klasifikasi ?? '',
 		perihal: initial?.perihal ?? '',
-		lembar_ke: initial?.lembar_ke ?? '',
+		lembar_ke: initial?.lembar_ke || '1',
 		tanggal_dikeluarkan: initial?.tanggal_dikeluarkan ?? today,
 		tempat_dikeluarkan: initial?.tempat_dikeluarkan ?? '',
 		pegawai_label_identitas: initial?.pegawai_label_identitas ?? 'NIP',
@@ -114,6 +114,9 @@
 			}
 			if (!form.penandatangan_nama.trim()) {
 				form.penandatangan_nama = data.pejabat_atas_nama || '';
+			}
+			if (!form.penandatangan_pangkat.trim()) {
+				form.penandatangan_pangkat = data.pejabat_atas_pangkat || '';
 			}
 			if (!form.penandatangan_nip.trim()) {
 				form.penandatangan_nip = data.pejabat_atas_nip || '';
