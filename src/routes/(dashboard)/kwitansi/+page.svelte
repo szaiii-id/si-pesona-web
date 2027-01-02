@@ -1,15 +1,24 @@
 <script lang="ts">
 	import { user } from '$lib/stores/authStore';
 	import { kwitansiService } from '$lib/services/kwitansiService';
+	import { laporanKeuanganService } from '$lib/services/laporanKeuanganService';
 	import type { Kwitansi, KwitansiListResponse } from '$lib/types/kwitansi';
 
 	const PAGE_SIZE = 10;
+	const currentYearWita = new Date()
+		.toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' })
+		.slice(0, 4);
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
+	const canExport = $derived(isOperator || $user?.role === 'pimpinan');
 
 	let items = $state.raw<Kwitansi[]>([]);
 	let pagination = $state.raw<KwitansiListResponse['pagination'] | null>(null);
 	let loading = $state(false);
 	let errorMessage = $state<string | null>(null);
+	let successMessage = $state<string | null>(null);
+	let exporting = $state(false);
+	let exportTahun = $state(currentYearWita);
+	let includeBatalExport = $state(true);
 	let tahunInput = $state(String(new Date().getFullYear()));
 	let statusInput = $state('');
 	let qInput = $state('');
@@ -68,6 +77,29 @@
 	function formatRupiah(n: number): string {
 		return `Rp ${new Intl.NumberFormat('id-ID').format(n)}`;
 	}
+
+	async function handleExportRekap() {
+		if (exporting) return;
+		exporting = true;
+		errorMessage = null;
+		successMessage = null;
+		try {
+			const tahun = Number(exportTahun);
+			if (!Number.isInteger(tahun) || tahun < 1900 || tahun > 2200) {
+				throw new Error('Tahun export harus antara 1900 dan 2200.');
+			}
+			await laporanKeuanganService.exportRekapRincianBiaya({
+				tahun,
+				includeBatal: includeBatalExport,
+				includePending: false
+			});
+			successMessage = `Export Rekap Rincian Biaya ${tahun} berhasil diunduh.`;
+		} catch (err: unknown) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal export Rekap Rincian Biaya.';
+		} finally {
+			exporting = false;
+		}
+	}
 </script>
 
 <svelte:head>
@@ -82,13 +114,40 @@
 				Kelola kwitansi hibrid dari rincian biaya SPPD atau input mandiri.
 			</p>
 		</div>
-		{#if isOperator}
-			<a
-				href="/kwitansi/tambah"
-				class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-				>Tambah Kwitansi</a
-			>
-		{/if}
+		<div class="flex flex-wrap items-center gap-2">
+			{#if canExport}
+				<label class="flex items-center gap-2 text-xs text-gray-600">
+					<span>Tahun</span>
+					<input
+						type="number"
+						min="1900"
+						max="2200"
+						bind:value={exportTahun}
+						aria-label="Tahun export Rekap Rincian Biaya"
+						class="w-24 rounded-lg border border-gray-200 px-2 py-1.5 text-sm"
+					/>
+				</label>
+				<label class="flex items-center gap-1.5 text-xs text-gray-600">
+					<input type="checkbox" bind:checked={includeBatalExport} />
+					Sertakan batal
+				</label>
+				<button
+					type="button"
+					onclick={handleExportRekap}
+					disabled={exporting}
+					class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+				>
+					{exporting ? 'Mengekspor...' : 'Export Rekap Rincian Biaya'}
+				</button>
+			{/if}
+			{#if isOperator}
+				<a
+					href="/kwitansi/tambah"
+					class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+					>Tambah Kwitansi</a
+				>
+			{/if}
+		</div>
 	</div>
 
 	{#if errorMessage}
@@ -97,6 +156,13 @@
 			role="alert"
 		>
 			{errorMessage}
+		</div>
+	{/if}
+	{#if successMessage}
+		<div
+			class="mb-4 rounded-lg border-l-4 border-emerald-500 bg-emerald-50 p-4 text-sm text-emerald-700"
+		>
+			{successMessage}
 		</div>
 	{/if}
 
