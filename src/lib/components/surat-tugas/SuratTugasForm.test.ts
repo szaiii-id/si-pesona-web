@@ -5,6 +5,7 @@ import SuratTugasForm from './SuratTugasForm.svelte';
 import { instansiService } from '$lib/services/instansiService';
 import { pegawaiService } from '$lib/services/pegawaiService';
 import { suratTugasService } from '$lib/services/suratTugasService';
+import { kodeKlasifikasiService } from '$lib/services/kodeKlasifikasiService';
 import type { Instansi } from '$lib/types/instansi';
 import type { Pegawai } from '$lib/types/pegawai';
 import type { SuratTugas } from '$lib/types/suratTugas';
@@ -23,6 +24,12 @@ vi.mock('$lib/services/suratTugasService', () => ({
 		defaults: vi.fn(),
 		create: vi.fn(),
 		update: vi.fn()
+	}
+}));
+vi.mock('$lib/services/kodeKlasifikasiService', () => ({
+	kodeKlasifikasiService: {
+		getByKode: vi.fn(),
+		list: vi.fn()
 	}
 }));
 
@@ -196,6 +203,45 @@ describe('SuratTugasForm', () => {
 		});
 		vi.mocked(suratTugasService.create).mockResolvedValue({ ...existing, id: 9 });
 		vi.mocked(suratTugasService.update).mockResolvedValue(existing);
+		vi.mocked(kodeKlasifikasiService.getByKode).mockImplementation(async (kode) => ({
+			id: 1,
+			kode,
+			parent_kode: '',
+			uraian: `Uraian ${kode}`,
+			level: 3,
+			rumpun: kode.split('.')[0],
+			fungsi: 'substantif',
+			kata_kunci: '',
+			is_selectable: true,
+			is_favorit: false,
+			is_active: true,
+			sumber_regulasi: 'Pergub Kalsel 057/2023',
+			catatan: '',
+			created_at: '',
+			updated_at: ''
+		}));
+		vi.mocked(kodeKlasifikasiService.list).mockResolvedValue({
+			data: [
+				{
+					id: 1,
+					kode: '900.1',
+					parent_kode: '900',
+					uraian: 'Uraian 900.1',
+					level: 3,
+					rumpun: '900',
+					fungsi: 'substantif',
+					kata_kunci: '',
+					is_selectable: true,
+					is_favorit: false,
+					is_active: true,
+					sumber_regulasi: 'Pergub Kalsel 057/2023',
+					catatan: '',
+					created_at: '',
+					updated_at: ''
+				}
+			],
+			pagination: { page: 1, limit: 30, total: 1, total_pages: 1 }
+		});
 	});
 
 	afterEach(() => {
@@ -309,9 +355,9 @@ describe('SuratTugasForm', () => {
 		expect(screen.queryByLabelText(/Nomor Surat Lengkap/i)).not.toBeInTheDocument();
 		expect(suratTugasService.nextNomor).not.toHaveBeenCalled();
 
-		await fireEvent.input(screen.getByLabelText(/Kode Klasifikasi SPT/i), {
-			target: { value: '900.1' }
-		});
+		await fireEvent.click(screen.getByRole('button', { name: 'Pilih' }));
+		await waitFor(() => expect(screen.getByTestId('klasifikasi-option-900.1')).toBeInTheDocument());
+		await fireEvent.click(screen.getByTestId('klasifikasi-option-900.1'));
 		const auditEdit = screen.queryByLabelText(/Catatan Internal/i);
 		if (auditEdit) await fireEvent.input(auditEdit, { target: { value: 'Catatan uji edit' } });
 		await fillAuditIfPresent();

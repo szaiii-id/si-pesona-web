@@ -1,19 +1,22 @@
 <script lang="ts">
 	import { nomorSuratService } from '$lib/services/nomorSuratService';
 	import type { NextNomorSurat } from '$lib/types/nomorSurat';
+	import KlasifikasiPicker from '$lib/components/kode-klasifikasi/KlasifikasiPicker.svelte';
 
 	interface Props {
 		kode_klasifikasi_surat?: string;
 		tahun_surat?: string;
 		nama_instansi?: string;
 		tanggal_surat?: string;
+		onKodeChange?: () => void;
 	}
 
 	let {
 		kode_klasifikasi_surat = $bindable(''),
 		tahun_surat = $bindable(''),
 		nama_instansi = '',
-		tanggal_surat = $bindable('')
+		tanggal_surat = $bindable(''),
+		onKodeChange
 	}: Props = $props();
 
 	let nextNomor = $state<NextNomorSurat | null>(null);
@@ -66,15 +69,15 @@
 			<label for="kode_klasifikasi_surat" class="mb-1 block text-sm font-medium text-gray-700">
 				Kode Klasifikasi Surat
 			</label>
-			<input
+			<KlasifikasiPicker
 				id="kode_klasifikasi_surat"
-				type="text"
 				bind:value={kode_klasifikasi_surat}
-				maxlength="100"
-				placeholder="cth: 800.1.11.4"
-				class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+				onchange={() => onKodeChange?.()}
+				placeholder="Pilih kode klasifikasi surat cuti..."
 			/>
-			<p class="mt-1 text-xs text-gray-500">Default dari Pengaturan Instansi.</p>
+			<p class="mt-1 text-xs text-gray-500">
+				Default mengikuti jenis cuti (800.1.11.2–800.1.11.7).
+			</p>
 		</div>
 
 		<div>

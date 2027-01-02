@@ -5,6 +5,9 @@
 	import type { Pegawai } from '$lib/types/pegawai';
 	import type { Sppd, SppdPayload, SppdPengikut } from '$lib/types/sppd';
 	import { parseLocalDate, tanggalHariIni } from '$lib/utils/tanggal';
+	import { DEFAULT_KODE_KLASIFIKASI_SPPD } from '$lib/utils/kodeKlasifikasi';
+	import { nomorSuratService } from '$lib/services/nomorSuratService';
+	import KlasifikasiPicker from '$lib/components/kode-klasifikasi/KlasifikasiPicker.svelte';
 	import { user } from '$lib/stores/authStore';
 
 	interface Props {
@@ -123,6 +126,16 @@
 			}
 		} catch {
 			// Default pengaturan boleh dilengkapi manual di form.
+		}
+		if (!form.kode_klasifikasi.trim()) {
+			try {
+				const jenisList = await nomorSuratService.listJenis();
+				const sppd = jenisList.find((item) => item.kode === 'sppd');
+				form.kode_klasifikasi =
+					(sppd?.kode_klasifikasi_default ?? '').trim() || DEFAULT_KODE_KLASIFIKASI_SPPD;
+			} catch {
+				form.kode_klasifikasi = DEFAULT_KODE_KLASIFIKASI_SPPD;
+			}
 		}
 	}
 
@@ -394,13 +407,14 @@
 				<label for="sppd_kode_klasifikasi" class="mb-1 block text-sm font-medium text-gray-700"
 					>Kode Klasifikasi</label
 				>
-				<input
+				<KlasifikasiPicker
 					id="sppd_kode_klasifikasi"
-					type="text"
 					bind:value={form.kode_klasifikasi}
-					maxlength="100"
-					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+					placeholder="Pilih kode klasifikasi SPPD..."
 				/>
+				<p class="mt-1 text-xs text-gray-500">
+					Default SPPD dalam negeri 000.1.2.3; untuk luar negeri pilih 000.1.3.3.
+				</p>
 			</div>
 			<div class="sm:col-span-2">
 				<label for="sppd_perihal" class="mb-1 block text-sm font-medium text-gray-700"

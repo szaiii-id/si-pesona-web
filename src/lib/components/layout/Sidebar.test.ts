@@ -383,7 +383,7 @@ describe('Sidebar Component', () => {
 		render(Sidebar);
 
 		const links = screen.getAllByRole('link');
-		expect(links.length).toBe(25);
+		expect(links.length).toBe(26);
 	});
 
 	it('menu "SPPD" ada di group Persuratan dan link ke /sppd', () => {

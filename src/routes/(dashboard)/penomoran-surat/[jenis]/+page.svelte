@@ -3,6 +3,7 @@
 	import { user } from '$lib/stores/authStore';
 	import { confirmDialog } from '$lib/stores/confirm.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
+	import KlasifikasiPicker from '$lib/components/kode-klasifikasi/KlasifikasiPicker.svelte';
 	import { nomorSuratService } from '$lib/services/nomorSuratService';
 	import { formatNomorUrut } from '$lib/utils/nomorSurat';
 	import type {
@@ -349,6 +350,7 @@
 			const raw = form.nomor_urut.trim();
 			if (!/^\d+$/.test(raw) || Number(raw) < 1) return 'Nomor urut minimal 1.';
 		}
+		if (!form.kode_klasifikasi.trim()) return 'Kode klasifikasi arsip wajib dipilih.';
 		return '';
 	}
 
@@ -1021,12 +1023,10 @@
 				<label for="ns_kode_klasifikasi" class="mb-1 block text-sm font-medium text-gray-700"
 					>Kode Klasifikasi</label
 				>
-				<input
+				<KlasifikasiPicker
 					id="ns_kode_klasifikasi"
-					type="text"
 					bind:value={form.kode_klasifikasi}
-					maxlength="100"
-					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+					placeholder="Pilih kode klasifikasi..."
 				/>
 			</div>
 			<div class="sm:col-span-2">
