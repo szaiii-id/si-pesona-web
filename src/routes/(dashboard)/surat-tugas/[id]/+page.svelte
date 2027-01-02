@@ -6,7 +6,10 @@
 	import { suratTugasService } from '$lib/services/suratTugasService';
 	import { sppdService } from '$lib/services/sppdService';
 	import LaporanPDPanel from '$lib/components/surat-tugas/LaporanPDPanel.svelte';
+	import BundleSpjModal from '$lib/components/spj/BundleSpjModal.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
+	import { bundleSpjService } from '$lib/services/bundleSpjService';
+	import type { BundleSpjCheckResponse } from '$lib/types/bundleSpj';
 	import { triggerDownload } from '$lib/api/client';
 	import { formatNIPIndo, formatRentangTanggalIndo, susunDaftarUntuk } from '$lib/utils/suratTugas';
 	import { formatTanggalPendek } from '$lib/utils/tanggal';
@@ -18,6 +21,11 @@
 	let successMessage = $state<string | null>(null);
 	let downloading = $state<'docx' | 'pdf' | null>(null);
 	let isDeleting = $state(false);
+	let bundleOpen = $state(false);
+	let bundleLoading = $state(false);
+	let bundleDownloading = $state(false);
+	let bundleCheck = $state<BundleSpjCheckResponse | null>(null);
+	let bundleError = $state('');
 	let activeTab = $state<'detail' | 'laporan'>('detail');
 
 	let generateOpen = $state(false);
@@ -39,6 +47,7 @@
 
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
 	const isPegawai = $derived($user?.role === 'pegawai');
+	const canBundle = $derived(isOperator || $user?.role === 'pimpinan');
 	const daftarUntuk = $derived(
 		susunDaftarUntuk({
 			untuk: spt.untuk,
@@ -62,6 +71,36 @@
 			errorMessage = err instanceof Error ? err.message : 'Gagal mengunduh dokumen SPT.';
 		} finally {
 			downloading = null;
+		}
+	}
+
+	async function openBundleSpj() {
+		bundleOpen = true;
+		bundleLoading = true;
+		bundleError = '';
+		bundleCheck = null;
+		try {
+			bundleCheck = await bundleSpjService.checkSpt(spt.id);
+		} catch (err: unknown) {
+			bundleError = err instanceof Error ? err.message : 'Gagal memeriksa kelengkapan bundel SPJ.';
+		} finally {
+			bundleLoading = false;
+		}
+	}
+
+	async function handleDownloadBundleSpj() {
+		if (bundleDownloading || !bundleCheck?.siap) return;
+		bundleDownloading = true;
+		bundleError = '';
+		try {
+			const { blob, filename } = await bundleSpjService.downloadSpt(spt.id);
+			triggerDownload(blob, filename || bundleCheck.nama_file || `SPJ_SPT_${spt.id}.pdf`);
+			successMessage = 'Bundel PDF SPJ berhasil diunduh.';
+			bundleOpen = false;
+		} catch (err: unknown) {
+			bundleError = err instanceof Error ? err.message : 'Gagal mengunduh bundel PDF SPJ.';
+		} finally {
+			bundleDownloading = false;
 		}
 	}
 
@@ -250,6 +289,16 @@
 				>
 					{downloading === 'pdf' ? 'Menyiapkan...' : 'Cetak PDF (.pdf)'}
 				</button>
+				{#if canBundle}
+					<button
+						type="button"
+						onclick={openBundleSpj}
+						disabled={bundleLoading}
+						class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+					>
+						{bundleLoading ? 'Memeriksa...' : 'Bundel PDF SPJ'}
+					</button>
+				{/if}
 				{#if isPegawai && (spt.status ?? 'draft') === 'draft' && !spt.submitted_at}
 					<button
 						type="button"
@@ -690,3 +739,14 @@
 		</div>
 	</form>
 </Modal>
+
+<BundleSpjModal
+	open={bundleOpen}
+	title="Bundel PDF SPJ"
+	check={bundleCheck}
+	loading={bundleLoading}
+	downloading={bundleDownloading}
+	error={bundleError}
+	onClose={() => (bundleOpen = false)}
+	onDownload={handleDownloadBundleSpj}
+/>
