@@ -9,6 +9,9 @@
 	import RincianBiayaPanel from '$lib/components/sppd/RincianBiayaPanel.svelte';
 	import BuktiRiilPanel from '$lib/components/sppd/BuktiRiilPanel.svelte';
 	import KwitansiSppdPanel from '$lib/components/sppd/KwitansiSppdPanel.svelte';
+	import BundleSpjModal from '$lib/components/spj/BundleSpjModal.svelte';
+	import { bundleSpjService } from '$lib/services/bundleSpjService';
+	import type { BundleSpjCheckResponse } from '$lib/types/bundleSpj';
 	import { triggerDownload } from '$lib/api/client';
 	import { formatNIPIndo } from '$lib/utils/suratTugas';
 	import { formatTanggalPendek } from '$lib/utils/tanggal';
@@ -25,6 +28,11 @@
 	let cancelOpen = $state(false);
 	let cancelReason = $state('');
 	let cancelError = $state('');
+	let bundleOpen = $state(false);
+	let bundleLoading = $state(false);
+	let bundleDownloading = $state(false);
+	let bundleCheck = $state<BundleSpjCheckResponse | null>(null);
+	let bundleError = $state('');
 	let activeTab = $state<'detail' | 'rincian' | 'bukti' | 'kwitansi'>('detail');
 
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
@@ -71,6 +79,36 @@
 			errorMessage = err instanceof Error ? err.message : 'Gagal export Excel SPPD.';
 		} finally {
 			exporting = false;
+		}
+	}
+
+	async function openBundleSpj() {
+		bundleOpen = true;
+		bundleLoading = true;
+		bundleError = '';
+		bundleCheck = null;
+		try {
+			bundleCheck = await bundleSpjService.checkSppd(sppd.id);
+		} catch (err: unknown) {
+			bundleError = err instanceof Error ? err.message : 'Gagal memeriksa kelengkapan bundel SPJ.';
+		} finally {
+			bundleLoading = false;
+		}
+	}
+
+	async function handleDownloadBundleSpj() {
+		if (bundleDownloading || !bundleCheck?.siap) return;
+		bundleDownloading = true;
+		bundleError = '';
+		try {
+			const { blob, filename } = await bundleSpjService.downloadSppd(sppd.id);
+			triggerDownload(blob, filename || bundleCheck.nama_file || `SPJ_SPPD_${sppd.id}.pdf`);
+			successMessage = 'Bundel PDF SPJ berhasil diunduh.';
+			bundleOpen = false;
+		} catch (err: unknown) {
+			bundleError = err instanceof Error ? err.message : 'Gagal mengunduh bundel PDF SPJ.';
+		} finally {
+			bundleDownloading = false;
 		}
 	}
 
@@ -232,6 +270,16 @@
 							class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
 						>
 							{downloading === 'pdf-1' ? 'Menyiapkan...' : 'Cetak PDF (.pdf)'}
+						</button>
+					{/if}
+					{#if canPrint}
+						<button
+							type="button"
+							onclick={openBundleSpj}
+							disabled={bundleLoading}
+							class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+						>
+							{bundleLoading ? 'Memeriksa...' : 'Bundel PDF SPJ'}
 						</button>
 					{/if}
 					{#if canExport}
@@ -681,3 +729,14 @@
 		</div>
 	</form>
 </Modal>
+
+<BundleSpjModal
+	open={bundleOpen}
+	title="Bundel PDF SPJ"
+	check={bundleCheck}
+	loading={bundleLoading}
+	downloading={bundleDownloading}
+	error={bundleError}
+	onClose={() => (bundleOpen = false)}
+	onDownload={handleDownloadBundleSpj}
+/>
