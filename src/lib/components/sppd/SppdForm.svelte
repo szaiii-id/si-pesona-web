@@ -115,6 +115,9 @@
 			if (!form.penandatangan_nama.trim()) {
 				form.penandatangan_nama = data.pejabat_atas_nama || '';
 			}
+			if (!form.penandatangan_pangkat.trim()) {
+				form.penandatangan_pangkat = data.pejabat_atas_pangkat || '';
+			}
 			if (!form.penandatangan_nip.trim()) {
 				form.penandatangan_nip = data.pejabat_atas_nip || '';
 			}

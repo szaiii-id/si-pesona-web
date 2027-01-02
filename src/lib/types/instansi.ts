@@ -11,6 +11,7 @@ export interface Instansi {
 	kode_instansi_surat: string;
 	pejabat_atas_jabatan: string;
 	pejabat_atas_nama: string;
+	pejabat_atas_pangkat: string;
 	pejabat_atas_nip: string;
 	formulir_kepada: string;
 	formulir_cq: string;
@@ -51,6 +52,7 @@ export interface UpdateInstansiRequest {
 	kode_instansi_surat: string;
 	pejabat_atas_jabatan: string;
 	pejabat_atas_nama: string;
+	pejabat_atas_pangkat: string;
 	pejabat_atas_nip: string;
 	formulir_kepada: string;
 	formulir_cq: string;

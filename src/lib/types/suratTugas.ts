@@ -44,6 +44,7 @@ export interface SuratTugas {
 	penandatangan_pangkat: string;
 	penandatangan_nip: string;
 	paraf_hierarki: string[];
+	tanpa_paraf_hierarki?: boolean;
 	peserta: SuratTugasPeserta[];
 	created_by?: number | null;
 	updated_by?: number | null;
@@ -88,6 +89,7 @@ export interface SuratTugasPayload {
 	pengaju_nama?: string;
 	peserta: SuratTugasPesertaPayload[];
 	alasan_audit?: string;
+	tanpa_paraf_hierarki?: boolean;
 }
 
 export interface NextNomorSuratTugas {
@@ -104,4 +106,5 @@ export interface SuratTugasDefaults {
 	penandatangan_pangkat: string;
 	penandatangan_nip: string;
 	paraf_hierarki: string[];
+	tanpa_paraf_hierarki?: boolean;
 }

@@ -550,20 +550,22 @@
 					</div>
 				</dl>
 			</div>
-			<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-				<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-					Paraf Hierarki
-				</h2>
-				{#if spt.paraf_hierarki.length > 0}
-					<ol class="space-y-2 text-sm text-gray-800">
-						{#each spt.paraf_hierarki as jabatan, index (index)}
-							<li class="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">{jabatan}</li>
-						{/each}
-					</ol>
-				{:else}
-					<p class="text-sm text-gray-400 italic">Tidak ada paraf hierarki.</p>
-				{/if}
-			</div>
+			{#if !spt.tanpa_paraf_hierarki}
+				<div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+					<h2 class="mb-4 text-sm font-semibold tracking-wider text-gray-400 uppercase">
+						Paraf Hierarki
+					</h2>
+					{#if spt.paraf_hierarki.length > 0}
+						<ol class="space-y-2 text-sm text-gray-800">
+							{#each spt.paraf_hierarki as jabatan, index (index)}
+								<li class="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">{jabatan}</li>
+							{/each}
+						</ol>
+					{:else}
+						<p class="text-sm text-gray-400 italic">Tidak ada paraf hierarki.</p>
+					{/if}
+				</div>
+			{/if}
 		</div>
 	{/if}
 </div>

@@ -56,11 +56,13 @@
 		tujuan_daerah: initial?.tujuan_daerah ?? '',
 		tempat_tujuan: initial?.tempat_tujuan ?? '',
 		tanggal_mulai: initial?.tanggal_mulai ?? today,
-		tanggal_selesai: initial?.tanggal_selesai ?? today
+		tanggal_selesai: initial?.tanggal_selesai ?? today,
+		tanpa_paraf_hierarki: initial?.tanpa_paraf_hierarki ?? false
 	});
 
 	let initialized = $state(false);
 	let kodeKlasifikasiTouched = $state(Boolean(initial?.kode_klasifikasi_spt));
+	let instansiPejabatAtasNip = $state('');
 
 	let selectedPeserta = $state<SelectedPeserta[]>(
 		(initial?.peserta ?? [])
@@ -91,6 +93,17 @@
 	);
 	const tahunSuratDerived = $derived(form.tanggal_surat.slice(0, 4));
 	const postDate = $derived(Boolean(form.tanggal_surat && form.tanggal_surat > today));
+
+	function digitsOnly(value: string | undefined | null): string {
+		return (value ?? '').replace(/\D/g, '');
+	}
+
+	const isPengajuPimpinan = $derived.by(() => {
+		const nipPengaju = digitsOnly(selectedPengaju?.nip);
+		const nipPejabatAtas = digitsOnly(instansiPejabatAtasNip);
+		return nipPengaju !== '' && nipPejabatAtas !== '' && nipPengaju === nipPejabatAtas;
+	});
+	const tanpaParafEfektif = $derived(form.tanpa_paraf_hierarki || isPengajuPimpinan);
 	const backdate = $derived(Boolean(form.tanggal_surat && form.tanggal_surat < today));
 	const susulan = $derived(
 		Boolean(
@@ -153,15 +166,14 @@
 	}
 
 	async function loadInitial() {
-		if (mode === 'tambah') {
-			try {
-				const data = await instansiService.get();
-				if (!kodeKlasifikasiTouched) {
-					form.kode_klasifikasi_spt = data.kode_klasifikasi_spt ?? '';
-				}
-			} catch {
-				// Pengaturan instansi tetap dapat diisi manual di form.
+		try {
+			const data = await instansiService.get();
+			instansiPejabatAtasNip = data.pejabat_atas_nip ?? '';
+			if (mode === 'tambah' && !kodeKlasifikasiTouched) {
+				form.kode_klasifikasi_spt = data.kode_klasifikasi_spt ?? '';
 			}
+		} catch {
+			// Pengaturan instansi tetap dapat diisi manual di form.
 		}
 		initialized = true;
 	}
@@ -328,7 +340,8 @@
 				tanggal_selesai: form.tanggal_selesai,
 				pengaju_pegawai_id: selectedPengaju?.pegawai_id ?? null,
 				pengaju_nama: selectedPengaju?.nama ?? '',
-				peserta: selectedPeserta.map((p) => ({ pegawai_id: p.pegawai_id }))
+				peserta: selectedPeserta.map((p) => ({ pegawai_id: p.pegawai_id })),
+				tanpa_paraf_hierarki: tanpaParafEfektif
 			};
 			let saved =
 				mode === 'tambah' && savedId === null
@@ -770,6 +783,33 @@
 				{/if}
 			</div>
 		</div>
+	</section>
+
+	<section class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+		<h2 class="mb-2 text-sm font-semibold tracking-wider text-gray-500 uppercase">
+			Paraf &amp; Penandatangan
+		</h2>
+		<label class="flex items-start gap-2 text-sm text-gray-700">
+			<input
+				id="spt_tanpa_paraf"
+				type="checkbox"
+				checked={tanpaParafEfektif}
+				disabled={isPengajuPimpinan}
+				onchange={(event) =>
+					(form.tanpa_paraf_hierarki = (event.currentTarget as HTMLInputElement).checked)}
+				class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+			/>
+			<span>
+				Sembunyikan paraf jabatan (inisiatif pimpinan)
+				<span class="mt-1 block text-xs text-gray-500">
+					{#if isPengajuPimpinan}
+						Pengaju adalah pimpinan/pejabat atas, sehingga tabel paraf otomatis disembunyikan.
+					{:else}
+						Centang bila surat diminta langsung oleh pimpinan. Tanda tangan tetap pimpinan.
+					{/if}
+				</span>
+			</span>
+		</label>
 	</section>
 
 	<div class="flex flex-wrap justify-end gap-3">

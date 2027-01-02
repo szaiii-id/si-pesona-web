@@ -3,6 +3,12 @@ import type { DataTambahan, LampiranCuti } from './cuti_form';
 /**
  * Representasi tanggal libur per pengajuan cuti.
  */
+export interface ParafHierarkiItem {
+	jabatan: string;
+	nama: string;
+	nip: string;
+}
+
 export interface PengajuanCutiLibur {
 	id: number;
 	tanggal: string;
@@ -55,6 +61,14 @@ export interface PengajuanCuti {
 	nomor_surat_lengkap: string;
 	nomor_urut_formatted?: string;
 	tanggal_surat: string;
+
+	// Snapshot penandatangan & paraf hierarki
+	penandatangan_label?: string;
+	penandatangan_nama?: string;
+	penandatangan_pangkat?: string;
+	penandatangan_nip?: string;
+	paraf_hierarki?: ParafHierarkiItem[];
+	tanpa_paraf_hierarki?: boolean;
 
 	// Snapshot sisa kuota
 	sisa_n2: number;
@@ -115,6 +129,7 @@ export interface CreatePengajuanCutiRequest {
 	tanggal_libur: PengajuanCutiLiburRequest[];
 	data_tambahan?: DataTambahan;
 	alasan_audit?: string;
+	tanpa_paraf_hierarki?: boolean;
 }
 
 /**
@@ -134,6 +149,7 @@ export interface UpdatePengajuanCutiRequest {
 	tanggal_libur: PengajuanCutiLiburRequest[];
 	data_tambahan?: DataTambahan;
 	alasan_audit?: string;
+	tanpa_paraf_hierarki?: boolean;
 }
 
 /**

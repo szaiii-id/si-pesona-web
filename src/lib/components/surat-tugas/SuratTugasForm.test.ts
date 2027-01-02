@@ -39,6 +39,7 @@ const instansi: Instansi = {
 	kode_instansi_surat: 'DISPENDIK',
 	pejabat_atas_jabatan: '',
 	pejabat_atas_nama: '',
+	pejabat_atas_pangkat: '',
 	pejabat_atas_nip: '',
 	formulir_kepada: '',
 	formulir_cq: '',
@@ -329,6 +330,41 @@ describe('SuratTugasForm', () => {
 		expect(payload).not.toHaveProperty('nomor_surat');
 		expect(payload).not.toHaveProperty('penandatangan_nama');
 		await waitFor(() => expect(onSaved).toHaveBeenCalled());
+	});
+
+	it('mengirim tanpa_paraf_hierarki true saat opsi inisiatif pimpinan dicentang', async () => {
+		const onSaved = vi.fn();
+		render(SuratTugasForm, {
+			props: { mode: 'edit', initial: { ...existing, tanpa_paraf_hierarki: false }, onSaved }
+		});
+		const checkbox = screen.getByLabelText(/Sembunyikan paraf jabatan/i);
+		expect(checkbox).not.toBeChecked();
+		await fireEvent.click(checkbox);
+		expect(checkbox).toBeChecked();
+		await fillAuditIfPresent();
+		await fireEvent.click(screen.getByRole('button', { name: 'Simpan Draft' }));
+		await waitFor(() => expect(suratTugasService.update).toHaveBeenCalledTimes(1));
+		const [, payload] = vi.mocked(suratTugasService.update).mock.calls[0];
+		expect(payload.tanpa_paraf_hierarki).toBe(true);
+	});
+
+	it('otomatis menandai inisiatif pimpinan bila pengaju adalah pejabat atas', async () => {
+		vi.mocked(instansiService.get).mockResolvedValue({
+			...instansi,
+			pejabat_atas_nip: '197508222010011005'
+		});
+		const onSaved = vi.fn();
+		render(SuratTugasForm, {
+			props: { mode: 'edit', initial: { ...existing, tanpa_paraf_hierarki: false }, onSaved }
+		});
+		const checkbox = screen.getByLabelText(/Sembunyikan paraf jabatan/i);
+		await waitFor(() => expect(checkbox).toBeChecked());
+		expect(checkbox).toBeDisabled();
+		await fillAuditIfPresent();
+		await fireEvent.click(screen.getByRole('button', { name: 'Simpan Draft' }));
+		await waitFor(() => expect(suratTugasService.update).toHaveBeenCalledTimes(1));
+		const [, payload] = vi.mocked(suratTugasService.update).mock.calls[0];
+		expect(payload.tanpa_paraf_hierarki).toBe(true);
 	});
 
 	it('menolak tanggal selesai lebih awal dari tanggal mulai di sisi klien', async () => {

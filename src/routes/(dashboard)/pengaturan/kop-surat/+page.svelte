@@ -19,6 +19,7 @@
 		kode_instansi_surat: data.instansi?.kode_instansi_surat ?? '',
 		pejabat_atas_jabatan: data.instansi?.pejabat_atas_jabatan ?? '',
 		pejabat_atas_nama: data.instansi?.pejabat_atas_nama ?? '',
+		pejabat_atas_pangkat: data.instansi?.pejabat_atas_pangkat ?? '',
 		pejabat_atas_nip: data.instansi?.pejabat_atas_nip ?? '',
 		formulir_kepada: data.instansi?.formulir_kepada ?? '',
 		formulir_cq: data.instansi?.formulir_cq ?? '',
@@ -336,11 +337,11 @@
 
 			<div class="border-t border-gray-100 pt-4">
 				<h2 class="mb-1 text-sm font-semibold tracking-wider text-gray-500 uppercase">
-					Pejabat Atas / Eksternal
+					Pejabat Atas / Pimpinan Tertinggi
 				</h2>
 				<p class="mb-3 text-xs text-gray-500">
-					Digunakan sebagai penandatangan pengajuan cuti Kepala Dinas. Nama dan NIP boleh
-					dikosongkan untuk diisi manual.
+					Menjadi default penandatangan utama SPT, SPPD, rincian biaya/DPR, kwitansi, dan surat
+					cuti. Nama, pangkat, dan NIP yang diisi akan disimpan sebagai snapshot pada dokumen.
 				</p>
 				<div class="space-y-4">
 					<div>
@@ -351,7 +352,7 @@
 							id="pejabat_atas_jabatan"
 							bind:value={form.pejabat_atas_jabatan}
 							maxlength="200"
-							placeholder="Gubernur Kalimantan Selatan / Sekretaris Daerah"
+							placeholder="cth: Kepala Dinas Pariwisata"
 							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
 						/>
 					</div>
@@ -364,7 +365,7 @@
 								id="pejabat_atas_nama"
 								bind:value={form.pejabat_atas_nama}
 								maxlength="150"
-								placeholder="Kosongkan jika diisi manual"
+								placeholder="cth: Nama lengkap pimpinan"
 								class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
 							/>
 						</div>
@@ -376,7 +377,21 @@
 								id="pejabat_atas_nip"
 								bind:value={form.pejabat_atas_nip}
 								maxlength="50"
-								placeholder="Kosongkan jika diisi manual"
+								placeholder="NIP pimpinan"
+								class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+							/>
+						</div>
+						<div class="sm:col-span-2">
+							<label
+								for="pejabat_atas_pangkat"
+								class="mb-1.5 block text-sm font-medium text-gray-700"
+								>Pangkat / Golongan Pejabat Atas</label
+							>
+							<input
+								id="pejabat_atas_pangkat"
+								bind:value={form.pejabat_atas_pangkat}
+								maxlength="200"
+								placeholder="cth: Pembina Utama Muda/IV.c"
 								class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
 							/>
 						</div>
@@ -558,13 +573,13 @@
 						<label
 							for="spt_penandatangan_label"
 							class="mb-1.5 block text-sm font-medium text-gray-700"
-							>Label Jabatan Penandatangan</label
+							>Label Jabatan Penandatangan (Opsional)</label
 						>
 						<input
 							id="spt_penandatangan_label"
 							bind:value={form.spt_penandatangan_label}
 							maxlength="200"
-							placeholder="cth: PENGGUNA ANGGARAN"
+							placeholder="Kosongkan = ikut Pejabat Atas"
 							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
 						/>
 					</div>
@@ -579,6 +594,10 @@
 							maxlength="200"
 							class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
 						/>
+						<p class="mt-1 text-xs text-gray-500">
+							Isi blok penandatangan SPT hanya bila berbeda dari Pejabat Atas (mis. Plt/Plh/a.n.).
+							Kosongkan agar otomatis mengikuti Pejabat Atas.
+						</p>
 					</div>
 					<div>
 						<label
