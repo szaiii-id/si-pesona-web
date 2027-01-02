@@ -6,6 +6,8 @@
 	import type { Pegawai } from '$lib/types/pegawai';
 	import type { SuratTugas, SuratTugasPayload } from '$lib/types/suratTugas';
 	import { susunDaftarUntuk } from '$lib/utils/suratTugas';
+	import { DEFAULT_KODE_KLASIFIKASI_SPT } from '$lib/utils/kodeKlasifikasi';
+	import KlasifikasiPicker from '$lib/components/kode-klasifikasi/KlasifikasiPicker.svelte';
 	import { tanggalHariIni } from '$lib/utils/tanggal';
 	import { user } from '$lib/stores/authStore';
 	import { tick } from 'svelte';
@@ -170,7 +172,8 @@
 			const data = await instansiService.get();
 			instansiPejabatAtasNip = data.pejabat_atas_nip ?? '';
 			if (mode === 'tambah' && !kodeKlasifikasiTouched) {
-				form.kode_klasifikasi_spt = data.kode_klasifikasi_spt ?? '';
+				form.kode_klasifikasi_spt =
+					(data.kode_klasifikasi_spt ?? '').trim() || DEFAULT_KODE_KLASIFIKASI_SPT;
 			}
 		} catch {
 			// Pengaturan instansi tetap dapat diisi manual di form.
@@ -221,9 +224,8 @@
 		return () => clearTimeout(timer);
 	});
 
-	function handleKodeKlasifikasiInput(event: Event) {
+	function handleKodeKlasifikasiChange() {
 		kodeKlasifikasiTouched = true;
-		form.kode_klasifikasi_spt = (event.currentTarget as HTMLInputElement).value;
 	}
 
 	function addPeserta(p: Pegawai) {
@@ -443,18 +445,17 @@
 				<label for="spt_kode_klasifikasi_spt" class="mb-1 block text-sm font-medium text-gray-700"
 					>Kode Klasifikasi SPT</label
 				>
-				<input
-					id="spt_kode_klasifikasi_spt"
-					type="text"
-					value={form.kode_klasifikasi_spt}
-					oninput={handleKodeKlasifikasiInput}
-					maxlength="100"
-					placeholder="cth: 000.1.2.3"
-					class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none md:max-w-sm"
-				/>
+				<div class="md:max-w-xl">
+					<KlasifikasiPicker
+						id="spt_kode_klasifikasi_spt"
+						bind:value={form.kode_klasifikasi_spt}
+						onchange={handleKodeKlasifikasiChange}
+						placeholder="Pilih kode klasifikasi SPT..."
+					/>
+				</div>
 				<p class="mt-1 text-xs text-gray-500">
-					Default dari Pengaturan Instansi. Nomor urut dan nomor surat lengkap dibuat otomatis saat
-					disimpan.
+					Default SPT 800.1.11.1 (Surat Perintah Dinas/Surat Tugas). Nomor urut dan nomor surat
+					lengkap dibuat otomatis saat disimpan.
 				</p>
 			</div>
 		</div>

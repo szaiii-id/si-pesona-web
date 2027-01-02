@@ -11,6 +11,7 @@
 	import { user } from '$lib/stores/authStore';
 	import { parseLocalDate, tanggalHariIni } from '$lib/utils/tanggal';
 	import { parseTahunSurat } from '$lib/utils/nomorSurat';
+	import { cutiKodeKlasifikasiDefault } from '$lib/utils/kodeKlasifikasi';
 
 	let { data }: { data: PageData } = $props();
 
@@ -44,6 +45,16 @@
 
 	const isBackdateCuti = $derived(Boolean(form.tanggal_surat && form.tanggal_surat < todayIso));
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
+	let kodeKlasifikasiTouched = $state(false);
+
+	$effect(() => {
+		const jenis = data.jenisCutiList.find((jc) => jc.id === form.jenis_cuti_id);
+		if (!jenis || kodeKlasifikasiTouched) return;
+		const mapped = cutiKodeKlasifikasiDefault(jenis);
+		if (mapped) {
+			form.kode_klasifikasi_surat = mapped;
+		}
+	});
 
 	let activeSatuanDurasi = $state<SatuanDurasi | ''>('');
 	let holidayRefreshKey = $state(0);
@@ -458,6 +469,7 @@
 			bind:tahun_surat={form.tahun_surat}
 			nama_instansi={namaInstansi}
 			bind:tanggal_surat={form.tanggal_surat}
+			onKodeChange={() => (kodeKlasifikasiTouched = true)}
 		/>
 
 		<!-- Paraf & penandatangan -->

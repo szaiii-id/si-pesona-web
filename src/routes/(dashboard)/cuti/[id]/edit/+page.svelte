@@ -8,6 +8,7 @@
 	import NomorSuratFields from '$lib/components/cuti/NomorSuratFields.svelte';
 	import { parseLocalDate } from '$lib/utils/tanggal';
 	import { parseTahunSurat } from '$lib/utils/nomorSurat';
+	import { cutiKodeKlasifikasiDefault } from '$lib/utils/kodeKlasifikasi';
 	import { user } from '$lib/stores/authStore';
 
 	let { data }: { data: PageData } = $props();
@@ -42,6 +43,17 @@
 	const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' });
 	const isBackdateCuti = $derived(Boolean(form.tanggal_surat && form.tanggal_surat < todayIso));
 	const isOperator = $derived($user?.role === 'admin' || $user?.role === 'operator');
+	const initialJenisCutiID = data.cuti.jenis_cuti_id;
+	let kodeKlasifikasiTouched = $state(false);
+
+	$effect(() => {
+		if (form.jenis_cuti_id === initialJenisCutiID || kodeKlasifikasiTouched) return;
+		const jenis = data.jenisCutiList.find((jc) => jc.id === form.jenis_cuti_id);
+		const mapped = cutiKodeKlasifikasiDefault(jenis ?? null);
+		if (mapped) {
+			form.kode_klasifikasi_surat = mapped;
+		}
+	});
 
 	let dataTambahan = $state<DataTambahan>({ ...(data.cuti.data_tambahan ?? {}) });
 	let lampiranFiles = $state<LampiranFileInput[]>([]);
@@ -302,6 +314,7 @@
 			bind:tahun_surat={form.tahun_surat}
 			nama_instansi={namaInstansi}
 			bind:tanggal_surat={form.tanggal_surat}
+			onKodeChange={() => (kodeKlasifikasiTouched = true)}
 		/>
 
 		<!-- Paraf & penandatangan -->
