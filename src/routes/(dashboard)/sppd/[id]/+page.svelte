@@ -466,7 +466,7 @@
 			onclick={() => (activeTab = 'kwitansi')}
 			class="rounded-lg px-3 py-1.5 text-sm font-medium {activeTab === 'kwitansi'
 				? 'bg-blue-600 text-white'
-				: 'bg-white text-gray-600 hover:bg-gray-100'}">Kwitansi &amp; BKU</button
+				: 'bg-white text-gray-600 hover:bg-gray-100'}">Kwitansi &amp; Pengeluaran SPD</button
 		>
 	</nav>
 

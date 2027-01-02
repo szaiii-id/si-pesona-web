@@ -24,7 +24,7 @@
 		'/penomoran-surat/order': 'Penomoran Surat — Order',
 		'/sppd': 'SPPD',
 		'/sppd/tambah': 'Tambah SPPD',
-		'/kwitansi': 'Kwitansi & BKU',
+		'/kwitansi': 'Kwitansi & Pengeluaran SPD',
 		'/kwitansi/tambah': 'Tambah Kwitansi'
 	};
 
