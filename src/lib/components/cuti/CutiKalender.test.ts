@@ -165,6 +165,9 @@ async function renderCalendar(width = 1024) {
 describe('CutiKalender', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		// Bekukan tanggal agar kalender default tidak bergantung pada tanggal sistem.
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date(2026, 11, 10, 10, 0, 0));
 		vi.mocked(cutiKalenderService.getKalender).mockResolvedValue(adminResponse);
 		vi.mocked(hariLiburService.list).mockResolvedValue([]);
 		login('admin');
@@ -173,6 +176,7 @@ describe('CutiKalender', () => {
 	afterEach(() => {
 		cleanup();
 		clear();
+		vi.useRealTimers();
 	});
 
 	it('menampilkan kalender bulanan admin dengan ringkasan, chip +N lainnya, dan panel detail', async () => {
