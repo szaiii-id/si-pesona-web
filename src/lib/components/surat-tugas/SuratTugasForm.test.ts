@@ -63,6 +63,8 @@ const pegawai = [
 		gelar_depan: '',
 		gelar_belakang: 'SE',
 		nama_panggilan: 'Ahmadin',
+		satuan_kerja_alias: 'PKA',
+		satuan_kerja_nama: 'Sub Bagian Perencanaan, Keuangan, dan Aset',
 		status_pegawai_id: 1,
 		status_pegawai: 'Aktif',
 		pendidikan_akhir: '',
@@ -78,6 +80,25 @@ const pegawai = [
 		gelar_depan: '',
 		gelar_belakang: 'S.AP',
 		nama_panggilan: 'Milian',
+		satuan_kerja_alias: 'UMPEG',
+		satuan_kerja_nama: 'Sub Bagian Umum dan Kepegawaian',
+		status_pegawai_id: 1,
+		status_pegawai: 'Aktif',
+		pendidikan_akhir: '',
+		avatar_url: '',
+		tgl_berhenti: null,
+		created_at: '',
+		updated_at: ''
+	},
+	{
+		id: 13,
+		nip: '198911282025212111',
+		nama: 'KIKI WULANDARI',
+		gelar_depan: '',
+		gelar_belakang: 'S.Kom',
+		nama_panggilan: 'Kiki',
+		satuan_kerja_alias: 'UMPEG',
+		satuan_kerja_nama: 'Sub Bagian Umum dan Kepegawaian',
 		status_pegawai_id: 1,
 		status_pegawai: 'Aktif',
 		pendidikan_akhir: '',
@@ -117,6 +138,9 @@ const existing: SuratTugas = {
 			id: 1,
 			pegawai_id: 11,
 			nama: 'AHMADIN SE',
+			nama_panggilan: 'Ahmadin',
+			satuan_kerja_alias: 'PKA',
+			satuan_kerja_nama: 'Sub Bagian Perencanaan, Keuangan, dan Aset',
 			nip: '197508222010011005',
 			jabatan: 'Analis',
 			pangkat_golongan: null,
@@ -160,7 +184,7 @@ describe('SuratTugasForm', () => {
 		vi.mocked(instansiService.get).mockResolvedValue(instansi);
 		vi.mocked(pegawaiService.getAll).mockResolvedValue({
 			data: pegawai,
-			pagination: { page: 1, limit: 20, total: 2, total_pages: 1 }
+			pagination: { page: 1, limit: 20, total: 3, total_pages: 1 }
 		});
 		vi.mocked(suratTugasService.create).mockResolvedValue({ ...existing, id: 9 });
 		vi.mocked(suratTugasService.update).mockResolvedValue(existing);
@@ -208,16 +232,17 @@ describe('SuratTugasForm', () => {
 		await setDate(/^Tanggal Surat/i, today);
 
 		await waitFor(() =>
-			expect(screen.getByRole('button', { name: /AHMADIN/ })).toBeInTheDocument()
+			expect(screen.getByRole('button', { name: /Ahmadin \(PKA\)/ })).toBeInTheDocument()
 		);
-		await fireEvent.click(screen.getByRole('button', { name: /AHMADIN/ }));
-		await waitFor(() => expect(screen.getByText('1. AHMADIN SE')).toBeInTheDocument());
-		await fireEvent.click(screen.getByRole('button', { name: /ST MILIAN SARI/ }));
-		await waitFor(() => expect(screen.getByText('2. ST MILIAN SARI S.AP')).toBeInTheDocument());
+		expect(screen.getByRole('button', { name: /Kiki \(UMPEG\)/ })).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: /Ahmadin \(PKA\)/ }));
+		await waitFor(() => expect(screen.getByText('1. Ahmadin (PKA)')).toBeInTheDocument());
+		await fireEvent.click(screen.getByRole('button', { name: /Milian \(UMPEG\)/ }));
+		await waitFor(() => expect(screen.getByText('2. Milian (UMPEG)')).toBeInTheDocument());
 
-		await fireEvent.click(screen.getByRole('button', { name: 'Naikkan ST MILIAN SARI S.AP' }));
-		expect(screen.getByText('1. ST MILIAN SARI S.AP')).toBeInTheDocument();
-		expect(screen.getByText('2. AHMADIN SE')).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: 'Naikkan Milian (UMPEG)' }));
+		expect(screen.getByText('1. Milian (UMPEG)')).toBeInTheDocument();
+		expect(screen.getByText('2. Ahmadin (PKA)')).toBeInTheDocument();
 
 		// Pilih pengaju/penanggung jawab dari master pegawai.
 		await fireEvent.input(screen.getByLabelText(/Pengaju \/ Penanggung Jawab/i), {
@@ -271,7 +296,7 @@ describe('SuratTugasForm', () => {
 		expect(screen.getByLabelText(/Kode Klasifikasi SPT/i)).toHaveValue('000.1.2.3');
 		expect(screen.getByLabelText(/Perihal \/ Nama Kegiatan/i)).toHaveValue('Rapat Lama');
 		expect(screen.getByTestId('pengaju-terpilih')).toHaveTextContent('AHMADIN SE');
-		expect(screen.getByText('1. AHMADIN SE')).toBeInTheDocument();
+		expect(screen.getByText('1. Ahmadin (PKA)')).toBeInTheDocument();
 		expect(screen.queryByLabelText(/Nomor Surat Lengkap/i)).not.toBeInTheDocument();
 		expect(suratTugasService.nextNomor).not.toHaveBeenCalled();
 
@@ -301,9 +326,9 @@ describe('SuratTugasForm', () => {
 		await setDate(/Tanggal Mulai/i, '2026-10-10');
 		await setDate(/Tanggal Selesai/i, '2026-10-08');
 		await waitFor(() =>
-			expect(screen.getByRole('button', { name: /AHMADIN/ })).toBeInTheDocument()
+			expect(screen.getByRole('button', { name: /Ahmadin \(PKA\)/ })).toBeInTheDocument()
 		);
-		await fireEvent.click(screen.getByRole('button', { name: /AHMADIN/ }));
+		await fireEvent.click(screen.getByRole('button', { name: /Ahmadin \(PKA\)/ }));
 		await fireEvent.click(screen.getByRole('button', { name: 'Simpan SPT' }));
 		expect(await screen.findByRole('alert')).toHaveTextContent(
 			'tidak boleh lebih awal dari tanggal mulai'

@@ -7,6 +7,8 @@ export interface Pegawai {
 	nama: string;
 	gelar_belakang: string;
 	nama_panggilan: string;
+	satuan_kerja_alias?: string;
+	satuan_kerja_nama?: string;
 	pendidikan_akhir: string;
 	avatar_url: string;
 	tgl_berhenti: string | null;

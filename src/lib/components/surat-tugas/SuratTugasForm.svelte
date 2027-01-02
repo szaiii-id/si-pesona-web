@@ -24,6 +24,9 @@
 	interface SelectedPeserta {
 		pegawai_id: number;
 		nama: string;
+		nama_panggilan?: string;
+		satuan_kerja_alias?: string;
+		satuan_kerja_nama?: string;
 		nip: string;
 		jabatan?: string;
 	}
@@ -64,6 +67,9 @@
 			.map((p) => ({
 				pegawai_id: p.pegawai_id as number,
 				nama: p.nama,
+				nama_panggilan: p.nama_panggilan,
+				satuan_kerja_alias: p.satuan_kerja_alias,
+				satuan_kerja_nama: p.satuan_kerja_nama,
 				nip: p.nip,
 				jabatan: p.jabatan
 			}))
@@ -117,6 +123,17 @@
 			.map((v) => v?.trim())
 			.filter(Boolean)
 			.join(' ');
+	}
+
+	function labelPesertaPegawai(p: {
+		nama: string;
+		nama_panggilan?: string;
+		satuan_kerja_alias?: string;
+		satuan_kerja_nama?: string;
+	}): string {
+		const nama = (p.nama_panggilan ?? '').trim() || (p.nama ?? '').trim();
+		const bidang = (p.satuan_kerja_alias ?? '').trim() || (p.satuan_kerja_nama ?? '').trim();
+		return bidang ? `${nama} (${bidang})` : nama;
 	}
 
 	async function loadInitial() {
@@ -188,6 +205,9 @@
 			{
 				pegawai_id: p.id,
 				nama: namaLengkapPegawai(p),
+				nama_panggilan: p.nama_panggilan,
+				satuan_kerja_alias: p.satuan_kerja_alias,
+				satuan_kerja_nama: p.satuan_kerja_nama,
 				nip: p.nip,
 				jabatan: p.status_pegawai
 			}
@@ -452,7 +472,7 @@
 								>
 									<span class="min-w-0">
 										<span class="block truncate font-medium text-gray-800"
-											>{namaLengkapPegawai(p)}</span
+											>{labelPesertaPegawai(p)}</span
 										>
 										<span class="block truncate font-mono text-xs text-gray-500">{p.nip}</span>
 									</span>
@@ -480,7 +500,7 @@
 							>
 								<div class="min-w-0">
 									<p class="text-sm font-medium text-gray-800">
-										{index + 1}. {p.nama}
+										{index + 1}. {labelPesertaPegawai(p)}
 									</p>
 									<p class="text-xs text-gray-500">{p.nip}</p>
 								</div>
@@ -489,7 +509,7 @@
 										type="button"
 										onclick={() => movePeserta(index, -1)}
 										disabled={index === 0}
-										aria-label={`Naikkan ${p.nama}`}
+										aria-label={`Naikkan ${labelPesertaPegawai(p)}`}
 										class="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 disabled:opacity-40"
 									>
 										↑
@@ -498,7 +518,7 @@
 										type="button"
 										onclick={() => movePeserta(index, 1)}
 										disabled={index === selectedPeserta.length - 1}
-										aria-label={`Turunkan ${p.nama}`}
+										aria-label={`Turunkan ${labelPesertaPegawai(p)}`}
 										class="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 disabled:opacity-40"
 									>
 										↓
