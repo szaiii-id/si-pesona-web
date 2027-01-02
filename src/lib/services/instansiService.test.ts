@@ -8,6 +8,7 @@ vi.mock('$lib/api/client', () => ({
 	apiClient: {
 		get: vi.fn(),
 		put: vi.fn(),
+		post: vi.fn(),
 		upload: vi.fn(),
 		delete: vi.fn()
 	}
@@ -121,6 +122,36 @@ describe('Instansi Service', () => {
 		vi.mocked(apiClient.delete).mockResolvedValueOnce({ ...instansi, has_logo: false });
 		await instansiService.deleteLogo();
 		expect(apiClient.delete).toHaveBeenCalledWith('/pengaturan/instansi/logo');
+	});
+
+	it('listKopSnapshots dan backfillKopSnapshots memakai endpoint admin snapshot', async () => {
+		vi.mocked(apiClient.get).mockResolvedValueOnce({
+			data: [
+				{
+					id: 1,
+					captured_at: '2027-01-02T10:00:00Z',
+					nama_instansi: 'DINAS',
+					dinas: 'DINAS',
+					pemprov: 'PEMERINTAH',
+					kota: 'Kota',
+					has_logo: true,
+					source_reason: 'publish',
+					document_count: 3
+				}
+			],
+			legacy_unpinned_count: 2
+		});
+		const list = await instansiService.listKopSnapshots();
+		expect(apiClient.get).toHaveBeenCalledWith('/pengaturan-instansi/kop-snapshots');
+		expect(list.legacy_unpinned_count).toBe(2);
+
+		vi.mocked(
+			(apiClient as unknown as { post: ReturnType<typeof vi.fn> }).post
+		).mockResolvedValueOnce({
+			total: 2
+		});
+		const backfill = await instansiService.backfillKopSnapshots();
+		expect(backfill.total).toBe(2);
 	});
 
 	it('instansiLogoUrl menyertakan versi cache busting', () => {
